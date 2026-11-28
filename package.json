@@ -13,6 +13,9 @@
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@google/genai": "^3.4.0",
+    "@stripe/react-stripe-js": "^7.1.0",
+    "@stripe/stripe-js": "^10.4.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/three": "^0.187.0",
     "@vis.gl/react-google-maps": "^1.10.2",
@@ -25,9 +28,12 @@
     "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
     "lucide-react": "^0.562.0",
+    "nodemailer": "^10.6.1",
     "pg": "^8.23.1",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
+    "resend": "^6.41.0",
+    "stripe": "^23.2.0",
     "three": "^0.187.0",
     "ws": "^8.22.0"
   },

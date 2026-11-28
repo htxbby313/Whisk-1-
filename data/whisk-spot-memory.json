@@ -1,0 +1,102 @@
+[
+  {
+    "id": "central_south_outfitters_new_zealand_queenstown",
+    "name": "Central South Outfitters New Zealand",
+    "category": "Game Bird Outfitter",
+    "destination": "Queenstown, New Zealand",
+    "location": "Queenstown, New Zealand",
+    "summary": "Verified local spot discovered for \"wild turkey hunting\".",
+    "conciergeNote": "Roughly three hours northeast of Queenstown; book small-group dates directly via +64 27 381 0950.",
+    "rating": 5,
+    "reviewCount": 26,
+    "imageUrl": "https://img1.wsimg.com/isteam/ip/f9ed40eb-673c-4b81-b93d-fa070a04dae2/IMG_7105.JPG",
+    "mapsUri": "https://maps.google.com/maps?cid=4734076193142639594",
+    "websiteUrl": "https://centralsouthoutfitters.com/",
+    "nicheQueries": [
+      "wild turkey hunting"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-11-27T11:10:51.862Z",
+    "lastSeenAt": "2026-11-27T11:10:51.862Z"
+  },
+  {
+    "id": "alps_outfitters_queenstown",
+    "name": "Alps Outfitters",
+    "category": "Private Hunting Guide",
+    "destination": "Queenstown, New Zealand",
+    "location": "Queenstown, New Zealand",
+    "summary": "Verified local spot discovered for \"wild turkey hunting\".",
+    "conciergeNote": "Based on Gibbston Highway near Queenstown; arrange custom itineraries in advance via +64 21 441 445.",
+    "rating": 5,
+    "reviewCount": 4,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Queenstown_1_%288168013172%29.jpg/1280px-Queenstown_1_%288168013172%29.jpg?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "mapsUri": "https://maps.google.com/maps?cid=13249125678881690863",
+    "websiteUrl": "https://www.alpsoutfitters.com/",
+    "nicheQueries": [
+      "wild turkey hunting"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-11-27T11:10:51.862Z",
+    "lastSeenAt": "2026-11-27T11:10:51.862Z"
+  },
+  {
+    "id": "real_kiwi_hunting_queenstown",
+    "name": "Real Kiwi Hunting",
+    "category": "Guided Outfitter",
+    "destination": "Queenstown, New Zealand",
+    "location": "Queenstown, New Zealand",
+    "summary": "Verified local spot discovered for \"wild turkey hunting\".",
+    "conciergeNote": "NZPHGA-affiliated guides coordinate regional permits and estate access; enquire via +64 27 506 7316.",
+    "rating": 5,
+    "reviewCount": 39,
+    "imageUrl": "https://realkiwihunting.com/wp-content/uploads/2024/12/Red-Stag-Slide-3-1.jpg",
+    "mapsUri": "https://maps.google.com/maps?cid=13192259007443229568",
+    "websiteUrl": "https://realkiwihunting.com/",
+    "nicheQueries": [
+      "wild turkey hunting"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-11-27T11:10:51.862Z",
+    "lastSeenAt": "2026-11-27T11:10:51.862Z"
+  },
+  {
+    "id": "glen_dene_hunting_fishing_queenstown",
+    "name": "Glen Dene Hunting & Fishing",
+    "category": "High-Country Estate",
+    "destination": "Queenstown, New Zealand",
+    "location": "Queenstown, New Zealand",
+    "summary": "Verified local spot discovered for \"wild turkey hunting\".",
+    "conciergeNote": "Ninety minutes from Queenstown via the Crown Range; reserve private dates at +64 27 226 0983.",
+    "rating": 4.9,
+    "reviewCount": 95,
+    "imageUrl": "https://glendenehunting.com/wp-content/uploads/2025/12/Dawn-Lake-Hawea_1000.jpg",
+    "mapsUri": "https://maps.google.com/maps?cid=2847753216208255870",
+    "websiteUrl": "https://glendenehunting.com/",
+    "nicheQueries": [
+      "wild turkey hunting"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-11-27T11:10:51.862Z",
+    "lastSeenAt": "2026-11-27T11:10:51.862Z"
+  },
+  {
+    "id": "south_island_hunting_queenstown",
+    "name": "South Island Hunting",
+    "category": "Guided Outfitter",
+    "destination": "Queenstown, New Zealand",
+    "location": "Queenstown, New Zealand",
+    "summary": "Verified local spot discovered for \"wild turkey hunting\".",
+    "conciergeNote": "Open daily 6 AM to 6 PM with Queenstown Airport transfers; call +64 22 107 3498.",
+    "rating": 5,
+    "reviewCount": 9,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Otago_Region_location_in_New_Zealand.svg/1280px-Otago_Region_location_in_New_Zealand.svg.png?utm_source=en.wikipedia.org&utm_campaign=api&utm_content=thumbnail",
+    "mapsUri": "https://maps.google.com/maps?cid=15591884955457433616",
+    "websiteUrl": "https://southislandhunting.co.nz/",
+    "nicheQueries": [
+      "wild turkey hunting"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-11-27T11:10:51.862Z",
+    "lastSeenAt": "2026-11-27T11:10:51.862Z"
+  }
+]

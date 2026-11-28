@@ -13,6 +13,7 @@ import { appleProvider, auth, googleProvider } from '../firebase';
 import {
   checkUserLegalConsentStatus,
   ensureUserProfile,
+  isBootstrappedAdminUser,
   isUsernameAvailable,
   isValidUsernameFormat,
   LegalConsentInput,
@@ -70,6 +71,7 @@ interface AuthContextValue {
   declineLegalConsent: () => Promise<void>;
   logOut: () => Promise<void>;
   setTier: (tier: MembershipTier) => Promise<void>;
+  refreshProfile: () => Promise<void>;
   clearAuthError: () => void;
 }
 
@@ -190,6 +192,14 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             await syncUserState(currentUser);
           } else if (preConsent) {
             await syncUserState(currentUser, { legalConsent: preConsent });
+          } else if (isBootstrappedAdminUser(currentUser)) {
+            // Auto-complete profile sync for the verified site owner so /admin is immediately accessible
+            await syncUserState(currentUser, {
+              legalConsent: {
+                version: CURRENT_LEGAL_VERSION,
+                marketingOptIn: false,
+              },
+            });
           } else {
             setMembershipTier(status.membershipTier);
             setRole(status.role);
@@ -200,7 +210,12 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           }
         } catch (err) {
           console.error('Failed to sync user profile:', err);
-          setRole('user');
+          if (isBootstrappedAdminUser(currentUser)) {
+            setRole('admin');
+            setNeedsLegalConsent(false);
+          } else {
+            setRole('user');
+          }
           setRoleResolved(true);
         }
       } else {
@@ -563,6 +578,20 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   };
 
+  const refreshProfile = React.useCallback(async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) return;
+    try {
+      const status = await checkUserLegalConsentStatus(currentUser);
+      setMembershipTier(status.membershipTier);
+      setRole(status.role);
+      setUsername(status.username || null);
+      setRoleResolved(true);
+    } catch (err) {
+      console.warn('Could not refresh profile:', err);
+    }
+  }, []);
+
   const clearAuthError = () => setAuthError(null);
 
   return (
@@ -572,7 +601,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         authReady,
         roleResolved,
         role,
-        isAdmin: role === 'admin',
+        isAdmin: role === 'admin' || isBootstrappedAdminUser(user),
         membershipTier,
         username,
         needsLegalConsent,
@@ -590,6 +619,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         declineLegalConsent,
         logOut,
         setTier,
+        refreshProfile,
         clearAuthError,
       }}
     >

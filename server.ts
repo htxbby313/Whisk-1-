@@ -8,8 +8,20 @@ import { WebSocketServer, WebSocket } from 'ws';
 import dotenv from 'dotenv';
 import { FieldValue } from 'firebase-admin/firestore';
 import { GoogleGenAI, Type, ThinkingLevel, Modality, type LiveServerMessage } from '@google/genai';
+import Stripe from 'stripe';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { adminAuth, adminDb } from './src/lib/firebase-admin.ts';
+import {
+  checkWhiskTravelDns,
+  getEmailProviderStatus,
+  isValidRecipientEmail,
+  sendAdminTestEmail,
+  sendPaymentReceiptEmail,
+  sendWelcomeEmail,
+  verifyEmailTransport,
+  WHISK_EMAIL_ALIASES,
+  type WhiskEmailAlias,
+} from './src/lib/emailService.ts';
 import {
   createPackingItem,
   createTripNote,
@@ -26,12 +38,383 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT =
+  process.env.NODE_ENV === 'production'
+    ? Number(process.env.PORT) || 3000
+    : 3000;
 const app = express();
 
 // Trust the single reverse-proxy hop (Cloud Run / preview proxy) so rate limiting
 // resolves real client IPs accurately without allowing header spoofing.
 app.set('trust proxy', 1);
+
+// --- Stripe Payments & Subscription Store ---
+type PassportPlanKey = 'Single' | 'Monthly' | 'Annual';
+
+interface BillingRecord {
+  uid: string;
+  email?: string;
+  stripeCustomerId?: string;
+  stripeSubscriptionId?: string;
+  activePlan: PassportPlanKey | null;
+  tier: 'Wanderer' | 'Explorer' | 'Cartographer';
+  status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'none';
+  currentPeriodEnd: string | null;
+  unlockedItineraryIds: string[];
+  updatedAt: string;
+}
+
+const DATA_DIR = path.resolve(__dirname, 'data');
+const BILLING_STORE_FILE = path.resolve(DATA_DIR, 'whisk-billing-store.json');
+
+const PASSPORT_PLANS: Record<
+  PassportPlanKey,
+  {
+    key: PassportPlanKey;
+    name: string;
+    description: string;
+    priceCents: number;
+    priceLabel: string;
+    cadence: string;
+    mode: 'payment' | 'subscription';
+    interval?: 'month' | 'year';
+    tier?: 'Explorer' | 'Cartographer';
+    envPriceKey: string;
+  }
+> = {
+  Single: {
+    key: 'Single',
+    name: 'Whisk Single Trip Unlock',
+    description: 'One-time full unlock for one multi-day Whisk itinerary, local bookings, and Commuter Hub.',
+    priceCents: 499,
+    priceLabel: '$4.99',
+    cadence: 'one-time unlock',
+    mode: 'payment',
+    envPriceKey: 'STRIPE_PRICE_SINGLE',
+  },
+  Monthly: {
+    key: 'Monthly',
+    name: 'Whisk Monthly Passport',
+    description: 'Unlimited multi-day itineraries, vetted local bookings, and Commuter Hub access billed monthly.',
+    priceCents: 999,
+    priceLabel: '$9.99',
+    cadence: 'per month',
+    mode: 'subscription',
+    interval: 'month',
+    tier: 'Explorer',
+    envPriceKey: 'STRIPE_PRICE_MONTHLY',
+  },
+  Annual: {
+    key: 'Annual',
+    name: 'Whisk Annual Passport',
+    description: 'Full year of unlimited itineraries, instant unlocks, and route toolkit — save 33%.',
+    priceCents: 7999,
+    priceLabel: '$79.99',
+    cadence: 'per year · save 33%',
+    mode: 'subscription',
+    interval: 'year',
+    tier: 'Cartographer',
+    envPriceKey: 'STRIPE_PRICE_ANNUAL',
+  },
+};
+
+function getSanitizedStripeKey(): string {
+  let key = (process.env.STRIPE_SECRET_KEY || '').trim();
+  if (!key) return '';
+  // Strip accidental surrounding quotes, curl "-u " prefix, "Bearer ", or trailing ":" from curl examples
+  key = key.replace(/^['"]+|['"]+$/g, '').trim();
+  key = key.replace(/^(?:-u\s+|Bearer\s+)/i, '').trim();
+  key = key.replace(/:+$/, '').trim();
+  return key;
+}
+
+function getSanitizedStripePublishableKey(): string {
+  const raw = (
+    process.env.STRIPE_PUBLISHABLE_KEY ||
+    process.env.VITE_STRIPE_PUBLISHABLE_KEY ||
+    ''
+  ).trim();
+  const cleaned = raw.replace(/^['"]+|['"]+$/g, '').trim();
+  // Only expose genuine Stripe publishable keys (pk_test_ / pk_live_); never leak secret keys
+  return /^pk_(?:test|live)_[a-zA-Z0-9]+$/.test(cleaned) ? cleaned : '';
+}
+
+function getStripeClient(): Stripe | null {
+  const key = getSanitizedStripeKey();
+  if (!key) return null;
+  return new Stripe(key);
+}
+
+function sanitizeStripeErrorMessage(err: any): string {
+  const raw = typeof err?.message === 'string' ? err.message : '';
+  // Redact any accidental key fragments before displaying
+  const safe = raw.replace(/\b(?:sk|rk|pk|whsec)_(?:test|live)_[a-zA-Z0-9*]+/g, '[redacted-key]').trim();
+  if (err?.type === 'StripeAuthenticationError' || safe.toLowerCase().includes('invalid api key')) {
+    return 'Stripe rejected the STRIPE_SECRET_KEY in Settings → Secrets. Verify it starts with sk_test_ or sk_live_ with no extra characters or trailing colon.';
+  }
+  if (err?.type === 'StripePermissionError') {
+    return 'This Stripe API key does not have permission to create Checkout sessions. Use a standard Secret Key (sk_test_ or sk_live_).';
+  }
+  if (safe) {
+    return `Stripe Checkout error: ${safe}`;
+  }
+  return 'Unable to launch Stripe Checkout right now. Please try again in a moment.';
+}
+
+function loadBillingStore(): Record<string, BillingRecord> {
+  try {
+    if (!fs.existsSync(BILLING_STORE_FILE)) return {};
+    const raw = fs.readFileSync(BILLING_STORE_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveBillingStore(store: Record<string, BillingRecord>): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    const tmpPath = `${BILLING_STORE_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, BILLING_STORE_FILE);
+  } catch (err) {
+    console.warn('Non-fatal billing store write warning:', (err as Error)?.message || err);
+  }
+}
+
+async function applyVerifiedBillingUpdate(params: {
+  uid: string;
+  email?: string | null;
+  plan?: PassportPlanKey | null;
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
+  status?: BillingRecord['status'];
+  currentPeriodEnd?: string | null;
+  itineraryId?: string | null;
+}): Promise<BillingRecord> {
+  const store = loadBillingStore();
+  const prev: BillingRecord = store[params.uid] || {
+    uid: params.uid,
+    activePlan: null,
+    tier: 'Wanderer',
+    status: 'none',
+    currentPeriodEnd: null,
+    unlockedItineraryIds: [],
+    updatedAt: new Date().toISOString(),
+  };
+
+  let nextTier = prev.tier;
+  let nextPlan = prev.activePlan;
+  let nextStatus = params.status ?? prev.status;
+
+  if (params.plan === 'Monthly') {
+    nextTier = 'Explorer';
+    nextPlan = 'Monthly';
+    nextStatus = params.status || 'active';
+  } else if (params.plan === 'Annual') {
+    nextTier = 'Cartographer';
+    nextPlan = 'Annual';
+    nextStatus = params.status || 'active';
+  } else if (params.status === 'canceled') {
+    nextTier = 'Wanderer';
+    nextPlan = null;
+  }
+
+  const unlockedSet = new Set(prev.unlockedItineraryIds || []);
+  if (params.itineraryId && /^[a-zA-Z0-9_-]{1,128}$/.test(params.itineraryId)) {
+    unlockedSet.add(params.itineraryId);
+  }
+
+  const next: BillingRecord = {
+    uid: params.uid,
+    email: params.email || prev.email,
+    stripeCustomerId: params.stripeCustomerId || prev.stripeCustomerId,
+    stripeSubscriptionId: params.stripeSubscriptionId || prev.stripeSubscriptionId,
+    activePlan: nextPlan,
+    tier: nextTier,
+    status: nextStatus,
+    currentPeriodEnd: params.currentPeriodEnd !== undefined ? params.currentPeriodEnd : prev.currentPeriodEnd,
+    unlockedItineraryIds: Array.from(unlockedSet),
+    updatedAt: new Date().toISOString(),
+  };
+
+  store[params.uid] = next;
+  saveBillingStore(store);
+
+  // Best-effort Firestore sync if Admin SDK IAM is active
+  try {
+    await adminDb.collection('users').doc(params.uid).set(
+      {
+        membershipTier: next.tier,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+    if (params.itineraryId && /^[a-zA-Z0-9_-]{1,128}$/.test(params.itineraryId)) {
+      await adminDb.collection('itineraries').doc(params.itineraryId).set(
+        {
+          unlocked: true,
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
+  } catch {
+    // Non-fatal on Starter Tier projects; client also syncs verified result under user auth
+  }
+
+  return next;
+}
+
+function isTrustedAppHostname(hostname: string, requestHost: string): boolean {
+  const lower = hostname.toLowerCase();
+  const reqHostOnly = requestHost.split(':')[0].toLowerCase();
+  if (lower === '0.0.0.0') return false;
+  if (reqHostOnly && lower === reqHostOnly) return true;
+  if (lower === 'whisk.travel' || lower.endsWith('.whisk.travel')) return true;
+  if (lower.endsWith('.run.app')) return true;
+  if (lower === 'localhost' || lower === '127.0.0.1') return true;
+  return false;
+}
+
+function resolveSafeBaseUrl(req: express.Request): string {
+  const forwardedHost = (req.get('x-forwarded-host') || '').split(',')[0].trim();
+  const hostHeader = (req.get('host') || '').split(',')[0].trim();
+  const activeHost = forwardedHost || hostHeader;
+
+  const originHeader = (req.get('origin') || '').trim();
+  if (originHeader) {
+    try {
+      const parsed = new URL(originHeader);
+      if (
+        (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+        isTrustedAppHostname(parsed.hostname, activeHost)
+      ) {
+        return parsed.origin;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  const protoRaw = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+  const proto = protoRaw === 'http' || protoRaw === 'https' ? protoRaw : 'https';
+  if (activeHost && /^[a-zA-Z0-9.:-]+$/.test(activeHost) && !activeHost.startsWith('0.0.0.0')) {
+    try {
+      const parsed = new URL(`${proto}://${activeHost}`);
+      if (isTrustedAppHostname(parsed.hostname, activeHost)) {
+        return parsed.origin;
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  const configured = (process.env.APP_URL || '').trim();
+  if (configured) {
+    try {
+      const parsed = new URL(configured);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        return parsed.origin;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return 'https://whisk.travel';
+}
+
+// Stripe Webhook MUST receive the raw request body BEFORE express.json() parses it
+app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), async (req, res) => {
+  const stripe = getStripeClient();
+  const webhookSecret = (process.env.STRIPE_WEBHOOK_SECRET || '').trim();
+  if (!stripe || !webhookSecret) {
+    return res.status(503).json({ error: 'Stripe webhook is not configured on this server.' });
+  }
+
+  const signature = req.headers['stripe-signature'];
+  if (typeof signature !== 'string') {
+    return res.status(400).json({ error: 'Missing stripe-signature header.' });
+  }
+
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(req.body, signature, webhookSecret);
+  } catch (err: any) {
+    console.error('Stripe webhook signature verification failed:', err?.message || err);
+    return res.status(400).json({ error: 'Invalid Stripe webhook signature.' });
+  }
+
+  try {
+    if (event.type === 'checkout.session.completed') {
+      const session = event.data.object as Stripe.Checkout.Session;
+      const uid = session.client_reference_id || session.metadata?.uid;
+      const planRaw = session.metadata?.plan as PassportPlanKey | undefined;
+      const itineraryId = session.metadata?.itineraryId || null;
+      if (uid && session.payment_status === 'paid') {
+        const receiptRecipient = session.customer_details?.email || session.customer_email;
+        const resolvedPlan = planRaw && planRaw in PASSPORT_PLANS ? planRaw : null;
+        await applyVerifiedBillingUpdate({
+          uid,
+          email: receiptRecipient,
+          plan: resolvedPlan,
+          stripeCustomerId: typeof session.customer === 'string' ? session.customer : session.customer?.id,
+          stripeSubscriptionId:
+            typeof session.subscription === 'string' ? session.subscription : session.subscription?.id,
+          status: 'active',
+          itineraryId,
+        });
+        if (receiptRecipient && isValidRecipientEmail(receiptRecipient)) {
+          const planInfo = resolvedPlan ? PASSPORT_PLANS[resolvedPlan] : PASSPORT_PLANS.Single;
+          const amountFormatted =
+            typeof session.amount_total === 'number'
+              ? `$${(session.amount_total / 100).toFixed(2)} ${(session.currency || 'usd').toUpperCase()}`
+              : planInfo.priceLabel;
+          sendPaymentReceiptEmail({
+            to: receiptRecipient,
+            planName: planInfo.name,
+            amountFormatted,
+            sessionId: session.id,
+          }).catch((mailErr) => {
+            console.warn('Non-fatal webhook receipt email warning:', mailErr);
+          });
+        }
+      }
+    } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
+      const sub = event.data.object as Stripe.Subscription;
+      const customerId = typeof sub.customer === 'string' ? sub.customer : sub.customer?.id;
+      const store = loadBillingStore();
+      const matched = Object.values(store).find(
+        (rec) => rec.stripeCustomerId === customerId || rec.stripeSubscriptionId === sub.id
+      );
+      if (matched) {
+        const isCanceled = event.type === 'customer.subscription.deleted' || sub.status === 'canceled';
+        const periodEndEpoch = (sub as any).current_period_end;
+        await applyVerifiedBillingUpdate({
+          uid: matched.uid,
+          stripeCustomerId: customerId,
+          stripeSubscriptionId: sub.id,
+          status: isCanceled
+            ? 'canceled'
+            : sub.status === 'trialing'
+            ? 'trialing'
+            : sub.status === 'past_due'
+            ? 'past_due'
+            : 'active',
+          currentPeriodEnd:
+            typeof periodEndEpoch === 'number' ? new Date(periodEndEpoch * 1000).toISOString() : null,
+        });
+      }
+    }
+    return res.json({ received: true });
+  } catch (err: any) {
+    console.error('Stripe webhook processing error:', err?.message || err);
+    return res.status(500).json({ error: 'Failed to process Stripe webhook event.' });
+  }
+});
 
 app.use(express.json({ limit: '25mb' }));
 
@@ -670,6 +1053,17 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
     const marketingOptIn = Boolean(body.marketingOptIn);
     const nowIso = new Date().toISOString();
 
+    // Send branded welcome email from hello@whisk.travel (once per user UID, non-blocking)
+    if (req.user?.email && isValidRecipientEmail(req.user.email)) {
+      sendWelcomeEmail({
+        to: req.user.email,
+        displayName: (req.user as Record<string, any>)?.name || null,
+        uid,
+      }).catch((mailErr) => {
+        console.warn('Non-fatal welcome email warning:', mailErr);
+      });
+    }
+
     try {
       await adminDb
         .collection('users')
@@ -1062,6 +1456,23 @@ interface GeocodedCoords {
   longitude: number;
   placeId?: string;
   formattedAddress?: string;
+  mapsUri?: string;
+}
+
+class MapsPermissionError extends Error {
+  constructor(message = 'PERMISSION_DENIED') {
+    super(message);
+    this.name = 'MapsPermissionError';
+  }
+}
+
+function isValidLatLng(lat: unknown, lng: unknown): boolean {
+  const nLat = Number(lat);
+  const nLng = Number(lng);
+  if (!Number.isFinite(nLat) || !Number.isFinite(nLng)) return false;
+  if (nLat < -90 || nLat > 90 || nLng < -180 || nLng > 180) return false;
+  if (Math.abs(nLat) < 0.0001 && Math.abs(nLng) < 0.0001) return false;
+  return true;
 }
 
 async function geocodeSingleLocation(
@@ -1077,7 +1488,56 @@ async function geocodeSingleLocation(
     destCity.length > 0 && cleaned.toLowerCase().includes(destCity);
   const query = hasDestContext ? cleaned : `${cleaned}, ${destination}`;
 
-  // Primary: Geocoding API v4
+  let permissionDeniedCount = 0;
+
+  // Primary: Places API (New) Text Search (best for named landmarks, venues, restaurants & neighborhoods)
+  try {
+    const placesRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        'X-Goog-FieldMask':
+          'places.id,places.displayName,places.formattedAddress,places.location,places.googleMapsUri',
+        'X-Goog-Maps-Solution-ID': 'gmp_mcp_codeassist_v1_aistudio',
+      },
+      body: JSON.stringify({
+        textQuery: query,
+        maxResultCount: 1,
+        languageCode: 'en',
+      }),
+    });
+
+    if (placesRes.status === 429) {
+      throw new MapsQuotaError('RESOURCE_EXHAUSTED');
+    }
+
+    const placesData: any = await placesRes.json().catch(() => null);
+    if (placesData?.error?.status === 'RESOURCE_EXHAUSTED') {
+      throw new MapsQuotaError('RESOURCE_EXHAUSTED');
+    }
+    if (placesRes.status === 403 || placesData?.error?.status === 'PERMISSION_DENIED') {
+      permissionDeniedCount += 1;
+    } else {
+      const place = placesData?.places?.[0];
+      if (
+        placesRes.ok &&
+        isValidLatLng(place?.location?.latitude, place?.location?.longitude)
+      ) {
+        return {
+          latitude: Number(place.location.latitude),
+          longitude: Number(place.location.longitude),
+          placeId: place.id || undefined,
+          formattedAddress: place.formattedAddress || undefined,
+          mapsUri: place.googleMapsUri || undefined,
+        };
+      }
+    }
+  } catch (err) {
+    if (err instanceof MapsQuotaError) throw err;
+  }
+
+  // Secondary: Geocoding API v4 (modern REST endpoint for street addresses & districts)
   const v4Url = `https://geocode.googleapis.com/v4/geocode/address/${encodeURIComponent(query)}`;
   try {
     const v4Res = await fetch(v4Url, {
@@ -1098,80 +1558,154 @@ async function geocodeSingleLocation(
     if (v4Data?.error?.status === 'RESOURCE_EXHAUSTED') {
       throw new MapsQuotaError('RESOURCE_EXHAUSTED');
     }
-
-    const first = v4Data?.results?.[0];
-    if (
-      v4Res.ok &&
-      typeof first?.location?.latitude === 'number' &&
-      typeof first?.location?.longitude === 'number'
-    ) {
-      return {
-        latitude: first.location.latitude,
-        longitude: first.location.longitude,
-        placeId: first.placeId || undefined,
-        formattedAddress: first.formattedAddress || undefined,
-      };
+    if (v4Res.status === 403 || v4Data?.error?.status === 'PERMISSION_DENIED') {
+      permissionDeniedCount += 1;
+    } else {
+      const first = v4Data?.results?.[0];
+      if (
+        v4Res.ok &&
+        isValidLatLng(first?.location?.latitude, first?.location?.longitude)
+      ) {
+        return {
+          latitude: Number(first.location.latitude),
+          longitude: Number(first.location.longitude),
+          placeId: first.placeId || undefined,
+          formattedAddress: first.formattedAddress || undefined,
+        };
+      }
     }
   } catch (err) {
     if (err instanceof MapsQuotaError) throw err;
   }
 
-  // Fallback: Standard Geocoding REST API (server-side, avoids CORS)
-  const legacyUrl = `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(
-    query
-  )}&key=${encodeURIComponent(apiKey)}`;
-  const res = await fetch(legacyUrl, {
-    headers: {
-      'X-Goog-Maps-Solution-ID': 'gmp_mcp_codeassist_v1_aistudio',
-    },
-  });
-
-  if (res.status === 429) {
-    throw new MapsQuotaError('RESOURCE_EXHAUSTED');
-  }
-
-  const data: any = await res.json().catch(() => null);
-  if (
-    data?.status === 'OVER_QUERY_LIMIT' ||
-    data?.error?.status === 'RESOURCE_EXHAUSTED'
-  ) {
-    throw new MapsQuotaError('RESOURCE_EXHAUSTED');
-  }
-
-  const result = data?.results?.[0];
-  const loc = result?.geometry?.location;
-  if (typeof loc?.lat === 'number' && typeof loc?.lng === 'number') {
-    return {
-      latitude: loc.lat,
-      longitude: loc.lng,
-      placeId: result?.place_id || undefined,
-      formattedAddress: result?.formatted_address || undefined,
-    };
+  if (permissionDeniedCount >= 2) {
+    throw new MapsPermissionError('REST_MAPS_APIS_UNAVAILABLE');
   }
 
   return null;
+}
+
+/**
+ * Batch-resolves real physical stop coordinates using Gemini Grounding with Google Maps
+ * when direct server REST Places/Geocoding APIs are not enabled on the project key.
+ * Strictly grounded via `tools: [{ googleMaps: {} }]` (never ungrounded LLM guesses).
+ */
+async function resolveStopsViaMapsGrounding(
+  locations: string[],
+  destination: string
+): Promise<Record<string, GeocodedCoords>> {
+  const resolved: Record<string, GeocodedCoords> = {};
+  if (!locations.length || (!process.env.GEMINI_API_KEY && !process.env.API_KEY)) {
+    return resolved;
+  }
+
+  const numberedList = locations
+    .slice(0, 30)
+    .map((loc, idx) => `${idx + 1}. ${loc}`)
+    .join('\n');
+
+  const prompt = `Using Google Maps, look up the exact real-world latitude, longitude, and street address for each of these places in or around ${destination}:
+${numberedList}
+
+Return ONLY a valid JSON object (no markdown fences) with this exact shape:
+{
+  "stops": [
+    {
+      "query": "exact place string from the numbered list above",
+      "formattedAddress": "verified real street address",
+      "latitude": 35.7148,
+      "longitude": 139.7967
+    }
+  ]
+}
+Every coordinate MUST come from Google Maps for the real place in ${destination}. Omit any stop you cannot verify on Google Maps.`;
+
+  try {
+    const { response } = await generateContentWithResilience({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        tools: [{ googleMaps: {} }],
+        systemInstruction:
+          'Return strictly valid JSON containing Google Maps grounded coordinates and addresses for the requested itinerary stops.',
+      },
+      allowLiteFallback: false,
+      allowUngroundedFallbackOn429: false,
+    });
+
+    const mapSources = extractGroundingSources(response).filter((s) => s.sourceType === 'maps');
+    const parsed = parseModelJson<{ stops?: any[] }>(response.text, { stops: [] });
+    const items = Array.isArray(parsed?.stops) ? parsed.stops : [];
+
+    const normalize = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      if (!isValidLatLng(item?.latitude, item?.longitude)) continue;
+
+      const qText = typeof item?.query === 'string' ? item.query.trim() : '';
+      const qNorm = normalize(qText);
+
+      // Match back to the original location string
+      let matchedLoc = locations.find((loc) => loc === qText);
+      if (!matchedLoc && qNorm) {
+        matchedLoc = locations.find((loc) => {
+          const lNorm = normalize(loc);
+          return lNorm === qNorm || lNorm.includes(qNorm) || qNorm.includes(lNorm);
+        });
+      }
+      if (!matchedLoc && items.length === locations.length && locations[i]) {
+        matchedLoc = locations[i];
+      }
+      if (!matchedLoc) continue;
+
+      const matchedNorm = normalize(matchedLoc);
+      const sourceMatch = mapSources.find((src) => {
+        const sNorm = normalize(src.title.replace(/\s*-\s*google maps$/i, ''));
+        return (
+          sNorm.length > 2 &&
+          (sNorm.includes(matchedNorm) || matchedNorm.includes(sNorm))
+        );
+      });
+
+      resolved[matchedLoc] = {
+        latitude: Number(item.latitude),
+        longitude: Number(item.longitude),
+        formattedAddress:
+          typeof item?.formattedAddress === 'string' && item.formattedAddress.trim()
+            ? item.formattedAddress.trim()
+            : undefined,
+        mapsUri: sourceMatch?.uri || undefined,
+      };
+    }
+  } catch (err) {
+    console.warn('Google Maps grounding geocode fallback warning:', (err as any)?.message || err);
+  }
+
+  return resolved;
 }
 
 async function geocodeItineraryDays(
   days: any[],
   destination: string
 ): Promise<{ days: any[]; quotaExceeded: boolean }> {
-  const apiKey = getMapsApiKey();
-  if (!apiKey || !Array.isArray(days)) {
+  if (!Array.isArray(days)) {
     return { days, quotaExceeded: false };
   }
 
+  const apiKey = getMapsApiKey();
   const cache: Record<string, GeocodedCoords | null> = {};
   let quotaExceeded = false;
 
   const uniqueLocations: string[] = [];
   for (const day of days) {
     for (const act of day?.activities || []) {
-      const hasCoords =
-        typeof act?.latitude === 'number' &&
-        Number.isFinite(act.latitude) &&
-        typeof act?.longitude === 'number' &&
-        Number.isFinite(act.longitude);
+      const hasCoords = isValidLatLng(act?.latitude, act?.longitude);
       const loc = typeof act?.location === 'string' ? act.location.trim() : '';
       if (!hasCoords && loc && !(loc in cache)) {
         cache[loc] = null;
@@ -1180,33 +1714,72 @@ async function geocodeItineraryDays(
     }
   }
 
-  // Geocode in small batches to avoid burst rate limits
-  const batchSize = 5;
-  for (let i = 0; i < uniqueLocations.length; i += batchSize) {
-    if (quotaExceeded) break;
-    const batch = uniqueLocations.slice(i, i + batchSize);
-    await Promise.all(
-      batch.map(async (loc) => {
-        try {
-          cache[loc] = await geocodeSingleLocation(loc, destination, apiKey);
-        } catch (err) {
-          if (err instanceof MapsQuotaError) {
-            quotaExceeded = true;
-          }
-        }
-      })
-    );
+  if (uniqueLocations.length === 0) {
+    return { days, quotaExceeded: false };
+  }
+
+  // Probe the first location via Places API (New) / Geocoding v4 if an API key exists;
+  // if REST Maps APIs return 403 PERMISSION_DENIED, skip remaining REST calls and go
+  // straight to Gemini Grounding with Google Maps in a single fast batch.
+  let restMapsBlocked = !apiKey;
+
+  if (!restMapsBlocked) {
+    try {
+      cache[uniqueLocations[0]] = await geocodeSingleLocation(
+        uniqueLocations[0],
+        destination,
+        apiKey
+      );
+    } catch (err) {
+      if (err instanceof MapsQuotaError) {
+        quotaExceeded = true;
+      } else if (err instanceof MapsPermissionError) {
+        restMapsBlocked = true;
+      }
+    }
+
+    if (!restMapsBlocked && !quotaExceeded && uniqueLocations.length > 1) {
+      const remaining = uniqueLocations.slice(1);
+      const batchSize = 5;
+      for (let i = 0; i < remaining.length; i += batchSize) {
+        if (quotaExceeded || restMapsBlocked) break;
+        const batch = remaining.slice(i, i + batchSize);
+        await Promise.all(
+          batch.map(async (loc) => {
+            try {
+              cache[loc] = await geocodeSingleLocation(loc, destination, apiKey);
+            } catch (err) {
+              if (err instanceof MapsQuotaError) {
+                quotaExceeded = true;
+              } else if (err instanceof MapsPermissionError) {
+                restMapsBlocked = true;
+              }
+            }
+          })
+        );
+      }
+    }
+  }
+
+  // Resolve any still-missing stops in a single Google Maps Grounding batch
+  const unresolvedLocations = uniqueLocations.filter((loc) => !cache[loc]);
+  if (unresolvedLocations.length > 0 && !quotaExceeded) {
+    const groundedMap = await resolveStopsViaMapsGrounding(unresolvedLocations, destination);
+    for (const [loc, coords] of Object.entries(groundedMap)) {
+      cache[loc] = coords;
+    }
   }
 
   const enrichedDays = days.map((day) => ({
     ...day,
     activities: (day?.activities || []).map((act: any) => {
-      const hasCoords =
-        typeof act?.latitude === 'number' &&
-        Number.isFinite(act.latitude) &&
-        typeof act?.longitude === 'number' &&
-        Number.isFinite(act.longitude);
-      if (hasCoords) return act;
+      if (isValidLatLng(act?.latitude, act?.longitude)) {
+        return {
+          ...act,
+          latitude: Number(act.latitude),
+          longitude: Number(act.longitude),
+        };
+      }
 
       const loc = typeof act?.location === 'string' ? act.location.trim() : '';
       const resolved = loc ? cache[loc] : null;
@@ -1216,8 +1789,9 @@ async function geocodeItineraryDays(
         ...act,
         latitude: resolved.latitude,
         longitude: resolved.longitude,
-        placeId: resolved.placeId,
-        formattedAddress: resolved.formattedAddress,
+        placeId: act.placeId || resolved.placeId,
+        formattedAddress: act.formattedAddress || resolved.formattedAddress,
+        mapsUri: act.mapsUri || resolved.mapsUri,
       };
     }),
   }));
@@ -1236,11 +1810,6 @@ app.post('/api/maps/geocode-itinerary', async (req, res) => {
     const { destination, days } = req.body || {};
     if (!destination || !Array.isArray(days)) {
       return res.status(400).json({ error: 'destination and days array are required' });
-    }
-
-    const apiKey = getMapsApiKey();
-    if (!apiKey) {
-      return res.status(503).json({ error: 'Google Maps API key not configured' });
     }
 
     const { days: enrichedDays, quotaExceeded } = await geocodeItineraryDays(days, destination);
@@ -1636,17 +2205,63 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
       resolvedDepartureAirport = `${nearest.code} (${nearest.city})`;
     }
 
-    const preferredSpotsList: Array<{ name: string; destination?: string; description?: string }> =
+    const preferredSpotsList: Array<{ name: string; destination?: string; description?: string; mapsUri?: string; conciergeNote?: string }> =
       Array.isArray(params.preferredSpots)
         ? params.preferredSpots
             .filter((s: any) => s && typeof s.name === 'string' && s.name.trim())
-            .slice(0, 6)
+            .slice(0, 8)
         : [];
 
+    // Query Whisk's collective growing niche spot memory (populated by every Find Real Spots search)
+    const collectiveMemorySpots = await queryWhiskSpotMemory(
+      params.destination,
+      params.nicheFocus,
+      Array.isArray(params.interests) ? params.interests : []
+    );
+
+    // Merge personal explored/saved spots + Whisk's collective niche memory (deduped)
+    const mergedMemorySpots: Array<{
+      name: string;
+      destination?: string;
+      description?: string;
+      conciergeNote?: string;
+      category?: string;
+      nicheQueries?: string[];
+    }> = [];
+    const seenMemoryKeys = new Set<string>();
+
+    for (const s of preferredSpotsList) {
+      const key = s.name.trim().toLowerCase();
+      if (seenMemoryKeys.has(key)) continue;
+      seenMemoryKeys.add(key);
+      mergedMemorySpots.push(s);
+    }
+    for (const m of collectiveMemorySpots) {
+      const key = m.name.trim().toLowerCase();
+      if (seenMemoryKeys.has(key)) continue;
+      seenMemoryKeys.add(key);
+      mergedMemorySpots.push({
+        name: m.name,
+        destination: m.location || m.destination,
+        description: m.summary,
+        conciergeNote: m.conciergeNote,
+        category: m.category,
+        nicheQueries: m.nicheQueries,
+      });
+    }
+
     const preferredSpotsSection =
-      preferredSpotsList.length > 0
-        ? `\n    Traveler's Previously Explored / Saved Spots (weave matching spots into the day plans when relevant to ${params.destination}):\n    ${preferredSpotsList
-            .map((s) => `- ${s.name}${s.destination ? ` (${s.destination})` : ''}${s.description ? `: ${s.description.slice(0, 120)}` : ''}`)
+      mergedMemorySpots.length > 0
+        ? `\n    Whisk Verified Niche & Explored Spot Memory for ${params.destination} (real places & outfitters discovered on Whisk — weave the best matching spots directly into the day plans and recommendations):\n    ${mergedMemorySpots
+            .slice(0, 12)
+            .map((s) => {
+              const cat = s.category ? `[${s.category}] ` : '';
+              const loc = s.destination ? ` (${s.destination})` : '';
+              const desc = s.description ? `: ${s.description.slice(0, 140)}` : '';
+              const note = s.conciergeNote ? ` | Contact/Note: ${s.conciergeNote.slice(0, 100)}` : '';
+              const tags = s.nicheQueries?.length ? ` | Niche: ${s.nicheQueries.slice(0, 3).join(', ')}` : '';
+              return `- ${cat}${s.name}${loc}${desc}${note}${tags}`;
+            })
             .join('\n    ')}`
         : '';
 
@@ -1713,21 +2328,28 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
     - Pace: ${params.pace || 'Moderate'}
     - Accessibility Needs: ${(params.accessibility && params.accessibility.length > 0) ? params.accessibility.join(', ') : 'None specified'}${nicheFocusSection}${antiTrapsSection}${preferredSpotsSection}
 
-    Strict Rules & Human Energy Curve Pacing:
-    1. Keep descriptions concise, lively, and practical so the schedule is crisp and scannable.
-    2. Energy Curve: Structure each day around realistic traveler energy:
-       - Morning Spark ('morning_spark'): Engaging cultural sights, iconic landmarks, or morning strolls before peak crowds.
-       - Midday Recharge Window ('recharge'): Mandatory 60-90 min pause at an atmospheric shaded cafe, garden, or quiet local spot to recharge without fatigue.
-       - Golden Hour ('golden_hour'): Late-afternoon scenic viewpoint, terrace, or golden hour canal/street walk.
-       - Evening Unwind ('evening_unwind'): Authentic, unhurried dinner and relaxed evening stroll.
-    3. Walkable Micro-Buffers: Cluster sequential activities within a 10-15 minute walk or short transit. Include realistic 'walkTime' (e.g., '7 min walk') and specific 'neighborhood' (e.g., 'Monti', 'Le Marais', 'Daikanyama').
-    4. Real-Time Ticket Slots (Viator / GetYourGuide): For any museum, monument, observation deck, or guided tour activity, include 'ticketSlots' (e.g., ["09:30 AM", "01:00 PM", "03:30 PM"]), realistic 'ticketPrice' (e.g., "$28"), and 'ticketStatus' ('available', 'likely_to_sell_out', or 'instant_confirmation').
-    5. Dynamic Rainy-Day Fallbacks (Tomorrow.io): For every open-air, garden, viewpoint, or outdoor activity, provide a vetted indoor 'rainyDayFallback' (e.g., covered passage, indoor museum, historic arcade, or indoor food hall) with 'location', 'description', 'insiderTip', 'walkTime', and 'neighborhood'.
-    6. Every activity 'location' MUST be a specific real-world venue, landmark, restaurant, or neighborhood in ${params.destination} (never generic phrases like "Local dinner"), and include a concise 1-sentence 'insiderTip' with verified timing, dish, or logistics advice.
-    7. For every recommendation (flight, hotel, restaurant, tour), include realistic 'price', 'availability', and 'dayNumbers' (array of 1-indexed day numbers where that booking is utilized: put flights & hotel check-in on [1], and each restaurant or tour on the exact day number(s) it appears in the itinerary).
+    Strict Voice & Pacing Rules:
+    1. SHORT, MAGNETIC DAY CARD COPY (CRITICAL): Write like a refined, well-traveled concierge who makes you want to pack your bags tonight.
+       - 'summary': 1 punchy, vivid sentence (max 22 words) capturing why this trip will feel unforgettable.
+       - 'day.theme': A crisp, enticing 3–6 word title (e.g., "Lantern Alleys & Late-Night Ramen" or "Cliffside Swims & Lemon Groves") — never generic labels like "Cultural Exploration Day".
+       - 'activity.description': SHORT and irresistible — strictly 1 to 2 crisp sentences (max 24 words total!). Focus on the sensory moment—what you'll taste, see, or feel—and why it's genuinely worth going. BANNED clichés: "immerse yourself", "rich history", "vibrant atmosphere", "hidden gem", "bustling streets", "nestled in".
+       - 'activity.insiderTip': 1 sharp, specific tip (max 15 words) — the exact dish to order, best photo corner, or arrival time trick.
+    2. Natural Day Flow: Structure each day around real human energy:
+       - Morning ('morning_spark'): Iconic sights or lively neighborhood walks while the light is fresh and crowds are thin.
+       - Midday Pause ('recharge'): A relaxed 60–90 min stop at a shaded cafe, courtyard, or park bench so the day never feels rushed.
+       - Golden Hour ('golden_hour'): Late-afternoon overlook, terrace, or waterfront stroll as the light turns warm.
+       - Evening ('evening_unwind'): A memorable local dinner and easy night walk.
+    3. Walkable Clusters: Keep back-to-back stops within a 10–15 minute walk or quick hop. Include realistic 'walkTime' (e.g., '7 min walk') and specific 'neighborhood' (e.g., 'Monti', 'Le Marais', 'Daikanyama').
+    4. Timed Entry & Tickets: For any museum, landmark, viewpoint, or guided tour, include 'ticketSlots' (e.g., ["09:30 AM", "01:00 PM", "03:30 PM"]), realistic 'ticketPrice' (e.g., "$28"), and 'ticketStatus' ('available', 'likely_to_sell_out', or 'instant_confirmation').
+    5. Rainy-Day Backup: For outdoor walks, gardens, or viewpoints, include a great nearby indoor 'rainyDayFallback' (covered arcade, museum, or food hall) with a short, enticing 'location', 'description' (max 20 words), 'insiderTip', 'walkTime', and 'neighborhood'.
+    6. Every activity 'location' MUST be a real, specific venue, landmark, restaurant, or plaza in ${params.destination} (never generic phrases like "Local dinner").
+    7. For every recommendation (flight, hotel, restaurant, tour), include realistic 'price', 'availability', and 'dayNumbers' (1-indexed day numbers where it fits: flights & hotel on [1], restaurants/tours on their exact day).
     8. For flight recommendations, include 'departureAirport' matching "${resolvedDepartureAirport || 'Major Hub'}".
     9. Directly weave any accessibility requirements into activity descriptions and recommendations.
-    10. Hyper-Curated & Specialized Niche Expeditions: When a specialized pursuit is specified or anti-tourist traps is active, heavily orient daily activities, recommendations, and insider tips around that pursuit. Specify authentic regional requirements (e.g. seasonal permits, DOC / conservation passes, safety guidelines, and gear advice) and genuine local operators.`;
+    10. Niche & Off-Path Experiences (Full-Service Standard): When a traveler requests a niche local experience (such as hunting, fly fishing, alpine ridge trekking, natural wine, or avoiding tourist traps), NEVER strip away full-service trip planning—they still get the complete standard itinerary with round-trip flights, great boutique stays/lodges, local dining, and smooth day-by-day pacing alongside their niche pursuit.
+        - Hunting & Seasonal Pursuits: Actively verify the real, legal hunting/fishing/access season dates for the destination and the traveler's exact selected travel dates (${travelDatesContext}). Note the open season status clearly; if their chosen dates fall outside legal open season for a requested species, explicitly warn them in the summary/tip and recommend legal in-season species, private game preserves, or the exact open-season dates instead.
+        - Real Contacts & Outfitters: Name REAL, established local outfitters, licensed guides, game ranches, clubs, or regional wildlife/conservation offices travelers can actually reach out to (include their real business name, town, and booking/website reference in recommendations and insider tips).
+    11. EVERY OTHER DAY — OPTIONS FOR A DIFFERENT KIND OF TRAVELER (CRITICAL): On every other day of the itinerary (Day 2, Day 4, Day 6, etc., or Day 1 if the trip is 1 day), populate 'alternateTravelerOptions' with exactly 2 real-world places or experiences in ${params.destination} tailored for a DIFFERENT type of traveler than this itinerary's core mood (e.g., if this trip leans food & culture, suggest one for an "Outdoor & Adventure Explorer" and one for a "Slow Luxury & Wellness Traveler"; if this trip leans adventure or niche outdoor pursuits, suggest one for a "Culinary & Wine Lover" and one for a "Design & Art Seeker"). On odd days (Day 1, Day 3, Day 5...), omit 'alternateTravelerOptions' or leave it empty so the rhythm stays effortless.`;
 
     const { response: structResponse } = await generateContentWithResilience({
       model: 'gemini-4-hydrogen',
@@ -1789,6 +2411,18 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
                         },
                       },
                       required: ['time', 'description', 'location'],
+                    },
+                  },
+                  alternateTravelerOptions: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        travelerType: { type: Type.STRING },
+                        place: { type: Type.STRING },
+                        pitch: { type: Type.STRING },
+                      },
+                      required: ['travelerType', 'place', 'pitch'],
                     },
                   },
                 },
@@ -1866,7 +2500,7 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
       const geocodeResult = await Promise.race([
         geocodeItineraryDays(finalDays, parsed.destination || params.destination),
         new Promise<{ days: any[]; quotaExceeded: boolean }>((resolve) =>
-          setTimeout(() => resolve({ days: finalDays, quotaExceeded: false }), 2200)
+          setTimeout(() => resolve({ days: finalDays, quotaExceeded: false }), 9000)
         ),
       ]);
       finalDays = geocodeResult.days;
@@ -1909,7 +2543,475 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
   }
 });
 
-// Google Maps Place Explorer Endpoint
+// --- Whisk Collective Niche Spot Memory (grows with every Find Real Spots search) ---
+interface WhiskMemorySpot {
+  id: string;
+  name: string;
+  category: string;
+  destination: string;
+  location: string;
+  summary: string;
+  conciergeNote?: string;
+  rating?: number;
+  reviewCount?: number;
+  imageUrl?: string;
+  mapsUri: string;
+  websiteUrl?: string;
+  nicheQueries: string[];
+  discoveryCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+}
+
+const WHISK_MEMORY_FILE = path.join(__dirname, 'data', 'whisk-spot-memory.json');
+const whiskMemoryStore = new Map<string, WhiskMemorySpot>();
+let whiskMemoryFirestoreHydrated = false;
+
+function makeWhiskSpotMemoryKey(name: string, destination: string): string {
+  const cleanName = name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const cleanDest = destination.toLowerCase().split(',')[0].replace(/[^a-z0-9]+/g, ' ').trim();
+  return `${cleanName}::${cleanDest || 'global'}`;
+}
+
+function makeWhiskMemoryDocId(key: string): string {
+  return key
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 110) || `spot_${Date.now()}`;
+}
+
+function loadWhiskMemoryFromDisk(): void {
+  try {
+    if (!fs.existsSync(WHISK_MEMORY_FILE)) return;
+    const raw = fs.readFileSync(WHISK_MEMORY_FILE, 'utf-8');
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      for (const item of parsed) {
+        if (item && typeof item.name === 'string' && item.name.trim()) {
+          const key = makeWhiskSpotMemoryKey(item.name, item.destination || item.location || 'global');
+          whiskMemoryStore.set(key, item);
+        }
+      }
+    }
+  } catch {
+    // Non-fatal; start with fresh memory cache
+  }
+}
+
+function persistWhiskMemoryToDisk(): void {
+  try {
+    const dir = path.dirname(WHISK_MEMORY_FILE);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+    const items = Array.from(whiskMemoryStore.values())
+      .sort((a, b) => (b.lastSeenAt || '').localeCompare(a.lastSeenAt || ''))
+      .slice(0, 1500);
+    fs.writeFileSync(WHISK_MEMORY_FILE, JSON.stringify(items, null, 2), 'utf-8');
+  } catch {
+    // Non-fatal on read-only environments
+  }
+}
+
+loadWhiskMemoryFromDisk();
+
+async function hydrateWhiskMemoryFromFirestore(): Promise<void> {
+  if (whiskMemoryFirestoreHydrated) return;
+  whiskMemoryFirestoreHydrated = true;
+  try {
+    const snap = await Promise.race([
+      adminDb.collection('whiskSpotMemory').orderBy('lastSeenAt', 'desc').limit(400).get(),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500)),
+    ]);
+    if (!snap) return;
+    snap.forEach((doc) => {
+      const data = doc.data() as WhiskMemorySpot;
+      if (data?.name) {
+        const key = makeWhiskSpotMemoryKey(data.name, data.destination || data.location || 'global');
+        if (!whiskMemoryStore.has(key)) {
+          whiskMemoryStore.set(key, data);
+        }
+      }
+    });
+  } catch {
+    // Firestore Admin credentials may not be configured in local preview; disk + in-memory cache still active
+  }
+}
+
+async function recordSpotsInWhiskMemory(
+  curatedSpots: Array<{
+    id: string;
+    name: string;
+    category: string;
+    location: string;
+    summary: string;
+    conciergeNote?: string;
+    rating?: number;
+    reviewCount?: number;
+    imageUrl?: string;
+    mapsUri: string;
+    websiteUrl?: string;
+  }>,
+  destination: string,
+  searchQuery: string,
+  extraCleanSources: GroundingSource[] = []
+): Promise<number> {
+  const now = new Date().toISOString();
+  const normalizedDest = (destination || '').trim();
+  const normalizedQuery = (searchQuery || '').trim().slice(0, 120);
+  const toPersistToFirestore: Array<{ docId: string; record: WhiskMemorySpot }> = [];
+
+  const upsertSpot = (input: {
+    name: string;
+    category?: string;
+    location?: string;
+    summary?: string;
+    conciergeNote?: string;
+    rating?: number;
+    reviewCount?: number;
+    imageUrl?: string;
+    mapsUri: string;
+    websiteUrl?: string;
+  }) => {
+    const cleanName = cleanPlaceTitle(input.name);
+    if (!cleanName || /^review of\b/i.test(cleanName)) return;
+    const destLabel = normalizedDest || input.location || 'Global';
+    const key = makeWhiskSpotMemoryKey(cleanName, destLabel);
+    const existing = whiskMemoryStore.get(key);
+    const mergedQueries = Array.from(
+      new Set([...(existing?.nicheQueries || []), ...(normalizedQuery ? [normalizedQuery] : [])])
+    ).slice(0, 12);
+
+    const record: WhiskMemorySpot = {
+      id: existing?.id || makeWhiskMemoryDocId(key),
+      name: cleanName,
+      category: input.category || existing?.category || 'Curated Spot',
+      destination: destLabel,
+      location: input.location || existing?.location || destLabel,
+      summary: input.summary || existing?.summary || `Verified local spot in ${destLabel}.`,
+      conciergeNote: input.conciergeNote || existing?.conciergeNote,
+      rating: typeof input.rating === 'number' ? input.rating : existing?.rating,
+      reviewCount: typeof input.reviewCount === 'number' ? input.reviewCount : existing?.reviewCount,
+      imageUrl: input.imageUrl || existing?.imageUrl,
+      mapsUri: input.mapsUri || existing?.mapsUri,
+      websiteUrl: input.websiteUrl || existing?.websiteUrl,
+      nicheQueries: mergedQueries,
+      discoveryCount: (existing?.discoveryCount || 0) + 1,
+      firstSeenAt: existing?.firstSeenAt || now,
+      lastSeenAt: now,
+    };
+
+    whiskMemoryStore.set(key, record);
+    toPersistToFirestore.push({ docId: record.id, record });
+  };
+
+  for (const spot of curatedSpots) {
+    upsertSpot(spot);
+  }
+  // Also absorb any additional clean verified Maps places discovered in this search so Whisk's niche knowledge compounds
+  for (const src of extraCleanSources.slice(0, 12)) {
+    upsertSpot({
+      name: src.title,
+      location: normalizedDest || 'Explore',
+      summary: src.snippet || `Verified local spot discovered for "${normalizedQuery || normalizedDest}".`,
+      mapsUri: src.uri,
+    });
+  }
+
+  persistWhiskMemoryToDisk();
+
+  // Fire-and-forget durable Firestore write (Admin SDK bypasses client rules safely)
+  if (toPersistToFirestore.length > 0) {
+    void (async () => {
+      try {
+        const batch = adminDb.batch();
+        for (const { docId, record } of toPersistToFirestore.slice(0, 20)) {
+          const cleanPayload = Object.fromEntries(
+            Object.entries(record).filter(([, v]) => v !== undefined)
+          );
+          batch.set(adminDb.collection('whiskSpotMemory').doc(docId), cleanPayload, { merge: true });
+        }
+        await batch.commit();
+      } catch {
+        // Non-fatal in local environments without ADC
+      }
+    })();
+  }
+
+  return toPersistToFirestore.length;
+}
+
+function tokenizeSearchText(input: string): string[] {
+  const stopWords = new Set([
+    'the', 'and', 'for', 'with', 'near', 'from', 'into', 'best', 'top', 'local', 'spots', 'places',
+    'in', 'of', 'to', 'at', 'on', 'a', 'an', 'city', 'region', 'island', 'area',
+  ]);
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]+/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 3 && !stopWords.has(t));
+}
+
+async function queryWhiskSpotMemory(
+  destination: string,
+  nicheFocus?: string,
+  interests: string[] = []
+): Promise<WhiskMemorySpot[]> {
+  await hydrateWhiskMemoryFromFirestore();
+  if (whiskMemoryStore.size === 0 || !destination?.trim()) return [];
+
+  const destTokens = tokenizeSearchText(destination);
+  if (destTokens.length === 0) return [];
+
+  const nicheTokens = tokenizeSearchText(`${nicheFocus || ''} ${interests.join(' ')}`);
+  const scored: Array<{ spot: WhiskMemorySpot; score: number }> = [];
+
+  for (const spot of whiskMemoryStore.values()) {
+    const placeHaystack = `${spot.destination} ${spot.location} ${spot.name}`.toLowerCase();
+    let destMatches = 0;
+    for (const token of destTokens) {
+      if (placeHaystack.includes(token)) destMatches += 1;
+    }
+    if (destMatches === 0) continue;
+
+    let score = destMatches * 10;
+    const nicheHaystack = `${spot.category} ${spot.summary} ${spot.conciergeNote || ''} ${(spot.nicheQueries || []).join(' ')}`.toLowerCase();
+    for (const token of nicheTokens) {
+      if (nicheHaystack.includes(token)) score += 6;
+    }
+    if (typeof spot.rating === 'number' && spot.rating >= 4.5) score += 2;
+    score += Math.min(spot.discoveryCount || 1, 5);
+    scored.push({ spot, score });
+  }
+
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10)
+    .map((entry) => entry.spot);
+}
+
+// --- Safe SSRF-guarded real photo verification helpers for Top 5 Spots ---
+function cleanPlaceTitle(rawTitle: string): string {
+  return String(rawTitle || '')
+    .replace(/\s*[-–—|]\s*Google Maps\s*$/i, '')
+    .replace(/^Review of\s+/i, '')
+    .trim();
+}
+
+function isSafeExternalHttpsUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host.endsWith('.localhost') ||
+      host.endsWith('.local') ||
+      host.endsWith('.internal') ||
+      host === '::1' ||
+      host.startsWith('[::1]') ||
+      host.startsWith('[fe80:') ||
+      host.startsWith('[fc') ||
+      host.startsWith('[fd')
+    ) {
+      return false;
+    }
+    // Block IPv4 literals in private, loopback, link-local, or cloud metadata ranges
+    const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (ipv4Match) {
+      const [a, b] = [Number(ipv4Match[1]), Number(ipv4Match[2])];
+      if (
+        a === 10 ||
+        a === 127 ||
+        a === 0 ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) ||
+        (a === 100 && b >= 64 && b <= 127)
+      ) {
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isUsablePhotoUrl(url: string): boolean {
+  if (!isSafeExternalHttpsUrl(url)) return false;
+  const lower = url.toLowerCase();
+  if (
+    lower.endsWith('.svg') ||
+    lower.includes('.svg?') ||
+    lower.endsWith('.ico') ||
+    lower.includes('favicon') ||
+    lower.includes('logo') ||
+    lower.includes('sprite') ||
+    lower.includes('icon') ||
+    lower.includes('placeholder') ||
+    lower.includes('blank.gif') ||
+    lower.includes('flag_of_') ||
+    lower.includes('coat_of_arms') ||
+    lower.includes('locator_map') ||
+    lower.includes('_map.') ||
+    lower.includes('emblem') ||
+    lower.includes('seal_of_') ||
+    lower.includes('diagram')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+async function fetchWebsiteOgImage(websiteUrl?: string): Promise<string | undefined> {
+  if (!websiteUrl || !isSafeExternalHttpsUrl(websiteUrl)) return undefined;
+  try {
+    const response = await fetch(websiteUrl, {
+      method: 'GET',
+      redirect: 'follow',
+      signal: AbortSignal.timeout(2200),
+      headers: {
+        'User-Agent': 'WhiskTravel/1.0 (+https://whisk.travel)',
+        Accept: 'text/html,application/xhtml+xml',
+      },
+    });
+    if (!response.ok || !isSafeExternalHttpsUrl(response.url)) return undefined;
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('text/html')) return undefined;
+    const html = (await response.text()).slice(0, 60000);
+    const metaMatches = [
+      html.match(/<meta[^>]+property=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)["']/i),
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image(?::secure_url)?["']/i),
+      html.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i),
+      html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']twitter:image["']/i),
+    ];
+    for (const match of metaMatches) {
+      if (match?.[1]) {
+        const resolved = new URL(match[1].replace(/&amp;/g, '&'), response.url).toString();
+        if (isUsablePhotoUrl(resolved)) return resolved;
+      }
+    }
+  } catch {
+    // Non-fatal timeout or blocked host
+  }
+  return undefined;
+}
+
+async function searchWikipediaPhoto(searchQuery: string, usedUrls: Set<string>): Promise<string | undefined> {
+  if (!searchQuery.trim()) return undefined;
+  try {
+    const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+      searchQuery
+    )}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=1280&format=json&origin=*`;
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(2500),
+      headers: { 'User-Agent': 'WhiskTravel/1.0 (+https://whisk.travel)' },
+    });
+    if (!response.ok) return undefined;
+    const data: any = await response.json();
+    const pages = Object.values(data?.query?.pages || {}) as any[];
+    pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+    for (const page of pages) {
+      const thumb = page?.thumbnail?.source;
+      const width = page?.thumbnail?.width || 0;
+      const height = page?.thumbnail?.height || 0;
+      if (
+        typeof thumb === 'string' &&
+        width >= 500 &&
+        height >= 300 &&
+        isUsablePhotoUrl(thumb) &&
+        !usedUrls.has(thumb)
+      ) {
+        return thumb;
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+  return undefined;
+}
+
+async function searchWikimediaCommonsPhoto(searchQuery: string, usedUrls: Set<string>): Promise<string | undefined> {
+  if (!searchQuery.trim()) return undefined;
+  try {
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+      `${searchQuery} filetype:bitmap`
+    )}&gsrlimit=8&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json&origin=*`;
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(2500),
+      headers: { 'User-Agent': 'WhiskTravel/1.0 (+https://whisk.travel)' },
+    });
+    if (!response.ok) return undefined;
+    const data: any = await response.json();
+    const pages = Object.values(data?.query?.pages || {}) as any[];
+    pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+    for (const page of pages) {
+      const info = page?.imageinfo?.[0];
+      const thumb = info?.thumburl || info?.url;
+      const mime = String(info?.mime || '');
+      const width = info?.thumbwidth || info?.width || 0;
+      const height = info?.thumbheight || info?.height || 0;
+      if (
+        typeof thumb === 'string' &&
+        (mime === 'image/jpeg' || mime === 'image/webp' || mime === 'image/png') &&
+        width >= 600 &&
+        height >= 350 &&
+        isUsablePhotoUrl(thumb) &&
+        !usedUrls.has(thumb)
+      ) {
+        return thumb;
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+  return undefined;
+}
+
+async function resolveVerifiedSpotPhoto(
+  spot: { name: string; category?: string; location?: string; websiteUrl?: string; photoSearchTerm?: string },
+  destination: string,
+  usedUrls: Set<string>
+): Promise<string | undefined> {
+  // 1. Official venue/outfitter website og:image (most authentic real photograph)
+  const ogImg = await fetchWebsiteOgImage(spot.websiteUrl);
+  if (ogImg && !usedUrls.has(ogImg)) {
+    usedUrls.add(ogImg);
+    return ogImg;
+  }
+
+  // 2. Wikipedia & Wikimedia Commons verified real photography (distinct per spot)
+  const queries = Array.from(
+    new Set(
+      [
+        spot.photoSearchTerm,
+        `${spot.name} ${spot.location || destination}`.trim(),
+        `${spot.location || destination} ${spot.category || ''}`.trim(),
+        spot.location,
+        destination,
+      ].filter((q): q is string => Boolean(q && q.trim().length > 2))
+    )
+  );
+
+  for (const q of queries.slice(0, 3)) {
+    const wikiImg = await searchWikipediaPhoto(q, usedUrls);
+    if (wikiImg) {
+      usedUrls.add(wikiImg);
+      return wikiImg;
+    }
+    const commonsImg = await searchWikimediaCommonsPhoto(q, usedUrls);
+    if (commonsImg) {
+      usedUrls.add(commonsImg);
+      return commonsImg;
+    }
+  }
+
+  return undefined;
+}
+
+// Curated Top-5 Google Maps Spot Discovery Endpoint (feeds Whisk's collective niche memory)
 app.post('/api/gemini/places', async (req, res) => {
   try {
     const { query, destination, latitude, longitude } = req.body;
@@ -1917,14 +3019,41 @@ app.post('/api/gemini/places', async (req, res) => {
       return res.status(400).json({ error: 'Query or destination is required' });
     }
 
-    const prompt = destination
-      ? `Using Google Maps, find the best real-world places in ${destination} for: "${query || 'top local spots, hidden gems, and restaurants'}". Include brief insider tips and why locals love each spot.`
-      : `Using Google Maps, find the best real-world places for: "${query}". Include brief insider tips and practical details.`;
+    const cleanDest = typeof destination === 'string' ? destination.trim().slice(0, 120) : '';
+    const cleanQuery = typeof query === 'string' ? query.trim().slice(0, 180) : '';
+
+    const prompt = `Using Google Maps, identify ONLY the Top 5 verified, real-world places, outfitters, venues, or local services${
+      cleanDest ? ` in or around ${cleanDest}` : ''
+    } matching: "${cleanQuery || 'standout local spots, dining, and authentic experiences'}".
+
+Return ONLY a valid JSON object (no Markdown fences, no prose outside JSON) matching this exact structure:
+{
+  "spots": [
+    {
+      "name": "Exact verified business or place name",
+      "category": "Short 1-3 word category (e.g., Guided Outfitter, Tasting Room, Historic Bistro)",
+      "location": "Neighborhood, town, or region (e.g., Lake Hāwea, South Island)",
+      "summary": "One calm, refined editorial sentence (max 20 words) capturing why discerning travelers go here.",
+      "conciergeNote": "One concise practical tip, season note, or direct contact/booking note (max 18 words).",
+      "rating": 4.9,
+      "reviewCount": 42,
+      "websiteUrl": "https://official-website-if-known.com",
+      "photoSearchTerm": "Specific real-world landmark, town, or landscape query for verified photography (3-6 words)"
+    }
+  ]
+}
+
+STRICT RULES:
+- Strictly maximum 5 items in "spots" (the absolute Top 5 real-world matches).
+- Never include review snippets as separate places.
+- Never use manic hype, exclamation marks, or clichés ("hidden gem", "nestled in", "bustling", "bestie").
+- Write in quiet, luxury editorial prose (Condé Nast Traveler / Aman Resorts tone).
+- Omit "websiteUrl" if you are not confident in the exact official HTTPS domain.`;
 
     const config: any = {
       tools: [{ googleMaps: {} }],
       systemInstruction:
-        "You are Whisk's Local Maps Guide. Recommend verified physical places with authentic insider context. Output clean Markdown.",
+        "You are Whisk's Senior Concierge Editor. Output ONLY strict JSON with the Top 5 verified real-world places grounded in Google Maps. Calm, understated luxury tone.",
     };
 
     if (typeof latitude === 'number' && typeof longitude === 'number') {
@@ -1946,11 +3075,146 @@ app.post('/api/gemini/places', async (req, res) => {
       allowUngroundedFallbackOn429: true,
     });
 
-    const sources = extractGroundingSources(response);
+    // Clean grounding sources: strip "Review of ..." duplicates and "- Google Maps" suffixes
+    const rawSources = extractGroundingSources(response);
+    const cleanedSources: GroundingSource[] = [];
+    const seenSourceNames = new Set<string>();
+    for (const src of rawSources) {
+      if (/^review of\b/i.test(src.title.trim())) continue;
+      const cleanName = cleanPlaceTitle(src.title);
+      if (!cleanName) continue;
+      const key = cleanName.toLowerCase();
+      if (seenSourceNames.has(key)) continue;
+      seenSourceNames.add(key);
+      cleanedSources.push({
+        ...src,
+        title: cleanName,
+      });
+    }
+
+    // Parse JSON spots safely (handle JSON embedded inside text if Maps tool adds preamble)
+    let parsedSpots: any[] = [];
+    try {
+      const rawText = String(response.text || '');
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      const parsed = parseModelJson<{ spots?: any[] }>(jsonMatch ? jsonMatch[0] : rawText, { spots: [] });
+      if (Array.isArray(parsed?.spots)) {
+        parsedSpots = parsed.spots;
+      }
+    } catch {
+      parsedSpots = [];
+    }
+
+    // Fallback to cleaned Google Maps sources if JSON parsing yielded nothing
+    if (parsedSpots.length === 0 && cleanedSources.length > 0) {
+      parsedSpots = cleanedSources.slice(0, 5).map((src) => ({
+        name: src.title,
+        category: cleanQuery ? cleanQuery.slice(0, 28) : 'Curated Spot',
+        location: cleanDest || 'Featured Region',
+        summary: src.snippet
+          ? src.snippet.slice(0, 140)
+          : `Verified real-world place in ${cleanDest || 'this destination'}.`,
+        mapsUri: src.uri,
+      }));
+    }
+
+    // Build Top 5 deduplicated spots matched to verified Google Maps URIs
+    const dedupTopFive: any[] = [];
+    const seenSpotNames = new Set<string>();
+    for (const rawSpot of parsedSpots) {
+      if (dedupTopFive.length >= 5) break;
+      const name = cleanPlaceTitle(rawSpot?.name || '');
+      if (!name || /^review of\b/i.test(name)) continue;
+      const nameKey = name.toLowerCase();
+      if (seenSpotNames.has(nameKey)) continue;
+      seenSpotNames.add(nameKey);
+
+      const matchedSource = cleanedSources.find((src) => {
+        const sLower = src.title.toLowerCase();
+        return sLower === nameKey || sLower.includes(nameKey) || nameKey.includes(sLower);
+      });
+
+      const mapsUri =
+        matchedSource?.uri ||
+        (typeof rawSpot?.mapsUri === 'string' && rawSpot.mapsUri.startsWith('https://')
+          ? rawSpot.mapsUri
+          : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+              `${name} ${rawSpot?.location || cleanDest}`.trim()
+            )}`);
+
+      const websiteUrl =
+        typeof rawSpot?.websiteUrl === 'string' && isSafeExternalHttpsUrl(rawSpot.websiteUrl.trim())
+          ? rawSpot.websiteUrl.trim()
+          : undefined;
+
+      dedupTopFive.push({
+        id: `spot_${Date.now()}_${dedupTopFive.length}`,
+        name,
+        category:
+          typeof rawSpot?.category === 'string' && rawSpot.category.trim()
+            ? rawSpot.category.trim().slice(0, 42)
+            : 'Curated Spot',
+        location:
+          typeof rawSpot?.location === 'string' && rawSpot.location.trim()
+            ? rawSpot.location.trim().slice(0, 80)
+            : cleanDest || 'Featured Region',
+        summary:
+          typeof rawSpot?.summary === 'string' && rawSpot.summary.trim()
+            ? rawSpot.summary.trim().slice(0, 180)
+            : `Verified local spot in ${cleanDest || 'this region'}.`,
+        conciergeNote:
+          typeof rawSpot?.conciergeNote === 'string' && rawSpot.conciergeNote.trim()
+            ? rawSpot.conciergeNote.trim().slice(0, 160)
+            : undefined,
+        rating:
+          typeof rawSpot?.rating === 'number' && rawSpot.rating >= 1 && rawSpot.rating <= 5
+            ? Number(rawSpot.rating.toFixed(1))
+            : undefined,
+        reviewCount:
+          typeof rawSpot?.reviewCount === 'number' && rawSpot.reviewCount > 0
+            ? Math.round(rawSpot.reviewCount)
+            : undefined,
+        mapsUri,
+        websiteUrl,
+        photoSearchTerm:
+          typeof rawSpot?.photoSearchTerm === 'string' ? rawSpot.photoSearchTerm.trim() : undefined,
+      });
+    }
+
+    // Resolve distinct verified real photographs for each of the Top 5 spots
+    const usedPhotoUrls = new Set<string>();
+    const enrichedSpots = [];
+    for (const spot of dedupTopFive) {
+      const imageUrl = await resolveVerifiedSpotPhoto(spot, cleanDest || spot.location, usedPhotoUrls);
+      const { photoSearchTerm: _omit, ...publicSpot } = spot;
+      enrichedSpots.push({
+        ...publicSpot,
+        imageUrl,
+      });
+    }
+
+    // Automatically add every discovered spot to Whisk's collective itinerary planning memory
+    const addedToMemory = await recordSpotsInWhiskMemory(
+      enrichedSpots,
+      cleanDest || enrichedSpots[0]?.location || 'Explore',
+      cleanQuery,
+      cleanedSources
+    );
+
+    const topSources = enrichedSpots.map((s) => ({
+      title: s.name,
+      uri: s.mapsUri,
+      sourceType: 'maps' as const,
+      snippet: s.summary,
+    }));
+
     res.json({
-      text: response.text || '',
-      sources,
+      spots: enrichedSpots,
+      text: '',
+      sources: topSources,
       model: usedModel,
+      memoryAdded: addedToMemory,
+      memoryTotal: whiskMemoryStore.size,
     });
   } catch (error: any) {
     const parsedErr = parseGeminiApiError(error);
@@ -1994,6 +3258,66 @@ function toSeoSlug(input: string): string {
   return slug || `travel-guide-${Date.now()}`;
 }
 
+// Cached verified destination photo gallery endpoint for dynamic editorial blogs
+const destinationGalleryCache = new Map<string, { images: Array<{ url: string; caption: string }>; expiresAt: number }>();
+
+app.get('/api/media/destination-gallery', async (req, res) => {
+  try {
+    const destination = typeof req.query.destination === 'string' ? req.query.destination.trim().slice(0, 120) : '';
+    const neighborhoodsRaw = typeof req.query.neighborhoods === 'string' ? req.query.neighborhoods.trim().slice(0, 260) : '';
+    const excludeUrl = typeof req.query.exclude === 'string' ? req.query.exclude.trim() : '';
+
+    if (!destination) {
+      return res.json({ images: [] });
+    }
+
+    const cacheKey = `${destination.toLowerCase()}::${neighborhoodsRaw.toLowerCase()}`;
+    const cached = destinationGalleryCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return res.json({
+        images: cached.images.filter((img) => img.url !== excludeUrl),
+      });
+    }
+
+    const neighborhoods = neighborhoodsRaw
+      ? neighborhoodsRaw.split('|').map((s) => s.trim()).filter(Boolean).slice(0, 4)
+      : [];
+
+    const city = destination.split(',')[0].trim();
+    const searchCandidates: Array<{ query: string; caption: string }> = [
+      ...neighborhoods.map((n) => ({ query: `${n} ${city}`, caption: `${n}, ${city}` })),
+      { query: `${destination} architecture street`, caption: `${city} Streets & Architecture` },
+      { query: `${destination} food market culture`, caption: `Local Life in ${city}` },
+      { query: `${destination} landscape sunset`, caption: `${destination}` },
+      { query: `${city} coastline mountains heritage`, caption: `Around ${city}` },
+    ];
+
+    const usedUrls = new Set<string>(excludeUrl ? [excludeUrl] : []);
+    const images: Array<{ url: string; caption: string }> = [];
+
+    for (const candidate of searchCandidates) {
+      if (images.length >= 5) break;
+      const photo =
+        (await searchWikipediaPhoto(candidate.query, usedUrls)) ||
+        (await searchWikimediaCommonsPhoto(candidate.query, usedUrls));
+      if (photo && !usedUrls.has(photo)) {
+        usedUrls.add(photo);
+        images.push({ url: photo, caption: candidate.caption });
+      }
+    }
+
+    destinationGalleryCache.set(cacheKey, {
+      images,
+      expiresAt: Date.now() + 1000 * 60 * 60 * 12,
+    });
+
+    res.json({ images });
+  } catch (error: any) {
+    console.error('Error building destination gallery:', error?.message || error);
+    res.json({ images: [] });
+  }
+});
+
 // Generate Public Editorial Destination Guide (edited search intel + 1-3 suggested spots, keeping all itinerary data & methodology private)
 app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
   try {
@@ -2018,26 +3342,30 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
           .join(', ')
       : '';
 
-    const prompt = `Write a polished, public-facing destination Field Guide for ${payload.destination} optimized for organic discovery and human readers.
+    const prompt = `Write a crisp, magazine-style public destination Field Guide for ${payload.destination} designed for visual, scannable reading (zero walls of text).
 
-    Public Research Notes (edit cleanly for a general magazine-style audience):
+    Public Research Notes:
     - Destination: ${payload.destination}
     - Public Research Context: ${searchIntelNotes || payload.destination}
-    - Optional Spot Ideas: ${spotHints || 'Use 1-3 iconic local places to eat, visit, or see'}
+    - Optional Spot Ideas: ${spotHints || 'Use 1-3 authentic local places to eat, visit, or see'}
 
     Strict Privacy & Editorial Rules:
     1. Keep ALL personal traveler itinerary data and how Whisk builds itineraries 100% private. NEVER mention AI, prompts, algorithms, user schedules, private itineraries, or behind-the-scenes tools.
-    2. When describing ${payload.destination}, naturally suggest **1 to 3 standout real-world places to eat, visit, or see** with vivid local flavor and practical timing tips.
-    3. Voice: Warm, crisp, editorial travel writing — authentic neighborhood feel, zero corporate filler.
-    4. SEO & GEO Metadata:
+    2. Voice: Understated, warm, Condé Nast Traveler editorial tone — zero corporate filler, zero hype, zero walls of text.
+    3. SEO & GEO Metadata:
        - "seoTitle": Compelling search headline (45–60 characters).
-       - "metaDescription": 130–158 character snippet inviting readers to explore ${payload.destination}.
+       - "metaDescription": 115–155 character editorial hook inviting readers to discover ${payload.destination}.
        - "slug": Lowercase hyphenated URL slug including destination.
-       - "keywords": 5–7 natural destination travel search phrases.
-       - "geoSummary": A concise 2–3 sentence factual destination overview covering best neighborhoods, local transit, and when to go.
-       - "neighborhoods": 3–5 real neighborhoods or areas in ${payload.destination}.
-       - "faqs": 3 helpful general traveler Q&As with concise 2-sentence answers.
-    5. Content Markdown: Structured with clear ## headers, 1–3 highlighted spots to eat/visit/see, scannable bullet points (* item), and one local insider tip in a blockquote (> tip).`;
+       - "keywords": 5–7 natural destination travel phrases.
+       - "geoSummary" (Local Snapshot): STRICTLY 2 to 3 short, fascinating sentences (max 55 words total!) sharing genuine facts about ${payload.destination}'s local culture, people, culinary heritage, language, or daily rhythm. Never write a long paragraph.
+       - "neighborhoods": 3–5 distinct neighborhoods or districts in ${payload.destination}.
+       - "faqs": 3 practical traveler Q&As with crisp 1–2 sentence answers.
+       - "alternateTravelerOptions": Exactly 2 real-world options in ${payload.destination} for a DIFFERENT kind of traveler than the guide's main mood (each with "travelerType", "place", and 1 concise sentence "pitch" max 18 words).
+    4. Content Markdown (CONCISE & DYNAMIC — NO WALLS OF TEXT):
+       - Use 2 to 3 short ## sections.
+       - Under each ## heading: write ONLY 1–2 short sentences (max 35 words) followed by 2–3 crisp, scannable bullet points (* **Place/Moment:** brief sensory takeaway).
+       - Include 1 memorable local insight as a short blockquote (> tip, max 22 words).
+       - Total content length should stay breezy and scannable (~160–240 words).`;
 
     const { response } = await generateContentWithResilience({
       model: 'gemini-4-hydrogen',
@@ -2074,6 +3402,18 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
                   answer: { type: Type.STRING },
                 },
                 required: ['question', 'answer'],
+              },
+            },
+            alternateTravelerOptions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  travelerType: { type: Type.STRING },
+                  place: { type: Type.STRING },
+                  pitch: { type: Type.STRING },
+                },
+                required: ['travelerType', 'place', 'pitch'],
               },
             },
           },
@@ -2329,6 +3669,359 @@ app.post(['/api/gemini/generate', '/api/generate'], async (req, res) => {
   }
 });
 
+// --- Stripe Subscription & Payment API Routes ---
+app.get('/api/payments/config', (_req, res) => {
+  const configured = Boolean(getSanitizedStripeKey());
+  const publishableKey = getSanitizedStripePublishableKey();
+  res.json({
+    configured,
+    embeddedEnabled: Boolean(configured && publishableKey),
+    publishableKey: publishableKey || null,
+    provider: 'stripe',
+    plans: Object.values(PASSPORT_PLANS).map((p) => ({
+      key: p.key,
+      name: p.name,
+      priceCents: p.priceCents,
+      priceLabel: p.priceLabel,
+      cadence: p.cadence,
+      mode: p.mode,
+      tier: p.tier,
+    })),
+  });
+});
+
+app.get('/api/payments/status', apiLimiter, requireAuth, (req: AuthRequest, res) => {
+  const uid = req.user?.uid;
+  if (!uid) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  const store = loadBillingStore();
+  const record = store[uid];
+  res.json({
+    configured: Boolean(getSanitizedStripeKey()),
+    hasStripeCustomer: Boolean(record?.stripeCustomerId),
+    activePlan: record?.activePlan || null,
+    tier: record?.tier || 'Wanderer',
+    status: record?.status || 'none',
+    currentPeriodEnd: record?.currentPeriodEnd || null,
+    unlockedItineraryIds: record?.unlockedItineraryIds || [],
+  });
+});
+
+app.post('/api/payments/create-checkout-session', apiLimiter, requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: 'Please sign in to start checkout.' });
+    }
+
+    const planKey = typeof req.body?.plan === 'string' ? (req.body.plan.trim() as PassportPlanKey) : null;
+    if (!planKey || !(planKey in PASSPORT_PLANS)) {
+      return res.status(400).json({ error: 'Please choose a valid Whisk Passport plan.' });
+    }
+
+    const requestedUiMode = req.body?.uiMode === 'embedded' ? 'embedded' : 'hosted';
+    const useEmbedded = requestedUiMode === 'embedded' && Boolean(getSanitizedStripePublishableKey());
+
+    const itineraryIdRaw = typeof req.body?.itineraryId === 'string' ? req.body.itineraryId.trim() : '';
+    const itineraryId =
+      itineraryIdRaw && /^[a-zA-Z0-9_-]{1,128}$/.test(itineraryIdRaw) ? itineraryIdRaw : '';
+
+    const stripe = getStripeClient();
+    if (!stripe) {
+      return res.status(503).json({
+        code: 'STRIPE_NOT_CONFIGURED',
+        error:
+          'Online card checkout is almost ready! Add your STRIPE_SECRET_KEY in Settings -> Secrets to start accepting live Whisk Passport payments.',
+      });
+    }
+
+    const plan = PASSPORT_PLANS[planKey];
+    const baseUrl = resolveSafeBaseUrl(req);
+    const rawPriceId = (process.env[plan.envPriceKey] || '').trim();
+    const configuredPriceId = /^price_[a-zA-Z0-9]+$/.test(rawPriceId) ? rawPriceId : '';
+    const store = loadBillingStore();
+    const existingCustomerId = store[uid]?.stripeCustomerId;
+    const safeUserEmail =
+      req.user?.email && isValidRecipientEmail(req.user.email) ? req.user.email.trim() : undefined;
+
+    const inlineLineItem: Stripe.Checkout.SessionCreateParams.LineItem = {
+      price_data: {
+        currency: 'usd',
+        unit_amount: plan.priceCents,
+        product_data: {
+          name: plan.name,
+          description: plan.description,
+        },
+        ...(plan.mode === 'subscription' && plan.interval
+          ? { recurring: { interval: plan.interval } }
+          : {}),
+      },
+      quantity: 1,
+    };
+
+    const primaryLineItem: Stripe.Checkout.SessionCreateParams.LineItem = configuredPriceId
+      ? { price: configuredPriceId, quantity: 1 }
+      : inlineLineItem;
+
+    const buildSessionParams = (
+      lineItem: Stripe.Checkout.SessionCreateParams.LineItem,
+      customerId?: string
+    ): Stripe.Checkout.SessionCreateParams => ({
+      mode: plan.mode,
+      line_items: [lineItem],
+      client_reference_id: uid,
+      ...(customerId
+        ? { customer: customerId }
+        : safeUserEmail
+        ? { customer_email: safeUserEmail }
+        : {}),
+      allow_promotion_codes: true,
+      metadata: {
+        uid,
+        plan: plan.key,
+        ...(itineraryId ? { itineraryId } : {}),
+      },
+      ...(useEmbedded
+        ? {
+            ui_mode: 'embedded_page',
+            return_url: `${baseUrl}/?checkout=return&session_id={CHECKOUT_SESSION_ID}`,
+            redirect_on_completion: 'if_required',
+          }
+        : {
+            success_url: `${baseUrl}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+            cancel_url: `${baseUrl}/?checkout=cancelled`,
+          }),
+    });
+
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.create(
+        buildSessionParams(primaryLineItem, existingCustomerId)
+      );
+    } catch (firstErr: any) {
+      const msg = String(firstErr?.message || '');
+      const shouldRetryFallback =
+        Boolean(configuredPriceId && msg.toLowerCase().includes('no such price')) ||
+        Boolean(existingCustomerId && msg.toLowerCase().includes('no such customer'));
+      if (!shouldRetryFallback) {
+        throw firstErr;
+      }
+      console.warn('Retrying Stripe Checkout with inline price_data and fresh customer_email:', msg);
+      session = await stripe.checkout.sessions.create(buildSessionParams(inlineLineItem, undefined));
+    }
+
+    if (useEmbedded) {
+      if (!session.client_secret) {
+        return res.status(500).json({ error: 'Stripe did not return an embedded checkout secret. Please try again.' });
+      }
+      return res.json({
+        uiMode: 'embedded',
+        clientSecret: session.client_secret,
+        sessionId: session.id,
+        plan: plan.key,
+      });
+    }
+
+    if (!session.url) {
+      return res.status(500).json({ error: 'Stripe did not return a checkout URL. Please try again.' });
+    }
+
+    return res.json({
+      uiMode: 'hosted',
+      url: session.url,
+      sessionId: session.id,
+      plan: plan.key,
+    });
+  } catch (err: any) {
+    console.error('Stripe create-checkout-session error:', err?.type, err?.code, err?.message || err);
+    const status =
+      err?.type === 'StripeAuthenticationError' || err?.type === 'StripePermissionError'
+        ? 400
+        : err?.type === 'StripeInvalidRequestError'
+        ? 400
+        : 500;
+    return res.status(status).json({
+      error: sanitizeStripeErrorMessage(err),
+    });
+  }
+});
+
+app.get('/api/payments/session-status', apiLimiter, requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const sessionId = typeof req.query?.session_id === 'string' ? req.query.session_id.trim() : '';
+    if (!sessionId || !/^cs_[a-zA-Z0-9_]+$/.test(sessionId)) {
+      return res.status(400).json({ error: 'Invalid checkout session identifier.' });
+    }
+
+    const stripe = getStripeClient();
+    if (!stripe) {
+      return res.status(503).json({ error: 'Stripe is not configured on this server.' });
+    }
+
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const ownerUid = session.client_reference_id || session.metadata?.uid;
+    if (ownerUid !== uid) {
+      return res.status(403).json({ error: 'This checkout session belongs to a different account.' });
+    }
+
+    return res.json({
+      status: session.status,
+      payment_status: session.payment_status,
+      customer_email: session.customer_details?.email || session.customer_email || null,
+    });
+  } catch (err: any) {
+    console.error('Stripe session-status error:', err?.message || err);
+    return res.status(500).json({ error: 'Could not inspect checkout session status.' });
+  }
+});
+
+app.post('/api/payments/verify-session', apiLimiter, requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const sessionId = typeof req.body?.sessionId === 'string' ? req.body.sessionId.trim() : '';
+    if (!sessionId || !/^cs_[a-zA-Z0-9_]+$/.test(sessionId)) {
+      return res.status(400).json({ error: 'Invalid checkout session identifier.' });
+    }
+
+    const stripe = getStripeClient();
+    if (!stripe) {
+      return res.status(503).json({ error: 'Stripe is not configured on this server.' });
+    }
+
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ['subscription'],
+    });
+
+    const ownerUid = session.client_reference_id || session.metadata?.uid;
+    if (ownerUid !== uid) {
+      return res.status(403).json({ error: 'This checkout session belongs to a different account.' });
+    }
+
+    const isPaid = session.payment_status === 'paid' || session.status === 'complete';
+    if (!isPaid) {
+      return res.status(402).json({
+        error:
+          session.status === 'open'
+            ? 'Checkout was not completed yet — your card was not charged.'
+            : 'Payment has not completed yet.',
+        status: session.status,
+        paymentStatus: session.payment_status,
+      });
+    }
+
+    const planKey = (session.metadata?.plan as PassportPlanKey) || 'Single';
+    const validPlan: PassportPlanKey = planKey in PASSPORT_PLANS ? planKey : 'Single';
+    const itineraryId = session.metadata?.itineraryId || null;
+    const subObj =
+      session.subscription && typeof session.subscription !== 'string'
+        ? (session.subscription as Stripe.Subscription)
+        : null;
+    const periodEndEpoch = (subObj as any)?.current_period_end;
+
+    const updated = await applyVerifiedBillingUpdate({
+      uid,
+      email: session.customer_details?.email || session.customer_email || req.user?.email,
+      plan: validPlan,
+      stripeCustomerId: typeof session.customer === 'string' ? session.customer : session.customer?.id,
+      stripeSubscriptionId:
+        typeof session.subscription === 'string' ? session.subscription : subObj?.id,
+      status: 'active',
+      currentPeriodEnd:
+        typeof periodEndEpoch === 'number' ? new Date(periodEndEpoch * 1000).toISOString() : null,
+      itineraryId,
+    });
+
+    const receiptRecipient = session.customer_details?.email || session.customer_email || req.user?.email || null;
+    if (receiptRecipient && isValidRecipientEmail(receiptRecipient)) {
+      const planInfo = PASSPORT_PLANS[validPlan];
+      const amountFormatted =
+        typeof session.amount_total === 'number'
+          ? `$${(session.amount_total / 100).toFixed(2)} ${(session.currency || 'usd').toUpperCase()}`
+          : planInfo.priceLabel;
+      sendPaymentReceiptEmail({
+        to: receiptRecipient,
+        planName: planInfo.name,
+        amountFormatted,
+        sessionId: session.id,
+      }).catch((mailErr) => {
+        console.warn('Non-fatal receipt email warning:', mailErr);
+      });
+    }
+
+    return res.json({
+      verified: true,
+      status: session.status,
+      paymentStatus: session.payment_status,
+      plan: validPlan,
+      tier: updated.tier,
+      itineraryId,
+      receiptEmail: session.customer_details?.email || session.customer_email || null,
+      amountTotal: session.amount_total ?? null,
+      currency: session.currency || 'usd',
+    });
+  } catch (err: any) {
+    console.error('Stripe verify-session error:', err?.message || err);
+    return res.status(500).json({ error: 'Could not verify your payment session. Please refresh or contact support.' });
+  }
+});
+
+app.post('/api/payments/portal', apiLimiter, requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: 'Unauthorized' });
+    }
+    const stripe = getStripeClient();
+    if (!stripe) {
+      return res.status(503).json({
+        code: 'STRIPE_NOT_CONFIGURED',
+        error: 'Stripe billing is not configured yet.',
+      });
+    }
+
+    const store = loadBillingStore();
+    let customerId = store[uid]?.stripeCustomerId;
+
+    if (!customerId && req.user?.email) {
+      const existing = await stripe.customers.list({ email: req.user.email, limit: 1 });
+      if (existing.data[0]?.id) {
+        customerId = existing.data[0].id;
+      }
+    }
+
+    if (!customerId) {
+      return res.status(404).json({
+        error: 'No Stripe billing profile was found for this account yet. Subscribe to a Whisk Passport plan first.',
+      });
+    }
+
+    const portalSession = await stripe.billingPortal.sessions.create({
+      customer: customerId,
+      return_url: `${resolveSafeBaseUrl(req)}/`,
+    });
+
+    return res.json({ url: portalSession.url });
+  } catch (err: any) {
+    console.error('Stripe billing portal error:', err?.type, err?.message || err);
+    const msg = String(err?.message || '');
+    if (msg.toLowerCase().includes('no configuration provided') || msg.toLowerCase().includes('portal')) {
+      return res.status(400).json({
+        error:
+          'Stripe Billing Portal is not activated in your Stripe Dashboard yet. Open Stripe Dashboard → Settings → Billing → Customer portal and click Save/Activate.',
+      });
+    }
+    return res.status(500).json({ error: sanitizeStripeErrorMessage(err) });
+  }
+});
+
 // --- Admin-Protected Whisk Marketing Studio Routes ---
 const BOOTSTRAPPED_ADMIN_EMAIL = 'colemanantheus@gmail.com';
 
@@ -2340,8 +4033,10 @@ const requireAdmin = async (
   if (!req.user) {
     return res.status(401).json({ error: 'Unauthorized: Sign in required' });
   }
+  const signInProvider = (req.user as Record<string, any>)?.firebase?.sign_in_provider;
   const email = typeof req.user.email === 'string' ? req.user.email.trim().toLowerCase() : '';
-  if (req.user.email_verified && email === BOOTSTRAPPED_ADMIN_EMAIL) {
+  const isVerifiedOrPassword = Boolean(req.user.email_verified || signInProvider === 'password');
+  if (signInProvider !== 'anonymous' && isVerifiedOrPassword && email === BOOTSTRAPPED_ADMIN_EMAIL) {
     return next();
   }
   if ((req.user as Record<string, any>).role === 'admin' || (req.user as Record<string, any>).admin === true) {
@@ -2357,6 +4052,68 @@ const requireAdmin = async (
   }
   return res.status(403).json({ error: 'Forbidden: Administrator access required' });
 };
+
+// --- Admin @whisk.travel Email Setup, DNS Verification & Test Delivery Routes ---
+app.get('/api/admin/email/status', apiLimiter, requireAuth, requireAdmin, (_req: AuthRequest, res) => {
+  res.json(getEmailProviderStatus());
+});
+
+app.post('/api/admin/email/verify', apiLimiter, requireAuth, requireAdmin, async (_req: AuthRequest, res) => {
+  try {
+    const result = await verifyEmailTransport();
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({
+      ok: false,
+      provider: 'none',
+      message: err?.message || 'Unable to verify outgoing email connection.',
+    });
+  }
+});
+
+app.post('/api/admin/email/check-dns', apiLimiter, requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const rawSelector = typeof req.body?.dkimSelector === 'string' ? req.body.dkimSelector.trim() : '';
+    if (rawSelector && !/^[a-zA-Z0-9._-]{1,63}$/.test(rawSelector)) {
+      return res.status(400).json({ error: 'Invalid DKIM selector format.' });
+    }
+    const result = await checkWhiskTravelDns(rawSelector || undefined);
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Unable to check whisk.travel DNS records.' });
+  }
+});
+
+app.post('/api/admin/email/test', apiLimiter, requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const to = typeof req.body?.to === 'string' ? req.body.to.trim() : '';
+    const aliasRaw = typeof req.body?.fromAlias === 'string' ? req.body.fromAlias.trim().toLowerCase() : 'hello';
+    const templateRaw = typeof req.body?.template === 'string' ? req.body.template.trim().toLowerCase() : 'test';
+
+    if (!isValidRecipientEmail(to)) {
+      return res.status(400).json({ error: 'Enter a valid recipient email address.' });
+    }
+    if (!(aliasRaw in WHISK_EMAIL_ALIASES)) {
+      return res.status(400).json({ error: 'Choose one of the verified @whisk.travel sender aliases.' });
+    }
+    if (templateRaw !== 'test' && templateRaw !== 'welcome' && templateRaw !== 'receipt') {
+      return res.status(400).json({ error: 'Choose a valid email template (test, welcome, or receipt).' });
+    }
+
+    const result = await sendAdminTestEmail({
+      to,
+      fromAlias: aliasRaw as WhiskEmailAlias,
+      template: templateRaw,
+    });
+
+    if (!result.ok) {
+      return res.status(400).json(result);
+    }
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err?.message || 'Failed to send test email.' });
+  }
+});
 
 const ALLOWED_MARKETING_CHAT_MODELS = new Set([
   'gemini-4-hydrogen',

@@ -73,14 +73,15 @@ const toIsoString = (val: unknown): string => {
   return new Date().toISOString();
 };
 
-const BOOTSTRAPPED_ADMIN_EMAIL = 'colemanantheus@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAIL = 'colemanantheus@gmail.com';
 
-const isBootstrappedAdminUser = (user: User): boolean =>
-  Boolean(
-    user.emailVerified &&
-      typeof user.email === 'string' &&
-      user.email.trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL
-  );
+export const isBootstrappedAdminUser = (user: User | null | undefined): boolean => {
+  if (!user || user.isAnonymous) return false;
+  const email = typeof user.email === 'string' ? user.email.trim().toLowerCase() : '';
+  if (email !== BOOTSTRAPPED_ADMIN_EMAIL) return false;
+  const usesPassword = user.providerData?.some((p) => p?.providerId === 'password');
+  return Boolean(user.emailVerified || usesPassword);
+};
 
 const CANONICAL_USER_KEYS = new Set([
   'uid',
@@ -367,7 +368,7 @@ export async function ensureUserProfile(
     }
   }
 
-  // Write isolated PII record if real email exists
+  // Write isolated PII record if real email exists (non-fatal so secondary write never blocks sign-in or admin role)
   if (user.email) {
     try {
       const privateRef = doc(db, 'users', user.uid, 'private', 'info');
@@ -377,7 +378,7 @@ export async function ensureUserProfile(
         updatedAt: serverTimestamp(),
       });
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, privatePath);
+      console.warn(`Non-fatal private profile sync warning at ${privatePath}:`, error);
     }
   }
 

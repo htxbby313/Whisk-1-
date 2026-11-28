@@ -15,6 +15,7 @@ import {
   Globe,
   Loader2,
   LogOut,
+  Mail,
   MapPin,
   Plus,
   RefreshCw,
@@ -42,6 +43,7 @@ import {
 import { LANDMARK_POLAROIDS } from '../data/destinationMedia';
 import { WhiskLogo } from './WhiskLogo';
 import { AdminMarketingStudio } from './AdminMarketingStudio';
+import { AdminEmailSetup } from './AdminEmailSetup';
 import {
   AdminUserRecord,
   BlogPost,
@@ -50,7 +52,7 @@ import {
   UserRole,
 } from '../../types';
 
-type AdminSection = 'overview' | 'marketing' | 'users' | 'guides';
+type AdminSection = 'overview' | 'marketing' | 'email' | 'users' | 'guides';
 
 interface AdminDashboardProps {
   onNavigateHome: () => void;
@@ -66,6 +68,11 @@ const SECTION_META: Record<AdminSection, { label: string; description: string }>
     label: 'Marketing Studio',
     description:
       'Produce shareable Whisk Boarding Pass social proof cards, 3D reels, AI images, videos, grounded hooks, and brand logo downloads for @whisk.travel.',
+  },
+  email: {
+    label: '@whisk.travel Email Setup',
+    description:
+      'Inspect live whisk.travel DNS records (MX, SPF, DMARC, DKIM), verify outgoing SMTP or Resend delivery, and send live test emails.',
   },
   users: {
     label: 'Registered Users',
@@ -827,6 +834,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const navItems: { id: AdminSection; label: string; icon: React.ComponentType<any>; count?: number }[] = [
     { id: 'overview', label: 'Usage Metrics', icon: BarChart3 },
     { id: 'marketing', label: 'Marketing Studio', icon: Sparkles },
+    { id: 'email', label: '@whisk.travel Email', icon: Mail },
     { id: 'users', label: 'Registered Users', icon: Users, count: metrics.totalUsers },
     { id: 'guides', label: 'Community Guides', icon: BookOpen, count: metrics.totalGuides },
   ];
@@ -1731,6 +1739,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   totalItineraries={metrics.totalItineraries}
                   publishedGuidesCount={metrics.publishedGuidesCount}
                 />
+              )}
+
+              {/* SECTION 5: @WHISK.TRAVEL EMAIL SETUP */}
+              {activeSection === 'email' && (
+                <AdminEmailSetup ownerEmail={user?.email} />
               )}
             </>
           )}

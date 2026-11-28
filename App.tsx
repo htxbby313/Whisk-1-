@@ -5,6 +5,7 @@ import {
   MapPin, 
   Calendar, 
   Sparkles, 
+  ChevronLeft,
   ChevronRight, 
   Hotel, 
   Utensils, 
@@ -93,11 +94,17 @@ import { StoryExporterModal } from './src/components/StoryExporterModal';
 import { AuthModal } from './src/components/AuthModal';
 import { LegalModal } from './src/components/LegalModal';
 import { LegalConsentModal } from './src/components/LegalConsentModal';
-import { TravelShowcaseSection } from './src/components/TravelShowcaseSection';
+import { DestinationSlideshow, WhiskEditorialNotes } from './src/components/TravelShowcaseSection';
 import { AdminRouteGuard } from './src/components/AdminRouteGuard';
 import { AdminDashboard } from './src/components/AdminDashboard';
 import { WhiskLogo } from './src/components/WhiskLogo';
 import { DateRangeCalendarPicker } from './src/components/DateRangeCalendarPicker';
+import { SubscriptionPaymentSection } from './src/components/SubscriptionPaymentSection';
+import {
+  PassportPlan,
+  VerifyCheckoutResponse,
+  verifyStripeCheckoutSession,
+} from './src/services/paymentService';
 import { isLegalDocId, LEGAL_DOCUMENTS, LegalDocId } from './src/legal/catalog';
 import {
   DESTINATION_IMAGE_BY_KEY,
@@ -164,7 +171,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     seoTitle: 'Paris Left Bank & Eiffel Walks: 2026 Local Field Guide | Whisk',
     title: "Golden Hour in Paris: Terracotta Bistros & Eiffel Walks",
     metaDescription: "Golden café terraces, side-street patisseries, and timeless Left Bank walks at sunset across Saint-Germain and Rue Cler.",
-    geoSummary: "Pair quiet morning pastry walks along Rue Cler in the 7th arrondissement with late-afternoon gallery stops in Saint-Germain-des-Prés, finishing at Pont Alexandre III as the Eiffel Tower lights up at dusk.",
+    geoSummary: "Parisians treat neighborhood cafés as living rooms, always opening with a warm 'bonjour' before ordering. The Left Bank's market lanes still run on daily bakery and cheesemonger rituals rather than supermarket runs.",
     neighborhoods: ["Rue Cler (7th Arr.)", "Saint-Germain-des-Prés", "Le Marais", "Canal Saint-Martin"],
     keywords: ["Paris itinerary", "Left Bank walking route", "Rue Cler cafés", "Paris golden hour spots"],
     geoCoordinates: { latitude: 48.8566, longitude: 2.3522 },
@@ -179,6 +186,18 @@ const INITIAL_ARTICLES: BlogPost[] = [
       }
     ],
     content: `## Why the Left Bank Still Wins Sunset\nEvery traveler pictures the Eiffel Tower, yet Paris reveals its best rhythm a few blocks away on tiled market lanes and corner zinc bars.\n\n### Morning Market Loop\n* Pick up warm croissants along **Rue Cler** before tour buses arrive.\n* Cross toward the **Musée Rodin** garden for quiet sculptures beneath blooming chestnuts.\n* Grab an afternoon espresso around **Place Furstenberg** in Saint-Germain.\n\n> Skip elevator queues at peak noon—golden hour from the Seine embankments gives you open skies, street music, and classic Parisian rooftops.`,
+    alternateTravelerOptions: [
+      {
+        travelerType: "For the Active Explorer",
+        place: "Coulée Verte René-Dumont & Bois de Vincennes",
+        pitch: "Trade café chairs for an elevated 4.7km garden rail walk and morning rowboat loop through eastern parkland."
+      },
+      {
+        travelerType: "For the Night Owl & Music Lover",
+        place: "Le Caveau de la Huchette, Latin Quarter",
+        pitch: "Step into a vaulted 16th-century cellar where live swing and jazz bands play past midnight."
+      }
+    ],
     imageUrl: LANDMARK_POLAROIDS[0].url,
     destination: "Paris, France",
     isPublished: true,
@@ -190,7 +209,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     seoTitle: 'Tokyo Asakusa & Kiyosumi Coffee Walk: Local Guide | Whisk',
     title: "Lantern Nights in Tokyo: Asakusa to Hidden Espresso Bars",
     metaDescription: "Wander glowing shrines in Asakusa at dusk before crossing the Sumida River into Kiyosumi-Shirakawa third-wave coffee bars.",
-    geoSummary: "Start in eastern Tokyo around Senso-ji before 8:30 AM, cross the Sumida River to artisanal roasters in Kiyosumi-Shirakawa, and wrap up with lantern-lit izakaya alleys after dark.",
+    geoSummary: "In east Tokyo's shitamachi ('low city') districts, wooden temple workshops and third-generation knife makers sit steps from minimalist coffee roasters. Locals value quiet streets, cash-friendly neighborhood counters, and seasonal precision.",
     neighborhoods: ["Asakusa", "Kiyosumi-Shirakawa", "Yanaka", "Shimokitazawa"],
     keywords: ["Tokyo travel guide", "Asakusa morning itinerary", "Kiyosumi coffee", "Tokyo local neighborhoods"],
     geoCoordinates: { latitude: 35.7148, longitude: 139.7967 },
@@ -205,6 +224,18 @@ const INITIAL_ARTICLES: BlogPost[] = [
       }
     ],
     content: `## East Tokyo Beyond the Neon Rush\nWhile Shibuya dominates postcards, east Tokyo pairs Edo-era wooden temples with serene canal-side coffee houses.\n\n### One Seamless River Route\n* Walk **Senso-ji's Nakamise-dori** at dawn while shutters begin lifting.\n* Hop south into **Kiyosumi-Shirakawa** for pour-over tastings and contemporary galleries.\n* End with smoky yakitori along **Hoppy Street** as paper lanterns flick on.\n\n> Pair morning temple walks with afternoon specialty roasters south of the Sumida River for Tokyo's most balanced cultural contrast.`,
+    alternateTravelerOptions: [
+      {
+        travelerType: "For the Design & Architecture Buff",
+        place: "Nezu Museum & Aoyama Backstreets",
+        pitch: "Spend a hushed afternoon inside Kengo Kuma's bamboo courtyard and surrounding modernist boutiques."
+      },
+      {
+        travelerType: "For the Active Outdoor Traveler",
+        place: "Mount Takao Ridge Trail",
+        pitch: "Take a 50-minute train west for cedar-lined mountain trails, temple overlooks, and clear Mount Fuji views."
+      }
+    ],
     imageUrl: LANDMARK_POLAROIDS[1].url,
     destination: "Tokyo, Japan",
     isPublished: true,
@@ -216,7 +247,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     seoTitle: 'Amalfi Coast Ferry & Lemon Grove Guide: Positano to Ravello | Whisk',
     title: "Cliffside Lemons & Azure Seas on the Amalfi Coast",
     metaDescription: "Navigate Positano steps, Amalfi ferries, and Ravello clifftop gardens seamlessly without getting stuck in coastal highway traffic.",
-    geoSummary: "Skip coastal bus gridlock by connecting Salerno, Amalfi, and Positano via early-morning high-speed ferries, reserving midday hours for shady Ravello hilltop terraces.",
+    geoSummary: "Families along the Amalfi Coast have terraced these sheer limestone cliffs for centuries to grow fragrant Sfusato lemons by hand. Life slows to the Mediterranean passeggiata at dusk, when locals gather in hillside piazzas.",
     neighborhoods: ["Positano", "Ravello", "Amalfi Harbor", "Atrani"],
     keywords: ["Amalfi Coast guide", "Positano ferry schedule", "Ravello gardens", "Italy coastal itinerary"],
     geoCoordinates: { latitude: 40.6333, longitude: 14.6029 },
@@ -231,6 +262,18 @@ const INITIAL_ARTICLES: BlogPost[] = [
       }
     ],
     content: `## Beat Coastal Traffic by Taking the Water\nThe Amalfi Coast rewards travelers who trade bumper-to-bumper highway tarmac for saltwater ferries and stone lemon staircases.\n\n### High-Low Coastal Strategy\n* Take the **first 9 AM ferry** into Positano harbor for beach swims before day-trippers dock.\n* Stroll next door from Amalfi town into peaceful **Atrani** via the whitewashed pedestrian tunnel.\n* Climb up to **Ravello** after 4 PM for cooler alpine-meets-sea panoramas.\n\n> Always pack linen shirts and grippy sandals—the coast's best vistas sit at the top of centuries-old limestone stairs.`,
+    alternateTravelerOptions: [
+      {
+        travelerType: "For the Trail Runner & Hiker",
+        place: "Sentiero degli Dei (Path of the Gods)",
+        pitch: "Swap ferries for the dramatic clifftop mule trail linking Bomerano to Nocelle high above the sea."
+      },
+      {
+        travelerType: "For the Slow Culinary Traveler",
+        place: "Cantina Marisa Cuomo, Furore",
+        pitch: "Taste crisp hero-viticulture coastal whites aged directly inside cool dolomitic rock cellars."
+      }
+    ],
     imageUrl: LANDMARK_POLAROIDS[2].url,
     destination: "Amalfi Coast, Italy",
     isPublished: true,
@@ -242,7 +285,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     seoTitle: 'Santorini Caldera Hike & Aegean Coves Field Guide | Whisk',
     title: "Blue Domes of Santorini & Caldera Sunset Trails",
     metaDescription: "Walk the dramatic Oia-to-Fira rim trail, swim volcanic coves below Pyrgos, and find serene Aegean tavernas away from sunset bottlenecks.",
-    geoSummary: "Walk the 10-kilometer Fira-to-Oia caldera ridge trail starting early morning from Fira, then trade crowded castle terraces for volcanic cliffside dinners in Imerovigli or Pyrgos.",
+    geoSummary: "Shaped by a massive Bronze Age eruption, Santorini's whitewashed cave homes were originally carved into volcanic cliff rock to stay cool in summer. Local vintners still braid Assyrtiko grapevines into low baskets to shield them from Aegean winds.",
     neighborhoods: ["Imerovigli", "Oia", "Pyrgos Kallistis", "Ammoudi Bay"],
     keywords: ["Santorini caldera walk", "Fira to Oia hike", "Imerovigli sunset", "Greece Cyclades guide"],
     geoCoordinates: { latitude: 36.4618, longitude: 25.3753 },
@@ -257,6 +300,18 @@ const INITIAL_ARTICLES: BlogPost[] = [
       }
     ],
     content: `## Above the Volcanic Basin\nSantorini feels wildly different once you step past main souvenir alleys onto sun-bleached footpath ridges.\n\n### Three Must-Save Experiences\n* Walk **Fira to Imerovigli** in crisp morning light before midday UV peaks.\n* Descend to **Ammoudi Bay** for cliffside sea swims and grilled octopus.\n* Wander inland **Pyrgos Kallistis** for Cycladic bell towers and local Assyrtiko tastings.\n\n> Base yourself in Imerovigli if you want unobstructed western caldera views steps from your terrace.`,
+    alternateTravelerOptions: [
+      {
+        travelerType: "For the History & Archaeology Lover",
+        place: "Akrotiri Excavations",
+        pitch: "Walk through a remarkably preserved 3,600-year-old Minoan port town sheltered beneath volcanic ash."
+      },
+      {
+        travelerType: "For the Slow Luxury & Sea Traveler",
+        place: "Private Catamaran to Thirassia & Hot Springs",
+        pitch: "Anchor off Santorini's quiet sister island for uncrowded volcanic swims and deck-side lunch."
+      }
+    ],
     imageUrl: LANDMARK_POLAROIDS[3].url,
     destination: "Santorini, Greece",
     isPublished: true,
@@ -268,7 +323,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     seoTitle: 'Marrakech Medina, Riads & Garden Guide | Whisk',
     title: "Saffron Courtyards & Spice Alleys of Marrakech",
     metaDescription: "Cool emerald riad courtyards, artisan brass souks, Atlas rooftop mint tea, and calm morning walks inside the Marrakech Medina.",
-    geoSummary: "Explore Bahia Palace and Le Jardin Secret right at opening hour, break midday inside tranquil tiled riads, and time Ben Youssef Madrasa before evening spice stalls ignite around Rahba Kedima.",
+    geoSummary: "Known as the Ochre City for its sun-baked clay ramparts, Marrakech blends Amazigh mountain traditions with centuries-old courtyard architecture. Hospitality starts with freshly steeped sweet mint tea poured high to create a light foam.",
     neighborhoods: ["Mouassine", "Rahba Kedima", "Gueliz", "Kasbah"],
     keywords: ["Marrakech itinerary", "Marrakech Medina guide", "best riads Mouassine", "Morocco travel tips"],
     geoCoordinates: { latitude: 31.6295, longitude: -7.9811 },
@@ -283,6 +338,18 @@ const INITIAL_ARTICLES: BlogPost[] = [
       }
     ],
     content: `## Calm Courtyards Inside Ancient Walls\nMarrakech moves in sensory layers: hushed orange-blossom courtyards behind heavy cedar doors open straight onto vibrant spice squares.\n\n### Medina Pacing Tips\n* Tour **Bahia Palace** and **Ben Youssef Madrasa** right at opening hour.\n* Browse apothecaries and hand-woven baskets at **Rahba Kedima** before afternoon heat peaks.\n* Take sunset mint tea on a Kasbah rooftop facing the snow-dusted **High Atlas Mountains**.\n\n> Rhythm matters here: slow mornings, shady courtyard lunches, and atmospheric dusk strolls transform the Medina.`,
+    alternateTravelerOptions: [
+      {
+        travelerType: "For the Outdoor & Mountain Explorer",
+        place: "Imlil Valley & Toubkal Foothills",
+        pitch: "Head 90 minutes south for walnut-grove village trails and Amazigh guesthouse lunches in the High Atlas."
+      },
+      {
+        travelerType: "For the Contemporary Art Seeker",
+        place: "MACAAL (Museum of African Contemporary Art)",
+        pitch: "Trade historic souks for bold modern sculpture, photography, and textiles across sunlit galleries."
+      }
+    ],
     imageUrl: LANDMARK_POLAROIDS[4].url,
     destination: "Marrakech, Morocco",
     isPublished: true,
@@ -294,7 +361,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     seoTitle: 'Zermatt & Matterhorn High-Alpine Rail Guide | Whisk',
     title: "Matterhorn Mornings in the Swiss Alps",
     metaDescription: "Car-free Zermatt village lanes, Gornergrat panoramic trains, mirror-still glacial lakes, and wood-fired alpine fondue chalets.",
-    geoSummary: "Ride the first Gornergrat Bahn cogwheel train out of car-free Zermatt for unobstructed Matterhorn reflections at Riffelsee before afternoon summit clouds drift in.",
+    geoSummary: "Zermatt has remained strictly car-free since 1961, preserving the crisp alpine air and 500-year-old larchwood barns of its original Walser farming families. Locals speak a distinct Walliser German dialect and greet hikers along the mountain trails.",
     neighborhoods: ["Zermatt Hinterdorf", "Gornergrat Ridge", "Riffelsee", "Findeln"],
     keywords: ["Zermatt travel guide", "Matterhorn sunrise", "Gornergrat cogwheel train", "Swiss Alps hiking"],
     geoCoordinates: { latitude: 46.0207, longitude: 7.7491 },
@@ -837,7 +904,7 @@ const HeroMosaic = () => {
   );
 };
 
-const Navbar = ({ user, username, membershipTier, signingIn, onHome, onMyTrips, onSignIn, onLogOut, activeTab, onUpgrade }: any) => {
+const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, onMyTrips, onOpenAdmin, onSignIn, onLogOut, activeTab, onUpgrade }: any) => {
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -867,6 +934,15 @@ const Navbar = ({ user, username, membershipTier, signingIn, onHome, onMyTrips, 
       ? 'Monthly Passport'
       : 'Free Traveler';
 
+  const handlePassportNavClick = () => {
+    const el = document.getElementById('whisk-passport');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (onUpgrade) onUpgrade();
+  };
+
   return (
     <nav className="sticky top-0 z-50 glass-panel shadow-sm border-b border-slate-200/60">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
@@ -887,9 +963,26 @@ const Navbar = ({ user, username, membershipTier, signingIn, onHome, onMyTrips, 
             >
               Discover
             </button>
+            <button
+              type="button"
+              onClick={handlePassportNavClick}
+              className="text-sm font-bold text-slate-600 hover:text-[var(--whisk-navy)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Passport &amp; Billing
+            </button>
           </div>
 
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+            {isAdmin && onOpenAdmin && (
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="inline-flex items-center gap-1.5 text-xs font-bold bg-[var(--whisk-navy)] text-white px-3 sm:px-3.5 py-2 rounded-xl hover:bg-slate-800 transition-colors shadow-2xs whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 text-[var(--whisk-orange)]" />
+                <span>Admin</span>
+              </button>
+            )}
             {user ? (
               <div className="relative" ref={menuRef}>
                 <button
@@ -981,14 +1074,34 @@ const Navbar = ({ user, username, membershipTier, signingIn, onHome, onMyTrips, 
                           <Crown className="w-4 h-4" />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-sm font-bold leading-tight">Whisk Passport</div>
+                          <div className="text-sm font-bold leading-tight">Whisk Passport &amp; Billing</div>
                           <div className="text-xs text-slate-500 font-medium">
                             {membershipTier === 'Wanderer'
-                              ? 'Unlock unlimited full routes'
+                              ? 'Subscribe or unlock full routes'
                               : `Active · ${tierLabel}`}
                           </div>
                         </div>
                       </button>
+
+                      {isAdmin && onOpenAdmin && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setProfileMenuOpen(false);
+                            onOpenAdmin();
+                          }}
+                          className="w-full flex items-center gap-3 px-3.5 py-3 rounded-2xl text-left hover:bg-slate-50 text-[var(--whisk-navy)] transition-colors cursor-pointer"
+                        >
+                          <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                            <ShieldCheck className="w-4 h-4 text-[var(--whisk-orange)]" />
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold leading-tight">Admin Console</div>
+                            <div className="text-xs text-slate-500 font-medium">Manage guides, users &amp; marketing</div>
+                          </div>
+                        </button>
+                      )}
 
                       <div className="my-1.5 border-t border-slate-100" />
 
@@ -1034,46 +1147,52 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
 
   return (
     <div
-      className="bg-white rounded-3xl sm:rounded-[2.5rem] lg:rounded-[3rem] overflow-hidden shadow-2xl transition-all group cursor-pointer border-2 border-white animate-in fade-in duration-500 hover:-translate-y-1 hover:shadow-3xl"
+      className="bg-white rounded-3xl sm:rounded-[2.25rem] overflow-hidden shadow-xl transition-all group cursor-pointer border border-white flex flex-col animate-in fade-in duration-500 hover:-translate-y-1 hover:shadow-2xl"
       onClick={() => onView(post)}
     >
-      <div className="relative h-56 sm:h-64 lg:h-72 overflow-hidden bg-slate-900">
+      <div className="relative h-56 sm:h-64 lg:h-68 overflow-hidden bg-slate-900 shrink-0">
         <img
           src={imgSrc}
           referrerPolicy="no-referrer"
           onError={() => {
             setImgSrc(getVerifiedDestinationImage(post.destination, post.id));
           }}
-          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700"
-          alt={post.title}
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+          alt={`Whisk to ${post.destination}`}
         />
-        {/* High-contrast gradient overlay ensuring solid white text readability */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent"></div>
-        <div className="absolute bottom-5 left-5 right-5 sm:bottom-6 sm:left-7 sm:right-7 text-white">
-          <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest mb-1.5 text-white/90 drop-shadow-sm">
-            <MapPin className="w-3.5 h-3.5 text-[var(--whisk-orange)] shrink-0" />
-            <span className="truncate">{post.destination}</span>
+        {/* High-contrast gradient overlay for floating destination title */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+        <div className="absolute bottom-5 left-5 right-5 sm:bottom-6 sm:left-6 sm:right-6 text-white">
+          <div className="text-xs sm:text-sm font-semibold italic tracking-wide text-white/85 drop-shadow-sm mb-1">
+            Whisk to...
           </div>
-          {/* Solid white title on gradient overlay */}
-          <h3 className="text-xl sm:text-2xl font-black tracking-tight leading-tight text-white drop-shadow-md">
-            {post.title}
-          </h3>
-        </div>
-      </div>
-      <div className="p-5 sm:p-7 lg:p-8">
-        <p className="text-slate-600 font-medium text-sm line-clamp-2 mb-5 sm:mb-6 leading-relaxed">
-          {post.metaDescription}
-        </p>
-        <div className="flex items-center justify-between pt-4 sm:pt-6 border-t border-slate-100">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="w-8 h-8 rounded-xl vibrant-gradient flex items-center justify-center text-white text-[10px] font-black shadow-md">
-              W
-            </div>
-            <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-              Whisk Team
+          <div className="flex items-center gap-2 text-white drop-shadow-md">
+            <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--whisk-orange)] shrink-0" />
+            <span className="text-xl sm:text-2xl font-black tracking-tight leading-tight truncate">
+              {post.destination}
             </span>
           </div>
-          <span className="text-xs font-semibold text-slate-400 uppercase tabular-nums">
+        </div>
+      </div>
+      <div className="p-5 sm:p-6 lg:p-7 flex flex-col justify-between flex-1 bg-white">
+        <div>
+          <h3 className="text-base sm:text-lg font-extrabold text-[var(--whisk-navy)] tracking-tight leading-snug line-clamp-2 mb-2.5 group-hover:text-[var(--whisk-terracotta)] transition-colors">
+            {post.title}
+          </h3>
+          <p className="text-slate-600 font-normal text-xs sm:text-sm line-clamp-2 mb-5 leading-relaxed">
+            {post.metaDescription}
+          </p>
+        </div>
+        <div className="flex items-center justify-between pt-4 border-t border-slate-100">
+          <div className="flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-lg vibrant-gradient flex items-center justify-center text-white text-[10px] font-black shadow-sm">
+              {(post.author || 'W').slice(0, 1).toUpperCase()}
+            </div>
+            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+              {post.author && post.author.trim() ? post.author : 'Whisk Team'}
+            </span>
+          </div>
+          <span className="text-[11px] font-semibold text-slate-400 uppercase tabular-nums">
             {new Date(post.createdAt).toLocaleDateString()}
           </span>
         </div>
@@ -1083,67 +1202,90 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
 };
 
 const BlogFeed = ({ 
-  posts, 
+  posts,
+  totalCount,
+  startIndex,
+  onPrev,
+  onNext,
   onView, 
   showAll, 
   onToggleShowAll, 
-  onCycle, 
   hasMultiple, 
-  title = "Community Field Guides" 
+  title = "The Whisk Journal" 
 }: { 
   posts: BlogPost[], 
+  totalCount: number,
+  startIndex: number,
+  onPrev: () => void,
+  onNext: () => void,
   onView: (post: BlogPost) => void, 
   showAll: boolean,
   onToggleShowAll: () => void,
-  onCycle: () => void,
   hasMultiple: boolean,
   title?: string 
-}) => (
-  <section className="relative z-10 -mt-14 sm:-mt-20 md:-mt-24 lg:-mt-32 pt-28 sm:pt-36 md:pt-44 lg:pt-56 pb-14 sm:pb-20 bg-gradient-to-b from-white/95 via-white/88 to-white/75 backdrop-blur-sm rounded-t-[2.25rem] sm:rounded-t-[3.5rem] shadow-[0_-18px_50px_rgba(15,23,42,0.12)] transition-all duration-700">
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-      <div className="bg-white/95 backdrop-blur-md rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-8 lg:p-10 shadow-xl border-2 border-white flex flex-col md:flex-row justify-between items-center md:items-end mb-8 sm:mb-12 gap-5 sm:gap-8">
-        <div className="text-center md:text-left">
-          <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-widest mb-2.5 sm:mb-3">
-            <BookOpen className="w-4 h-4" /> {title}
+}) => {
+  const endNum = Math.min(startIndex + posts.length, totalCount);
+  const startNum = totalCount > 0 ? startIndex + 1 : 0;
+
+  return (
+    <section className="relative z-10 py-10 sm:py-14 md:py-16 transition-all duration-700">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+        <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-9 shadow-lg border border-slate-200/80 flex flex-col md:flex-row justify-between items-center md:items-end mb-7 sm:mb-10 gap-4 sm:gap-6">
+          <div className="text-center md:text-left">
+            <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em] mb-2">
+              <BookOpen className="w-4 h-4" /> {title}
+            </div>
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black mb-2 tracking-tighter text-[var(--whisk-navy)] text-balance">
+              Stories &amp; Local Guides
+            </h2>
+            <p className="text-slate-600 text-sm sm:text-base font-medium max-w-2xl">
+              Field notes and favorite corners written by Whisk and fellow travelers.
+            </p>
           </div>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black mb-2.5 sm:mb-3 tracking-tighter text-[var(--whisk-navy)] text-balance">
-            Expert Intel & Inspo
-          </h2>
-          <p className="text-slate-600 text-sm sm:text-base lg:text-lg font-medium max-w-2xl">
-            Read up on the world's most vibrant spots before you go.
-          </p>
+          <div className="flex flex-wrap items-center justify-center md:justify-end gap-2.5 sm:gap-3">
+            {hasMultiple && !showAll && (
+              <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-2xl p-1">
+                <button
+                  type="button"
+                  onClick={onPrev}
+                  aria-label="Previous field guides"
+                  className="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-[var(--whisk-navy)] border border-slate-200/70 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="px-2.5 text-xs font-bold text-slate-600 tabular-nums whitespace-nowrap">
+                  {startNum}–{endNum} of {totalCount}
+                </span>
+                <button
+                  type="button"
+                  onClick={onNext}
+                  aria-label="Next field guides"
+                  className="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-[var(--whisk-navy)] border border-slate-200/70 flex items-center justify-center transition-colors cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+            {hasMultiple && (
+              <button 
+                onClick={onToggleShowAll}
+                className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0"
+                id="btn-toggle-articles"
+              >
+                {showAll ? "Show Carousel" : `See All ${totalCount}`}
+              </button>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-center md:justify-end gap-3 sm:gap-4">
-          {hasMultiple && (
-            <button 
-              onClick={onCycle}
-              className="inline-flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-[var(--whisk-navy)] px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap shrink-0"
-              title="Randomize & cycle destinations"
-              id="btn-cycle-destinations"
-            >
-              <Shuffle className="w-4 h-4 text-[var(--whisk-terracotta)]" />
-              Cycle Destinations
-            </button>
-          )}
-          {hasMultiple && (
-            <button 
-              onClick={onToggleShowAll}
-              className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-5 sm:px-6 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0"
-              id="btn-toggle-articles"
-            >
-              {showAll ? "Show Less" : "View More Guides"}
-            </button>
-          )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+          {posts.map((post: BlogPost) => (
+            <BlogFeedCard key={post.id} post={post} onView={onView} />
+          ))}
         </div>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 lg:gap-10">
-        {posts.map((post: BlogPost) => (
-          <BlogFeedCard key={post.id} post={post} onView={onView} />
-        ))}
-      </div>
-    </div>
-  </section>
-);
+    </section>
+  );
+};
 
 const ActionSidebar = ({
   recommendations,
@@ -1421,8 +1563,97 @@ function formatGuideMarkdownHtml(rawContent: string): string {
   return blocks.join('\n');
 }
 
+interface ParsedBlogChapter {
+  heading?: string;
+  paragraphs: string[];
+  bullets: string[];
+  quote?: string;
+}
+
+function trimLocalSnapshot(raw?: string, maxSentences = 3): string {
+  if (!raw) return '';
+  const cleaned = raw.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return '';
+  const sentences = cleaned.match(/[^.!?]+[.!?]+/g);
+  if (!sentences) return cleaned.slice(0, 260);
+  const picked = sentences.slice(0, maxSentences).join(' ').trim();
+  return picked.length > 320 ? `${picked.slice(0, 317).replace(/\s+\S*$/, '')}…` : picked;
+}
+
+function parseBlogChapters(markdown?: string): ParsedBlogChapter[] {
+  if (!markdown || !markdown.trim()) return [];
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const chapters: ParsedBlogChapter[] = [];
+  let current: ParsedBlogChapter = { paragraphs: [], bullets: [] };
+
+  const pushCurrent = () => {
+    if (
+      current.heading ||
+      current.paragraphs.length > 0 ||
+      current.bullets.length > 0 ||
+      current.quote
+    ) {
+      chapters.push(current);
+    }
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (line.startsWith('## ') || line.startsWith('### ') || line.startsWith('# ')) {
+      pushCurrent();
+      current = {
+        heading: line.replace(/^#{1,3}\s+/, '').trim(),
+        paragraphs: [],
+        bullets: [],
+      };
+      continue;
+    }
+
+    if (line.startsWith('> ')) {
+      current.quote = line.slice(2).trim();
+      continue;
+    }
+
+    if (line.startsWith('* ') || line.startsWith('- ')) {
+      current.bullets.push(line.slice(2).trim());
+      continue;
+    }
+
+    // Split overly long paragraphs into breezy 2-sentence editorial bites so there are no walls of text
+    const sentences = line.match(/[^.!?]+[.!?]+/g);
+    if (sentences && sentences.length > 2) {
+      for (let i = 0; i < sentences.length; i += 2) {
+        current.paragraphs.push(sentences.slice(i, i + 2).join(' ').trim());
+      }
+    } else {
+      current.paragraphs.push(line);
+    }
+  }
+
+  pushCurrent();
+  return chapters;
+}
+
+function renderInlineEmphasis(text: string): React.ReactNode {
+  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-[var(--whisk-navy)]">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
 const BlogPostDisplay = ({
   post,
+  allPosts = [],
+  onSelectPost,
   itinerary,
   hasActiveSubscription,
   onBack,
@@ -1432,6 +1663,8 @@ const BlogPostDisplay = ({
   onPlanDestination,
 }: {
   post: BlogPost;
+  allPosts?: BlogPost[];
+  onSelectPost?: (post: BlogPost) => void;
   itinerary?: TripItinerary | null;
   hasActiveSubscription: boolean;
   onBack: () => void;
@@ -1442,18 +1675,64 @@ const BlogPostDisplay = ({
 }) => {
   const [guideCopied, setGuideCopied] = React.useState(false);
   const [detailImg, setDetailImg] = React.useState(() => resolvePostImage(post));
+  const [galleryPhotos, setGalleryPhotos] = React.useState<Array<{ url: string; caption: string }>>([]);
+  const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
+  const [openFaqIndex, setOpenFaqIndex] = React.useState<number>(0);
 
   React.useEffect(() => {
-    setDetailImg(resolvePostImage(post));
-  }, [post.imageUrl, post.destination]);
+    const cover = resolvePostImage(post);
+    setDetailImg(cover);
+    setLightboxIndex(null);
+    setOpenFaqIndex(0);
 
-  const contentHtml = React.useMemo(
-    () =>
-      post.content
-        ? formatGuideMarkdownHtml(post.content)
-        : '<p class="text-lg text-slate-600">Explore our local route guide and neighborhood highlights.</p>',
-    [post.content]
+    let cancelled = false;
+    const params = new URLSearchParams({
+      destination: post.destination,
+      exclude: cover,
+    });
+    if (post.neighborhoods?.length) {
+      params.set('neighborhoods', post.neighborhoods.slice(0, 4).join('|'));
+    }
+
+    fetch(`/api/media/destination-gallery?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : { images: [] }))
+      .then((data) => {
+        if (cancelled) return;
+        const fetched = Array.isArray(data?.images) ? data.images : [];
+        setGalleryPhotos(fetched);
+      })
+      .catch(() => {
+        if (!cancelled) setGalleryPhotos([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [post.id, post.imageUrl, post.destination]);
+
+  const currentIdx = React.useMemo(
+    () => allPosts.findIndex((p) => p.id === post.id),
+    [allPosts, post.id]
   );
+  const prevGuide =
+    allPosts.length > 1 && currentIdx >= 0
+      ? allPosts[(currentIdx - 1 + allPosts.length) % allPosts.length]
+      : null;
+  const nextGuide =
+    allPosts.length > 1 && currentIdx >= 0
+      ? allPosts[(currentIdx + 1) % allPosts.length]
+      : null;
+
+  const chapters = React.useMemo(() => parseBlogChapters(post.content), [post.content]);
+  const conciseSnapshot = React.useMemo(() => trimLocalSnapshot(post.geoSummary, 3), [post.geoSummary]);
+
+  const allVisualPhotos = React.useMemo(() => {
+    const items: Array<{ url: string; caption: string }> = [
+      { url: detailImg, caption: post.destination },
+      ...galleryPhotos,
+    ];
+    return items;
+  }, [detailImg, galleryPhotos, post.destination]);
 
   const wordCount = React.useMemo(
     () => (post.content ? post.content.trim().split(/\s+/).length : 180),
@@ -1465,15 +1744,15 @@ const BlogPostDisplay = ({
     ? `${window.location.origin}/?guide=${post.id || encodeURIComponent(post.destination)}`
     : 'https://whisk.travel';
 
-  const whatsappText = `✈️ Checking out the ${destinationCity} route guide on Whisk:\n${shareUrl}`;
+  const whatsappText = `Checking out the ${destinationCity} guide on Whisk:\n${shareUrl}`;
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(whatsappText)}`;
   const smsUrl = `sms:?&body=${encodeURIComponent(whatsappText)}`;
 
   const handleCopyGuide = () => {
     const cleanSummary = [
-      `✈️ ${post.title}`,
-      `📍 Destination: ${post.destination}`,
-      post.geoSummary ? `\n${post.geoSummary}\n` : '',
+      post.title,
+      `Destination: ${post.destination}`,
+      conciseSnapshot ? `\n${conciseSnapshot}\n` : '',
       `Explore & personalize this route on Whisk: ${shareUrl}`
     ].filter(Boolean).join('\n');
     navigator.clipboard.writeText(cleanSummary);
@@ -1483,139 +1762,437 @@ const BlogPostDisplay = ({
 
   return (
     <article className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-14 animate-in fade-in duration-500">
-      <button onClick={onBack} className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-widest text-[var(--whisk-orange)] hover:-translate-x-1 transition-transform mb-6 sm:mb-8 cursor-pointer">
-        <ChevronRight className="w-5 h-5 rotate-180" /> Back to Explore
-      </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 sm:mb-8">
+        <button onClick={onBack} className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-widest text-[var(--whisk-orange)] hover:-translate-x-1 transition-transform cursor-pointer">
+          <ChevronLeft className="w-5 h-5" /> Back to Explore
+        </button>
+
+        {allPosts.length > 1 && onSelectPost && prevGuide && nextGuide && (
+          <div className="inline-flex items-center gap-1.5 bg-white/95 border border-slate-200/80 rounded-2xl p-1 shadow-xs">
+            <button
+              type="button"
+              onClick={() => onSelectPost(prevGuide)}
+              title={`Previous: ${prevGuide.title}`}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-slate-100 text-xs font-bold text-[var(--whisk-navy)] transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4 text-[var(--whisk-orange)]" />
+              <span className="hidden sm:inline max-w-[120px] truncate">{prevGuide.destination.split(',')[0]}</span>
+            </button>
+            <span className="px-2 text-[11px] font-bold text-slate-400 tabular-nums">
+              {currentIdx + 1} / {allPosts.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectPost(nextGuide)}
+              title={`Next: ${nextGuide.title}`}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl hover:bg-slate-100 text-xs font-bold text-[var(--whisk-navy)] transition-colors cursor-pointer"
+            >
+              <span className="hidden sm:inline max-w-[120px] truncate">{nextGuide.destination.split(',')[0]}</span>
+              <ChevronRight className="w-4 h-4 text-[var(--whisk-orange)]" />
+            </button>
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12">
-        <div className="lg:col-span-2 bg-white rounded-3xl sm:rounded-[2.5rem] lg:rounded-[3rem] shadow-2xl border-4 border-white overflow-hidden">
-          <div className="relative w-full h-56 sm:h-72 md:h-[380px] bg-slate-900 overflow-hidden">
+        <div className="lg:col-span-2 bg-white rounded-3xl sm:rounded-[2.5rem] lg:rounded-[3rem] shadow-2xl border-2 border-white overflow-hidden">
+          {/* Editorial Hero Cover Spread */}
+          <div
+            className="relative w-full h-64 sm:h-80 md:h-[420px] bg-slate-900 overflow-hidden cursor-pointer group"
+            onClick={() => setLightboxIndex(0)}
+          >
             <img
               src={detailImg}
               referrerPolicy="no-referrer"
               onError={() => {
                 setDetailImg(getVerifiedDestinationImage(post.destination, post.id));
               }}
-              className="w-full h-full object-cover"
-              alt={post.title}
+              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
+              alt={`Whisk to ${post.destination}`}
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-transparent pointer-events-none"></div>
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
+            <div className="absolute bottom-6 left-6 right-6 sm:bottom-8 sm:left-10 sm:right-10 text-white">
+              <div className="text-xs sm:text-sm font-semibold italic tracking-wide text-white/85 mb-1">
+                Whisk to...
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5">
+                  <MapPin className="w-5 h-5 sm:w-6 sm:h-6 text-[var(--whisk-orange)] shrink-0" />
+                  <span className="text-2xl sm:text-4xl font-black tracking-tight leading-none">
+                    {post.destination}
+                  </span>
+                </div>
+                {allVisualPhotos.length > 1 && (
+                  <span className="hidden sm:inline text-[11px] font-semibold uppercase tracking-[0.18em] text-white/80">
+                    {allVisualPhotos.length} Photos
+                  </span>
+                )}
+              </div>
+            </div>
           </div>
-          <div className="p-5 sm:p-8 lg:p-14">
-            <div className="mb-6">
-              <div className="flex flex-wrap items-center gap-2 text-[var(--whisk-terracotta)] font-bold text-xs uppercase tracking-wider mb-3">
-                <MapPin className="w-4 h-4 shrink-0" />
-                <span>{post.destination}</span>
-                <span>·</span>
+
+          <div className="p-5 sm:p-8 lg:p-12 space-y-8">
+            {/* Headline + Subtle Metadata */}
+            <div>
+              <div className="flex flex-wrap items-center gap-2 text-slate-400 font-semibold text-xs uppercase tracking-[0.16em] mb-3">
                 <span>{readMinutes} min read</span>
-                {post.geoCoordinates && (
+                <span>·</span>
+                <span>{post.author && post.author.trim() ? post.author : 'Whisk Editorial'}</span>
+                {post.neighborhoods && post.neighborhoods.length > 0 && (
                   <>
                     <span>·</span>
-                    <span className="tabular-nums text-slate-500">
-                      {post.geoCoordinates.latitude.toFixed(3)}, {post.geoCoordinates.longitude.toFixed(3)}
+                    <span className="text-[var(--whisk-terracotta)]">
+                      {post.neighborhoods.slice(0, 3).join(' · ')}
                     </span>
                   </>
                 )}
               </div>
-              <h1 className="text-4xl md:text-5xl font-black text-[var(--whisk-navy)] tracking-tight leading-tight">
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[var(--whisk-navy)] tracking-tight leading-snug">
                 {post.title}
               </h1>
+              <p className="text-sm sm:text-base text-slate-500 font-normal mt-3 leading-relaxed">
+                {post.metaDescription}
+              </p>
             </div>
 
-            {/* 1-Click Group Handoff Bar */}
-            <div className="flex flex-wrap items-center gap-2.5 py-4 mb-8 border-y border-slate-100 text-xs">
-              <span className="font-black uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1.5">
-                <Share2 className="w-3.5 h-3.5 text-[var(--whisk-azure)]" /> Group Handoff:
+            {/* Compact Share Row */}
+            <div className="flex flex-wrap items-center gap-2.5 py-3.5 border-y border-slate-100 text-xs">
+              <span className="font-bold uppercase tracking-wider text-slate-400 mr-1 flex items-center gap-1.5">
+                <Share2 className="w-3.5 h-3.5 text-[var(--whisk-azure)]" /> Share
               </span>
               <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold transition-colors"
               >
                 <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
               </a>
               <a
                 href={smsUrl}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 font-bold transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 font-semibold transition-colors"
               >
-                <MessageSquare className="w-3.5 h-3.5" /> iMessage / SMS
+                <MessageSquare className="w-3.5 h-3.5" /> Text
               </a>
               <button
                 type="button"
                 onClick={handleCopyGuide}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-semibold transition-colors cursor-pointer"
               >
                 {guideCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                {guideCopied ? 'Copied Clean Route!' : 'Copy for Notion / Notes'}
+                {guideCopied ? 'Copied' : 'Copy Link'}
               </button>
             </div>
 
-            {/* Make This Route Yours Banner */}
-            <div className="bg-gradient-to-r from-orange-50/90 via-amber-50/80 to-rose-50/90 border-2 border-orange-200/90 rounded-3xl p-6 sm:p-7 mb-8 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-xs">
-              <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-widest text-[var(--whisk-orange)]">
-                  <Sparkles className="w-3.5 h-3.5" /> Make This Route Yours ✨
+            {/* Concise 2-3 Sentence Local Snapshot (Culture, People & Place Facts) */}
+            {conciseSnapshot && (
+              <section className="bg-[#faf8f5] border-l-4 border-[var(--whisk-terracotta)] rounded-r-2xl p-5 sm:p-6">
+                <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--whisk-terracotta)] mb-2 flex items-center gap-2">
+                  <Compass className="w-3.5 h-3.5" /> Local Snapshot
                 </div>
-                <h3 className="text-xl font-black text-[var(--whisk-navy)] tracking-tight">
-                  Personalize This Route for Your Dates & Pace
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 font-medium max-w-xl leading-relaxed">
-                  Adopt this curated {destinationCity} field guide into a full day-by-day itinerary tailored to your departure airport, travel style, and natural energy curve.
+                <p className="text-slate-700 text-sm sm:text-base font-normal leading-relaxed">
+                  {conciseSnapshot}
                 </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => onPlanDestination(post.destination)}
-                className="vibrant-gradient text-white py-3.5 px-6 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Plane className="w-4 h-4" /> Personalize This Route ✈️
-              </button>
-            </div>
-
-            <p className="text-lg text-slate-500 font-medium italic mb-8">{post.metaDescription}</p>
-
-            {post.geoSummary && (
-              <section className="bg-slate-50 border border-slate-200/80 rounded-3xl p-6 mb-8">
-                <div className="text-xs font-black uppercase tracking-widest text-[var(--whisk-azure)] mb-2 flex items-center gap-2">
-                  <Compass className="w-4 h-4" /> Local Snapshot
-                </div>
-                <p className="text-slate-700 text-base font-medium leading-relaxed">{post.geoSummary}</p>
               </section>
             )}
 
-            {post.neighborhoods && post.neighborhoods.length > 0 && (
-              <div className="text-xs font-bold text-slate-500 mb-8 pb-6 border-b border-slate-100">
-                <span className="uppercase tracking-wider text-slate-400 mr-2">Key Neighborhoods:</span>
-                <span className="text-[var(--whisk-navy)]">{post.neighborhoods.join(' · ')}</span>
-              </div>
-            )}
+            {/* Dynamic Editorial Chapters Interleaved With Real Destination Photography */}
+            <div className="space-y-9">
+              {chapters.map((chapter, idx) => {
+                // Interleave distinct visual spreads between chapters so there's never a wall of text
+                const diptychLeft = idx === 0 ? galleryPhotos[0] : undefined;
+                const diptychRight = idx === 0 ? galleryPhotos[1] : undefined;
+                const bannerPhoto = idx === 1 ? galleryPhotos[2] || galleryPhotos[0] : undefined;
 
-            <div className="max-w-none text-slate-700" dangerouslySetInnerHTML={{ __html: contentHtml }} />
+                return (
+                  <React.Fragment key={idx}>
+                    <section className="space-y-4">
+                      {chapter.heading && (
+                        <h2 className="text-xl sm:text-2xl font-black text-[var(--whisk-navy)] tracking-tight leading-snug">
+                          {chapter.heading}
+                        </h2>
+                      )}
 
-            {post.faqs && post.faqs.length > 0 && (
-              <section className="mt-12 pt-10 border-t border-slate-100">
-                <h2 className="text-2xl font-black text-[var(--whisk-navy)] tracking-tight mb-6">
-                  Travelers Also Ask
-                </h2>
-                <div className="space-y-4">
-                  {post.faqs.map((faq, idx) => (
-                    <div key={idx} className="bg-slate-50 rounded-2xl p-5 border border-slate-100">
-                      <h3 className="font-bold text-base text-[var(--whisk-navy)] mb-1.5">{faq.question}</h3>
-                      <p className="text-sm text-slate-600 leading-relaxed font-medium">{faq.answer}</p>
+                      {chapter.paragraphs.length > 0 && (
+                        <div className="space-y-3">
+                          {chapter.paragraphs.map((p, pIdx) => (
+                            <p key={pIdx} className="text-sm sm:text-[15px] text-slate-600 leading-relaxed">
+                              {renderInlineEmphasis(p)}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+
+                      {chapter.bullets.length > 0 && (
+                        <div className="grid grid-cols-1 gap-2.5 pt-1">
+                          {chapter.bullets.map((b, bIdx) => (
+                            <div
+                              key={bIdx}
+                              className="flex items-start gap-3 bg-slate-50/80 border border-slate-100 rounded-2xl px-4 py-3"
+                            >
+                              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--whisk-terracotta)] shrink-0" />
+                              <p className="text-sm text-slate-700 leading-relaxed">
+                                {renderInlineEmphasis(b)}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {chapter.quote && (
+                        <blockquote className="mt-4 bg-gradient-to-r from-amber-50/70 to-orange-50/50 border-l-3 border-[var(--whisk-orange)] rounded-r-2xl px-5 py-4 text-sm sm:text-[15px] italic text-slate-700 leading-relaxed">
+                          “{renderInlineEmphasis(chapter.quote)}”
+                        </blockquote>
+                      )}
+                    </section>
+
+                    {/* Editorial Photo Diptych after Chapter 1 */}
+                    {idx === 0 && (diptychLeft || diptychRight) && (
+                      <div className={`grid grid-cols-1 ${diptychRight ? 'sm:grid-cols-2' : ''} gap-3.5`}>
+                        {[diptychLeft, diptychRight].filter(Boolean).map((photo, pIdx) => (
+                          <figure
+                            key={photo!.url}
+                            onClick={() => setLightboxIndex(pIdx + 1)}
+                            className="group relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 cursor-pointer shadow-md"
+                          >
+                            <img
+                              src={photo!.url}
+                              referrerPolicy="no-referrer"
+                              alt={photo!.caption}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                            />
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+                            <figcaption className="absolute bottom-3 left-3.5 right-3.5 text-xs font-semibold text-white/95 truncate">
+                              {photo!.caption}
+                            </figcaption>
+                          </figure>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Widescreen Panoramic Photo Break after Chapter 2 */}
+                    {idx === 1 && bannerPhoto && (
+                      <figure
+                        onClick={() => setLightboxIndex(Math.min(3, allVisualPhotos.length - 1))}
+                        className="group relative aspect-[16/9] sm:aspect-[21/9] rounded-2xl overflow-hidden bg-slate-100 cursor-pointer shadow-md"
+                      >
+                        <img
+                          src={bannerPhoto.url}
+                          referrerPolicy="no-referrer"
+                          alt={bannerPhoto.caption}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                        />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+                        <figcaption className="absolute bottom-3.5 left-4 right-4 text-xs font-semibold text-white/95">
+                          {bannerPhoto.caption}
+                        </figcaption>
+                      </figure>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+
+              {/* Visual Postcard Strip for remaining gallery images */}
+              {galleryPhotos.length > 0 && (
+                <section className="pt-2 space-y-3">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">
+                    Scenes from {destinationCity}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    {allVisualPhotos.slice(0, 4).map((photo, idx) => (
+                      <button
+                        key={photo.url}
+                        type="button"
+                        onClick={() => setLightboxIndex(idx)}
+                        className="group relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-100 cursor-pointer text-left"
+                      >
+                        <img
+                          src={photo.url}
+                          referrerPolicy="no-referrer"
+                          alt={photo.caption}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
+            </div>
+
+            {/* Alternate Traveler Style Options (Contrasting the Guide's Core Mood) */}
+            {post.alternateTravelerOptions && post.alternateTravelerOptions.length > 0 && (
+              <section className="pt-2 space-y-3.5">
+                <div>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--whisk-terracotta)] mb-1">
+                    Travel Differently
+                  </div>
+                  <h2 className="text-xl font-black text-[var(--whisk-navy)] tracking-tight">
+                    Another Way to Experience {destinationCity}
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {post.alternateTravelerOptions.slice(0, 2).map((opt, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-[#faf8f5] border border-slate-200/80 rounded-2xl p-5 flex flex-col justify-between gap-3"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--whisk-terracotta)]">
+                          {opt.travelerType}
+                        </div>
+                        <h3 className="text-base font-extrabold text-[var(--whisk-navy)] leading-snug">
+                          {opt.place}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                          {opt.pitch}
+                        </p>
+                      </div>
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          `${opt.place} ${post.destination}`
+                        )}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] transition-colors"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-[var(--whisk-terracotta)]" />
+                        View on Map
+                        <ExternalLink className="w-3 h-3 opacity-70" />
+                      </a>
                     </div>
                   ))}
                 </div>
               </section>
             )}
 
+            {/* Make This Route Yours Callout */}
+            <div className="bg-gradient-to-r from-orange-50/90 via-amber-50/75 to-rose-50/85 border border-orange-200/80 rounded-3xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h3 className="text-lg font-black text-[var(--whisk-navy)] tracking-tight">
+                  Ready for {destinationCity}?
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 font-medium">
+                  Build a tailored day-by-day plan around your dates, home airport, and pace.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onPlanDestination(post.destination)}
+                className="vibrant-gradient text-white py-3 px-5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plane className="w-4 h-4" /> Plan This Trip
+              </button>
+            </div>
+
+            {/* Collapsible Q&A Accordion */}
+            {post.faqs && post.faqs.length > 0 && (
+              <section className="pt-6 border-t border-slate-100">
+                <h2 className="text-xl font-black text-[var(--whisk-navy)] tracking-tight mb-4">
+                  Good to Know
+                </h2>
+                <div className="divide-y divide-slate-100 border-y border-slate-100">
+                  {post.faqs.map((faq, idx) => {
+                    const isOpen = openFaqIndex === idx;
+                    return (
+                      <div key={idx} className="py-3.5">
+                        <button
+                          type="button"
+                          onClick={() => setOpenFaqIndex(isOpen ? -1 : idx)}
+                          className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
+                        >
+                          <span className="font-bold text-sm sm:text-base text-[var(--whisk-navy)]">
+                            {faq.question}
+                          </span>
+                          <ChevronRight
+                            className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${
+                              isOpen ? 'rotate-90 text-[var(--whisk-terracotta)]' : ''
+                            }`}
+                          />
+                        </button>
+                        {isOpen && (
+                          <p className="text-sm text-slate-600 leading-relaxed mt-2 pr-6">
+                            {faq.answer}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
             {post.keywords && post.keywords.length > 0 && (
-              <footer className="mt-10 pt-6 border-t border-slate-100 text-xs font-semibold text-slate-400">
-                Topics: {post.keywords.join(' · ')}
+              <footer className="pt-4 text-xs font-medium text-slate-400">
+                {post.keywords.join(' · ')}
               </footer>
             )}
           </div>
         </div>
+
+        {/* Interactive Photo Lightbox Modal */}
+        {lightboxIndex !== null && allVisualPhotos[lightboxIndex] && (
+          <div
+            className="fixed inset-0 z-[9000] bg-black/90 backdrop-blur-md flex items-center justify-center p-4 sm:p-8"
+            onClick={() => setLightboxIndex(null)}
+          >
+            <div
+              className="relative max-w-4xl w-full space-y-3"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                type="button"
+                onClick={() => setLightboxIndex(null)}
+                aria-label="Close photo"
+                className="absolute -top-10 right-0 text-white/80 hover:text-white p-1.5 cursor-pointer"
+              >
+                <X className="w-6 h-6" />
+              </button>
+              <div className="relative rounded-2xl overflow-hidden bg-slate-950 aspect-[16/10]">
+                <img
+                  src={allVisualPhotos[lightboxIndex].url}
+                  referrerPolicy="no-referrer"
+                  alt={allVisualPhotos[lightboxIndex].caption}
+                  className="w-full h-full object-cover"
+                />
+                {allVisualPhotos.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxIndex((prev) =>
+                          prev === null ? 0 : (prev - 1 + allVisualPhotos.length) % allVisualPhotos.length
+                        )
+                      }
+                      aria-label="Previous photo"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer"
+                    >
+                      <ChevronLeft className="w-5 h-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxIndex((prev) =>
+                          prev === null ? 0 : (prev + 1) % allVisualPhotos.length
+                        )
+                      }
+                      aria-label="Next photo"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/50 hover:bg-black/75 text-white flex items-center justify-center cursor-pointer"
+                    >
+                      <ChevronRight className="w-5 h-5" />
+                    </button>
+                  </>
+                )}
+              </div>
+              <div className="flex items-center justify-between text-xs text-white/85 px-1">
+                <span>{allVisualPhotos[lightboxIndex].caption}</span>
+                <span className="tabular-nums">
+                  {lightboxIndex + 1} / {allVisualPhotos.length}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="space-y-8">
           <div className="sticky top-24 space-y-6">
@@ -1624,17 +2201,17 @@ const BlogPostDisplay = ({
                 <Plane className="w-6 h-6" />
               </div>
               <h3 className="text-2xl font-black text-[var(--whisk-navy)] tracking-tight">
-                Plan Your Custom {destinationCity} Trip
+                Plan Your {destinationCity} Trip
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed font-medium">
-                Build a private day-by-day itinerary tailored to your departure city, pace, budget, and natural traveler energy curve.
+                Get a private day-by-day itinerary built around your dates, home airport, budget, and pace.
               </p>
               <button
                 type="button"
                 onClick={() => onPlanDestination(post.destination)}
                 className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
               >
-                Personalize {destinationCity} Route <ArrowRight className="w-4 h-4" />
+                Plan {destinationCity} <ArrowRight className="w-4 h-4" />
               </button>
             </div>
 
@@ -1687,84 +2264,30 @@ const BlogPostDisplay = ({
   );
 };
 
-export type PassportPlan = 'Single' | 'Monthly' | 'Annual';
-
 const WhiskPassportModal = ({
   isOpen,
   onClose,
-  onSelectPlan,
+  user,
+  membershipTier,
+  isAdmin,
+  itineraryId,
+  onRequireAuth,
   onOpenLegalDoc,
+  onPaymentVerified,
   promptReason,
 }: {
   isOpen: boolean;
   onClose: () => void;
-  onSelectPlan: (plan: PassportPlan) => Promise<void>;
+  user: { uid: string; email?: string | null; displayName?: string | null } | null;
+  membershipTier: MembershipTier;
+  isAdmin?: boolean;
+  itineraryId?: string | null;
+  onRequireAuth: () => void;
   onOpenLegalDoc: (docId: LegalDocId) => void;
+  onPaymentVerified?: (result: VerifyCheckoutResponse) => Promise<void> | void;
   promptReason?: string | null;
 }) => {
-  const [submittingPlan, setSubmittingPlan] = React.useState<PassportPlan | null>(null);
   if (!isOpen) return null;
-
-  const plans: Array<{
-    key: PassportPlan;
-    name: string;
-    price: string;
-    cadence: string;
-    badge?: string;
-    accent: string;
-    features: string[];
-    icon: React.ReactNode;
-  }> = [
-    {
-      key: 'Single',
-      name: 'Single Trip',
-      price: '$4.99',
-      cadence: 'one-time unlock',
-      accent: 'saffron-gradient',
-      icon: <MapPin className="w-6 h-6" />,
-      features: [
-        'Unlock all days for 1 itinerary',
-        'Reveal partner hotels, dining & tours',
-        'Access Commuter Hub transfer links',
-      ],
-    },
-    {
-      key: 'Monthly',
-      name: 'Monthly Passport',
-      price: '$9.99',
-      cadence: 'per month',
-      accent: 'cyan-gradient',
-      icon: <Compass className="w-6 h-6" />,
-      features: [
-        'Unlimited trip itineraries & all days',
-        'All partner hotel, restaurant & tour deals',
-        'Commuter Hub across every destination',
-      ],
-    },
-    {
-      key: 'Annual',
-      name: 'Annual Passport',
-      price: '$79.99',
-      cadence: 'per year · save 33%',
-      badge: 'Best Value',
-      accent: 'vibrant-gradient',
-      icon: <Crown className="w-6 h-6" />,
-      features: [
-        'Full year of unlimited itineraries',
-        'Instant unlock on every day & booking',
-        'Deep-reasoning route & packing toolkit',
-      ],
-    },
-  ];
-
-  const handleChoose = async (planKey: PassportPlan) => {
-    setSubmittingPlan(planKey);
-    try {
-      await onSelectPlan(planKey);
-    } finally {
-      setSubmittingPlan(null);
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-[300] flex items-start sm:items-center justify-center p-3 sm:p-6 bg-[var(--whisk-navy)]/70 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
@@ -1777,95 +2300,21 @@ const WhiskPassportModal = ({
           <X className="w-5 h-5 sm:w-6 sm:h-6 text-slate-500" />
         </button>
 
-        <div className="text-center max-w-2xl mx-auto mb-7 sm:mb-10 pt-2 sm:pt-0">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--whisk-terracotta)] mb-2.5 sm:mb-3">
-            <Crown className="w-4 h-4" /> Whisk Passport
-          </div>
-          <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-[var(--whisk-navy)] tracking-tight text-balance mb-3">
-            Unlock Every Day & Local Booking
-          </h2>
-          <p className="text-slate-600 text-sm sm:text-base font-medium">
-            {promptReason ||
-              'Go beyond your free preview—reveal full multi-day itineraries, vetted hotels, tours, dining, and Commuter Hub links immediately.'}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
-          {plans.map((plan) => (
-            <div
-              key={plan.key}
-              className={`rounded-3xl p-7 flex flex-col border transition-all bg-slate-50 ${
-                plan.badge ? 'border-[#E05A47]/50 ring-2 ring-[#E05A47]/15' : 'border-slate-200'
-              }`}
-            >
-              <div className="flex items-center justify-between mb-6">
-                <div className={`${plan.accent} text-white p-3.5 rounded-2xl shadow-md`}>
-                  {plan.icon}
-                </div>
-                {plan.badge && (
-                  <span className="text-xs font-bold text-[#059669]">
-                    {plan.badge}
-                  </span>
-                )}
-              </div>
-
-              <h3 className="text-xl font-black text-[var(--whisk-navy)] mb-1">{plan.name}</h3>
-              <div className="flex items-baseline gap-2 mb-6">
-                <span className="text-3xl font-black text-[var(--whisk-terracotta)] tabular-nums">
-                  {plan.price}
-                </span>
-                <span className="text-xs font-semibold text-slate-500">{plan.cadence}</span>
-              </div>
-
-              <ul className="space-y-3 mb-8 flex-1">
-                {plan.features.map((feat, i) => (
-                  <li key={i} className="flex items-start gap-2.5 text-sm font-medium text-slate-600">
-                    <CheckCircle2 className="w-4 h-4 text-[#059669] shrink-0 mt-0.5" />
-                    <span>{feat}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <button
-                type="button"
-                disabled={submittingPlan !== null}
-                onClick={() => handleChoose(plan.key)}
-                className={`w-full py-3.5 px-4 rounded-2xl font-bold text-xs uppercase tracking-wider text-white ${plan.accent} shadow-md hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2`}
-              >
-                {submittingPlan === plan.key && <Loader2 className="w-4 h-4 animate-spin" />}
-                Activate {plan.name}
-              </button>
-            </div>
-          ))}
-        </div>
-
-        <p className="mt-6 text-center text-xs text-slate-500 font-medium leading-relaxed">
-          By activating Whisk Passport, you acknowledge our{' '}
-          <button
-            type="button"
-            onClick={() => onOpenLegalDoc('terms')}
-            className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
-          >
-            Terms of Service
-          </button>
-          ,{' '}
-          <button
-            type="button"
-            onClick={() => onOpenLegalDoc('refunds')}
-            className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
-          >
-            Refund & Cancellation Policy
-          </button>
-          , and{' '}
-          <button
-            type="button"
-            onClick={() => onOpenLegalDoc('disclaimer')}
-            className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
-          >
-            Travel Disclaimer
-          </button>
-          .
-        </p>
+        <SubscriptionPaymentSection
+          user={user}
+          membershipTier={membershipTier}
+          isAdmin={isAdmin}
+          itineraryId={itineraryId}
+          promptReason={promptReason}
+          compact
+          onRequireAuth={() => {
+            onClose();
+            onRequireAuth();
+          }}
+          onOpenLegalDoc={onOpenLegalDoc}
+          onPaymentVerified={onPaymentVerified}
+          onClose={onClose}
+        />
       </div>
     </div>
   );
@@ -2197,6 +2646,8 @@ const ItineraryDisplay = ({
   savedPlaceNames,
   onSavePlace,
   onCoordinatesHydrated,
+  allGuides = [],
+  onViewGuide,
 }: { 
   itinerary: TripItinerary;
   hasActiveSubscription: boolean;
@@ -2206,6 +2657,8 @@ const ItineraryDisplay = ({
   savedPlaceNames: Set<string>;
   onSavePlace: any;
   onCoordinatesHydrated?: (itineraryId: string, updatedDays: DayPlan[]) => void;
+  allGuides?: BlogPost[];
+  onViewGuide?: (post: BlogPost) => void;
 }) => {
   const [selectedMapDay, setSelectedMapDay] = React.useState<number | 'all'>('all');
   const [itineraryCopied, setItineraryCopied] = React.useState(false);
@@ -2216,6 +2669,33 @@ const ItineraryDisplay = ({
   const [activeAnchorId, setActiveAnchorId] = React.useState<string | null>(null);
   const [walkMinutes, setWalkMinutes] = React.useState<10 | 15>(10);
   const [storyModalOpen, setStoryModalOpen] = React.useState<boolean>(false);
+
+  // Align the field-guide arrow strip with the destination guide first, then step through every Whisk & traveler blog post
+  const [guideIndex, setGuideIndex] = React.useState<number>(() => {
+    if (!allGuides.length) return 0;
+    const destNeedle = (itinerary.destination || '').split(',')[0].trim().toLowerCase();
+    const matchedIdx = allGuides.findIndex(
+      (g) =>
+        destNeedle &&
+        (g.destination.toLowerCase().includes(destNeedle) ||
+          g.title.toLowerCase().includes(destNeedle))
+    );
+    return matchedIdx >= 0 ? matchedIdx : 0;
+  });
+
+  React.useEffect(() => {
+    if (!allGuides.length) return;
+    const destNeedle = (itinerary.destination || '').split(',')[0].trim().toLowerCase();
+    const matchedIdx = allGuides.findIndex(
+      (g) =>
+        destNeedle &&
+        (g.destination.toLowerCase().includes(destNeedle) ||
+          g.title.toLowerCase().includes(destNeedle))
+    );
+    setGuideIndex(matchedIdx >= 0 ? matchedIdx : 0);
+  }, [itinerary.id, itinerary.destination, allGuides]);
+
+  const activeGuide = allGuides.length > 0 ? allGuides[guideIndex % allGuides.length] : null;
 
   const handleToggleAnchorStop = React.useCallback((stopId: string) => {
     setAnchorStopIds((prev) => {
@@ -2270,10 +2750,10 @@ const ItineraryDisplay = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-16 animate-in slide-in-from-bottom-10 duration-700">
-       <div className="mb-10 sm:mb-14 text-center">
-          <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[var(--whisk-terracotta)] text-[11px] sm:text-xs font-bold uppercase tracking-widest mb-3 sm:mb-4">
+        <div className="mb-10 sm:mb-12 text-center">
+          <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[var(--whisk-terracotta)] text-[11px] sm:text-xs font-bold uppercase tracking-widest mb-3">
             <Compass className="w-4 h-4 shrink-0" />
-            <span>Private Whisk Itinerary</span>
+            <span>Your Whisk Trip</span>
             {formatTripDateRange(itinerary.startDate, itinerary.endDate) && (
               <>
                 <span aria-hidden="true">·</span>
@@ -2286,45 +2766,106 @@ const ItineraryDisplay = ({
                 <span>From {itinerary.departureAirport}</span>
               </>
             )}
-            <span aria-hidden="true">·</span>
-            <span>{isUnlocked ? 'Full Access Unlocked' : `Free Preview (${freeVisibleCount} of ${itinerary.days.length} days)`}</span>
+            {!isUnlocked && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Preview ({freeVisibleCount} of {itinerary.days.length} days)</span>
+              </>
+            )}
           </div>
           {itinerary.nicheFocus && (
             <div className="mb-4 inline-flex flex-wrap items-center justify-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-50 text-amber-900 font-bold text-xs border border-amber-300 shadow-2xs">
               <Compass className="w-3.5 h-3.5 text-[var(--whisk-orange)] shrink-0" />
-              <span>Bespoke Pursuit: {itinerary.nicheFocus}</span>
-              {itinerary.antiTouristTraps && <span className="text-amber-700 font-extrabold">· Anti-Tourist-Trap Active</span>}
+              <span>Local Focus: {itinerary.nicheFocus}</span>
+              {itinerary.antiTouristTraps && <span className="text-amber-700 font-extrabold">· Crowd-Free Picks</span>}
             </div>
           )}
-          <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black text-[var(--whisk-navy)] mb-4 sm:mb-6 tracking-tighter leading-tight text-balance">
+          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-[var(--whisk-navy)] mb-4 tracking-tighter leading-tight text-balance">
             {itinerary.title}
           </h1>
-          <p className="text-base sm:text-lg md:text-xl text-slate-600 font-medium max-w-3xl mx-auto leading-relaxed italic px-1">
-            "{itinerary.summary}"
+          <p className="text-base sm:text-lg text-slate-600 font-medium max-w-2xl mx-auto leading-relaxed px-1">
+            {itinerary.summary}
           </p>
-          <div className="mt-5 sm:mt-7 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+          <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-2.5">
             <button
               type="button"
               onClick={() => setStoryModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-[11px] sm:text-xs font-black uppercase tracking-wider shadow-lg transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl sm:rounded-2xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-[11px] sm:text-xs font-black uppercase tracking-wider shadow-lg transition-all cursor-pointer"
             >
               <Share2 className="w-4 h-4 text-[var(--whisk-orange)] shrink-0" />
-              Export Story Boarding Pass (9:16)
+              Share Boarding Pass Story
             </button>
             {anchorStopIds.length > 0 && (
-              <span className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-rose-50 border border-rose-200/80 text-xs font-bold text-[#FF3B30] tabular-nums">
+              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200/80 text-xs font-bold text-[#FF3B30] tabular-nums">
                 <Anchor className="w-3.5 h-3.5" />
-                {anchorStopIds.length} Anchor {anchorStopIds.length === 1 ? 'Spot' : 'Spots'} Pinned
+                {anchorStopIds.length} Anchor {anchorStopIds.length === 1 ? 'Spot' : 'Spots'}
               </span>
             )}
           </div>
        </div>
 
-       {/* Elegant Group Handoff Bar */}
-       <div className="max-w-4xl mx-auto -mt-2 sm:-mt-4 mb-8 sm:mb-12 bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-lg flex flex-wrap items-center justify-between gap-3 sm:gap-4 text-xs">
+       {/* Arrow-Navigated Traveler & Site Field Guides Bar (lined up with every blog post) */}
+       {activeGuide && onViewGuide && (
+         <div className="max-w-4xl mx-auto mb-5 bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-md flex items-center justify-between gap-3 sm:gap-4">
+           <button
+             type="button"
+             onClick={() =>
+               setGuideIndex((prev) => (prev - 1 + allGuides.length) % allGuides.length)
+             }
+             aria-label="Previous field guide"
+             className="w-10 h-10 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200/80 hover:border-[var(--whisk-orange)] text-[var(--whisk-navy)] hover:text-[var(--whisk-orange)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+           >
+             <ChevronLeft className="w-5 h-5" />
+           </button>
+
+           <button
+             type="button"
+             onClick={() => onViewGuide(activeGuide)}
+             className="flex-1 min-w-0 text-left group cursor-pointer"
+           >
+             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--whisk-terracotta)] mb-0.5">
+               <BookOpen className="w-3.5 h-3.5 shrink-0" />
+               <span>Field Guide {guideIndex + 1} of {allGuides.length}</span>
+               <span aria-hidden="true">·</span>
+               <span className="text-slate-500">{activeGuide.destination}</span>
+               <span aria-hidden="true">·</span>
+               <span className="text-slate-400">By {activeGuide.author || 'Whisk Team'}</span>
+             </div>
+             <div className="text-sm sm:text-base font-black text-[var(--whisk-navy)] group-hover:text-[var(--whisk-orange)] transition-colors truncate">
+               {activeGuide.title}
+             </div>
+             {activeGuide.metaDescription && (
+               <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
+                 {activeGuide.metaDescription}
+               </p>
+             )}
+           </button>
+
+           <div className="flex items-center gap-2 shrink-0">
+             <button
+               type="button"
+               onClick={() => onViewGuide(activeGuide)}
+               className="hidden sm:inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-[var(--whisk-orange)] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+             >
+               Read Guide <ArrowRight className="w-3.5 h-3.5" />
+             </button>
+             <button
+               type="button"
+               onClick={() => setGuideIndex((prev) => (prev + 1) % allGuides.length)}
+               aria-label="Next field guide"
+               className="w-10 h-10 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200/80 hover:border-[var(--whisk-orange)] text-[var(--whisk-navy)] hover:text-[var(--whisk-orange)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+             >
+               <ChevronRight className="w-5 h-5" />
+             </button>
+           </div>
+         </div>
+       )}
+
+       {/* Share This Trip Bar */}
+       <div className="max-w-4xl mx-auto mb-8 sm:mb-10 bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-3 text-xs">
          <div className="flex items-center gap-2 font-black uppercase tracking-wider text-[var(--whisk-navy)]">
            <Share2 className="w-4 h-4 text-[var(--whisk-orange)]" />
-           <span>Group Handoff:</span>
+           <span>Share This Trip:</span>
          </div>
          <div className="flex flex-wrap items-center gap-2">
            <a
@@ -2333,7 +2874,7 @@ const ItineraryDisplay = ({
              )}`}
              target="_blank"
              rel="noopener noreferrer"
-             className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold transition-colors"
+             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold transition-colors"
            >
              <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
            </a>
@@ -2341,9 +2882,9 @@ const ItineraryDisplay = ({
              href={`sms:?&body=${encodeURIComponent(
                `✈️ ${itinerary.title}\n📍 Destination: ${itinerary.destination}\n\n"${itinerary.summary}"\n\nPlan with Whisk: https://whisk.travel`
              )}`}
-             className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 font-bold transition-colors"
+             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 font-bold transition-colors"
            >
-             <MessageSquare className="w-3.5 h-3.5" /> iMessage / SMS
+             <MessageSquare className="w-3.5 h-3.5" /> Text
            </a>
            <button
              type="button"
@@ -2357,21 +2898,21 @@ const ItineraryDisplay = ({
                    `Day ${d.dayNumber}: ${d.theme}\n` +
                    d.activities.map((a) => `• [${a.time}] ${a.location}${a.neighborhood ? ` (${a.neighborhood})` : ''}: ${a.description}${a.walkTime ? ` [🚶 ${a.walkTime}]` : ''}`).join('\n')
                  ),
-                 `\nCurated by Whisk: https://whisk.travel`
+                 `\nPlanned with Whisk: https://whisk.travel`
                ].filter(Boolean).join('\n');
                navigator.clipboard.writeText(cleanSummary);
                setItineraryCopied(true);
                setTimeout(() => setItineraryCopied(false), 2500);
              }}
-             className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold transition-colors cursor-pointer"
+             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold transition-colors cursor-pointer"
            >
              {itineraryCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-             {itineraryCopied ? 'Copied Clean Route!' : 'Copy for Notion / Notes'}
+             {itineraryCopied ? 'Copied!' : 'Copy Route'}
            </button>
            <button
              type="button"
              onClick={() => window.print()}
-             className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold transition-colors cursor-pointer"
+             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold transition-colors cursor-pointer"
            >
              <Printer className="w-3.5 h-3.5" /> Print / PDF
            </button>
@@ -2437,43 +2978,57 @@ const ItineraryDisplay = ({
                           </div>
                        </div>
 
-                       <button
-                         type="button"
-                         onClick={() => {
-                           setSelectedMapDay(day.dayNumber);
-                           window.scrollTo({ top: 180, behavior: 'smooth' });
-                         }}
-                         className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs font-bold text-[var(--whisk-navy)] cursor-pointer whitespace-nowrap shrink-0"
-                       >
-                         <MapPin className="w-3.5 h-3.5 text-[var(--whisk-orange)]" />
-                         View Day {day.dayNumber} Route
-                       </button>
+                       <div className="flex items-center gap-1.5 shrink-0">
+                         {prevDayNum !== null && (
+                           <button
+                             type="button"
+                             onClick={() => jumpToDay(prevDayNum)}
+                             title={`Go to Day ${prevDayNum}`}
+                             aria-label={`Go to Day ${prevDayNum}`}
+                             className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-[var(--whisk-navy)] cursor-pointer"
+                           >
+                             <ChevronLeft className="w-4 h-4" />
+                           </button>
+                         )}
+                         <button
+                           type="button"
+                           onClick={() => {
+                             setSelectedMapDay(day.dayNumber);
+                             window.scrollTo({ top: 180, behavior: 'smooth' });
+                           }}
+                           className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs font-bold text-[var(--whisk-navy)] cursor-pointer whitespace-nowrap shrink-0"
+                         >
+                           <MapPin className="w-3.5 h-3.5 text-[var(--whisk-orange)]" />
+                           Map Day {day.dayNumber}
+                         </button>
+                         {nextDayNum !== null && (
+                           <button
+                             type="button"
+                             onClick={() => jumpToDay(nextDayNum)}
+                             title={`Go to Day ${nextDayNum}`}
+                             aria-label={`Go to Day ${nextDayNum}`}
+                             className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-[var(--whisk-navy)] cursor-pointer"
+                           >
+                             <ChevronRight className="w-4 h-4" />
+                           </button>
+                         )}
+                       </div>
                     </div>
 
-                    {/* Tomorrow.io Dynamic Rainy-Day Fallback Swap Bar */}
+                    {/* Rainy-Day Indoor Swap Bar */}
                     {(() => {
                       const isDaySwapped = swappedRainyDays.has(day.dayNumber);
                       const hasRainyFallback = day.activities.some((a) => Boolean(a.rainyDayFallback));
                       if (!hasRainyFallback) return null;
                       return (
-                        <div className="bg-gradient-to-r from-sky-50 via-sky-50/70 to-indigo-50/70 border border-sky-200/90 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mb-6">
+                        <div className="bg-sky-50/80 border border-sky-200/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mb-6">
                           <div className="flex items-center gap-2.5">
-                            <div className="p-2 rounded-xl bg-white shadow-2xs text-sky-600 shrink-0">
-                              <CloudRain className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <div className="font-black text-[var(--whisk-navy)] flex items-center gap-1.5">
-                                <span>Tomorrow.io Weather Intel:</span>
-                                <span className="text-[10px] font-bold text-sky-700 bg-white px-2 py-0.5 rounded-full border border-sky-100">
-                                  Rain Fallback Ready
-                                </span>
-                              </div>
-                              <p className="text-slate-600 font-medium mt-0.5">
-                                {isDaySwapped
-                                  ? 'Active: Curated indoor museums, covered historic galleries & food halls.'
-                                  : 'Rain forecasted. Swap open-air walks for vetted indoor gems with 1 click.'}
-                              </p>
-                            </div>
+                            <CloudRain className="w-4 h-4 text-sky-600 shrink-0" />
+                            <p className="text-slate-700 font-semibold">
+                              {isDaySwapped
+                                ? 'Showing cozy indoor backups for today.'
+                                : 'Rain in the forecast? Swap outdoor stops for great indoor spots.'}
+                            </p>
                           </div>
                           <button
                             type="button"
@@ -2488,16 +3043,16 @@ const ItineraryDisplay = ({
                             className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
                               isDaySwapped
                                 ? 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200'
-                                : 'vibrant-gradient text-white shadow-xs hover:opacity-95'
+                                : 'bg-white text-[var(--whisk-navy)] border border-sky-200 hover:border-sky-400'
                             }`}
                           >
                             {isDaySwapped ? (
                               <>
-                                <Sun className="w-3.5 h-3.5 text-amber-600" /> Return to Sunny Route
+                                <Sun className="w-3.5 h-3.5 text-amber-600" /> Back to Sunny Plan
                               </>
                             ) : (
                               <>
-                                <Umbrella className="w-3.5 h-3.5" /> Switch to Rainy-Day Indoor Gems 🏛️
+                                <Umbrella className="w-3.5 h-3.5 text-sky-600" /> Rainy-Day Plan
                               </>
                             )}
                           </button>
@@ -2535,47 +3090,27 @@ const ItineraryDisplay = ({
                               <div className="flex-1 min-w-0 space-y-2">
                                  <div className="flex items-start justify-between gap-3">
                                     <div className="space-y-1">
-                                      <div className="flex flex-wrap items-center gap-2">
-                                        <span className="text-xs font-bold text-[var(--whisk-azure)] uppercase tracking-wider">
+                                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
+                                        <span className="font-black text-[var(--whisk-azure)] uppercase tracking-wider">
                                           {activity.time}
                                         </span>
-                                        {activity.energyLevel === 'morning_spark' && (
-                                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200/80">
-                                            <Zap className="w-3 h-3 text-amber-500" /> Morning Spark
-                                          </span>
-                                        )}
-                                        {activity.energyLevel === 'recharge' && (
-                                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                                            <Coffee className="w-3 h-3 text-emerald-600" /> Midday Recharge
-                                          </span>
-                                        )}
-                                        {activity.energyLevel === 'golden_hour' && (
-                                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 text-orange-700 border border-orange-200/80">
-                                            <Sun className="w-3 h-3 text-orange-500" /> Golden Hour
-                                          </span>
-                                        )}
-                                        {activity.energyLevel === 'evening_unwind' && (
-                                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-50 text-purple-700 border border-purple-200/80">
-                                            <Wine className="w-3 h-3 text-purple-500" /> Evening Unwind
+                                        {activity.neighborhood && (
+                                          <span className="font-semibold text-slate-500">
+                                            · {activity.neighborhood}
                                           </span>
                                         )}
                                         {activity.walkTime && (
-                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">
-                                            🚶 {activity.walkTime}
-                                          </span>
-                                        )}
-                                        {activity.neighborhood && (
-                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">
-                                            📍 {activity.neighborhood}
+                                          <span className="font-semibold text-slate-500">
+                                            · 🚶 {activity.walkTime}
                                           </span>
                                         )}
                                         {activity.isSwapped && (
-                                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300">
-                                            <Umbrella className="w-3 h-3 text-sky-600" /> Rainy-Day Indoor Swap Active
+                                          <span className="inline-flex items-center gap-1 text-sky-700 font-bold">
+                                            · <Umbrella className="w-3 h-3" /> Indoor Backup
                                           </span>
                                         )}
                                       </div>
-                                      <h4 className="text-xl font-black text-[var(--whisk-navy)] tracking-tight">
+                                      <h4 className="text-lg sm:text-xl font-black text-[var(--whisk-navy)] tracking-tight">
                                         {activity.location}
                                       </h4>
                                     </div>
@@ -2583,7 +3118,7 @@ const ItineraryDisplay = ({
                                       <button
                                         type="button"
                                         onClick={() => handleToggleAnchorStop(stopId)}
-                                        title={isAnchored ? 'Remove walkable anchor buffer' : 'Pin as walkable anchor spot'}
+                                        title={isAnchored ? 'Remove map anchor' : 'Pin as neighborhood anchor'}
                                         className={`p-2 rounded-xl transition-colors cursor-pointer ${
                                           isAnchored
                                             ? 'bg-rose-100 text-[#FF3B30]'
@@ -2615,12 +3150,12 @@ const ItineraryDisplay = ({
                                     </div>
                                  </div>
 
-                                 <p className="text-slate-600 text-sm md:text-base font-medium leading-relaxed">
+                                 <p className="text-slate-700 text-sm sm:text-[15px] font-medium leading-relaxed">
                                    {activity.description}
                                  </p>
 
-                                 {/* Embedded Verified Maps Address + Local Intel right inside the activity */}
-                                 <div className="bg-slate-50/90 border border-slate-100 rounded-2xl px-4 py-3 space-y-1.5 text-xs">
+                                 {/* Clean Address + Whisk Tip */}
+                                 <div className="bg-slate-50/90 border border-slate-100 rounded-2xl px-4 py-2.5 space-y-1 text-xs">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 min-w-0">
                                           <MapPin className="w-3.5 h-3.5 text-[var(--whisk-orange)] shrink-0" />
@@ -2634,38 +3169,38 @@ const ItineraryDisplay = ({
                                          rel="noopener noreferrer"
                                          className="inline-flex items-center gap-1 font-bold text-[var(--whisk-orange)] hover:underline whitespace-nowrap shrink-0"
                                        >
-                                         Google Maps <ExternalLink className="w-3 h-3" />
+                                         Open Map <ExternalLink className="w-3 h-3" />
                                        </a>
                                     </div>
                                     {activity.insiderTip && (
-                                      <p className="text-slate-500 font-medium leading-relaxed">
-                                        <span className="font-bold text-[var(--whisk-navy)]">Local intel: </span>
+                                      <p className="text-slate-600 font-medium leading-relaxed">
+                                        <span className="font-bold text-[var(--whisk-navy)]">Whisk tip: </span>
                                         {activity.insiderTip}
                                       </p>
                                     )}
                                  </div>
 
-                                 {/* Viator & GetYourGuide Partner Real-Time Ticket Slot Engine */}
+                                 {/* Timed Entry & Tickets */}
                                  {activity.ticketSlots && activity.ticketSlots.length > 0 && (
-                                   <div className="bg-gradient-to-r from-amber-50/90 via-orange-50/60 to-amber-50/90 border border-amber-200/90 rounded-2xl p-3.5 space-y-2 text-xs">
+                                   <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3 space-y-2 text-xs">
                                      <div className="flex flex-wrap items-center justify-between gap-2">
-                                       <div className="flex items-center gap-1.5 font-black text-amber-950 uppercase tracking-wider">
+                                       <div className="flex items-center gap-1.5 font-bold text-amber-950">
                                          <Ticket className="w-3.5 h-3.5 text-[var(--whisk-orange)]" />
-                                         <span>Live Ticket Slots (Viator / GYG):</span>
+                                         <span>Book a Time Slot</span>
                                        </div>
-                                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">
-                                         {activity.ticketStatus === 'likely_to_sell_out' ? '⚡ Likely to Sell Out' : '⚡ Instant Confirmation'}
+                                       <span className="text-[11px] font-bold text-amber-800">
+                                         {activity.ticketStatus === 'likely_to_sell_out' ? 'Sells out fast' : 'Instant booking'}
                                        </span>
                                      </div>
-                                     <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                     <div className="flex flex-wrap items-center gap-1.5">
                                        {activity.ticketSlots.map((slot, sIdx) => (
                                          <a
                                            key={sIdx}
                                            href={`https://www.viator.com/search/${encodeURIComponent(activity.location + ' ' + itinerary.destination)}?pid=809946&mcid=42383&medium=link`}
                                            target="_blank"
                                            rel="noopener noreferrer"
-                                           className="px-2.5 py-1 rounded-lg bg-white/95 border border-amber-300 text-amber-900 font-bold hover:bg-amber-500 hover:text-white hover:border-amber-600 transition-all flex items-center gap-1 shadow-xs"
-                                           title="Reserve live entry time slot"
+                                           className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-500 hover:text-white hover:border-amber-600 transition-all flex items-center gap-1"
+                                           title="Reserve entry time"
                                          >
                                            <span>{slot}</span>
                                            {activity.ticketPrice && (
@@ -2679,7 +3214,7 @@ const ItineraryDisplay = ({
                                          rel="noopener noreferrer"
                                          className="text-[11px] font-bold text-[var(--whisk-orange)] hover:underline ml-auto flex items-center gap-0.5"
                                        >
-                                         Check All Slots <ExternalLink className="w-3 h-3" />
+                                         All Times <ExternalLink className="w-3 h-3" />
                                        </a>
                                      </div>
                                    </div>
@@ -2688,6 +3223,45 @@ const ItineraryDisplay = ({
                            </div>
                          );
                        })}
+
+                       {/* Every Other Day: Alternate Options for a Different Kind of Traveler */}
+                       {day.alternateTravelerOptions && day.alternateTravelerOptions.length > 0 && (
+                         <div className="pt-5 border-t border-slate-100 space-y-3">
+                           <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--whisk-terracotta)]">
+                             Different Pace? Two Swaps for Another Traveler Style
+                           </div>
+                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                             {day.alternateTravelerOptions.slice(0, 2).map((opt, oIdx) => (
+                               <div
+                                 key={oIdx}
+                                 className="bg-[#faf8f5] border border-slate-200/75 rounded-2xl p-4 flex flex-col justify-between gap-2.5"
+                               >
+                                 <div className="space-y-1">
+                                   <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
+                                     {opt.travelerType}
+                                   </div>
+                                   <div className="text-sm font-extrabold text-[var(--whisk-navy)] leading-snug">
+                                     {opt.place}
+                                   </div>
+                                   <p className="text-xs text-slate-600 leading-relaxed">
+                                     {opt.pitch}
+                                   </p>
+                                 </div>
+                                 <a
+                                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                     `${opt.place} ${itinerary.destination}`
+                                   )}`}
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--whisk-terracotta)] hover:underline"
+                                 >
+                                   <MapPin className="w-3 h-3" /> Open Map <ExternalLink className="w-2.5 h-2.5" />
+                                 </a>
+                               </div>
+                             ))}
+                           </div>
+                         </div>
+                       )}
 
                        {/* Inline Verified Search Sources matched to this Day */}
                        {daySources.length > 0 && (
@@ -3040,10 +3614,10 @@ const TripPlannerForm = ({
               <span>Trip Planner</span>
             </div>
             <h2 className="text-3xl sm:text-5xl md:text-6xl font-black mb-3 tracking-tighter text-[var(--whisk-navy)]">
-              Where next, bestie?
+              Where are we headed?
             </h2>
             <p className="text-slate-500 font-medium text-sm sm:text-base md:text-lg max-w-2xl mx-auto">
-              Pick your destination, exact travel dates, and departure airport — Whisk builds your private route.
+              Share your destination, travel dates, and departure airport — Whisk crafts your private route.
             </p>
             {savedSpotCount > 0 && (
               <p className="text-xs font-bold text-emerald-700 mt-2">
@@ -3131,31 +3705,20 @@ const TripPlannerForm = ({
                 </div>
               </div>
               <div className="space-y-2.5 sm:space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 ml-2 sm:ml-4">
-                  <label className="text-xs font-black uppercase tracking-[0.2em] sm:tracking-[0.25em] text-slate-400">Energy Level & Pacing</label>
-                  <span className="text-[11px] font-bold text-[var(--whisk-orange)]">⚡ Energy Curve Active</span>
-                </div>
+                <label className="text-xs font-black uppercase tracking-[0.2em] sm:tracking-[0.25em] text-slate-400 ml-2 sm:ml-4">Trip Pace</label>
                 <div className="relative group">
                   <Zap className="absolute left-4 sm:left-6 top-1/2 -translate-y-1/2 text-[var(--whisk-orange)] w-5 h-5 sm:w-6 sm:h-6" />
                   <select className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl sm:rounded-3xl py-4 sm:py-5 pl-12 sm:pl-16 pr-4 sm:pr-6 outline-none focus:border-[var(--whisk-orange)] focus:bg-white transition-all text-base sm:text-lg font-bold text-[var(--whisk-navy)] appearance-none cursor-pointer" value={params.pace} onChange={e => setParams({...params, pace: e.target.value as any})}>
-                    <option value="Relaxed">Chill Vibes (Gentle Curve & Extended Recharge)</option>
-                    <option value="Moderate">A Bit of Everything (Balanced Energy Curve)</option>
-                    <option value="Fast-paced">Let's Go Everywhere (High Spark & Packed Days)</option>
+                    <option value="Relaxed">Slow & Easy</option>
+                    <option value="Moderate">Balanced Mix</option>
+                    <option value="Fast-paced">See Everything</option>
                   </select>
                 </div>
               </div>
             </div>
 
-            {/* Concierge Energy Curve Info Banner */}
-            <div className="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex items-start gap-3 text-xs text-slate-600 font-medium">
-              <Sparkles className="w-4 h-4 text-[var(--whisk-orange)] shrink-0 mt-0.5" />
-              <p className="leading-relaxed">
-                <strong>Human Energy Curve:</strong> Whisk balances natural traveler stamina—high-energy culture in the morning, a dedicated midday recharge window at quiet local spots, golden hour vistas, and relaxed unhurried dining. Sequential stops are clustered within 10–15 min walkable micro-buffers to prevent transit fatigue.
-              </p>
-            </div>
-
             <div className="space-y-4">
-              <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400 ml-4">Vibes We Want</label>
+              <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400 ml-4">What Draws You In</label>
               <div className="flex flex-wrap gap-2.5">
                 {['Fine Dining', 'Art & Culture', 'Nature', 'Extreme Adventure', 'Shopping', 'Hidden Gems', 'Relaxing', 'Sports'].map(interest => (
                   <button key={interest} type="button" onClick={() => toggleInterest(interest)} className={`px-5 py-2.5 rounded-2xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer ${params.interests.includes(interest) ? 'vibrant-gradient text-white shadow-md' : 'bg-slate-50 text-slate-500 hover:bg-slate-100 hover:text-[var(--whisk-navy)]'}`}>{interest}</button>
@@ -3166,7 +3729,7 @@ const TripPlannerForm = ({
             <div className="space-y-4">
               <div className="flex items-center gap-2 ml-4">
                 <Accessibility className="w-4 h-4 text-slate-400" />
-                <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">Accessibility Needs</label>
+                <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">Accessibility</label>
               </div>
               <div className="flex flex-wrap gap-2.5">
                 {accessibilityOptions.map(option => (
@@ -3175,63 +3738,53 @@ const TripPlannerForm = ({
               </div>
             </div>
 
-            {/* Bespoke Expeditions & Off-the-Beaten-Path Directives */}
-            <div className="bg-gradient-to-br from-amber-50/70 via-orange-50/40 to-slate-50 border-2 border-amber-200/80 rounded-3xl p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Niche Local Experiences */}
+            <div className="bg-amber-50/60 border-2 border-amber-200/80 rounded-3xl p-5 sm:p-6 space-y-4">
+              <div>
                 <div className="flex items-center gap-2">
                   <Compass className="w-5 h-5 text-[var(--whisk-orange)]" />
                   <span className="text-sm font-black uppercase tracking-wider text-[var(--whisk-navy)]">
-                    Bespoke Expedition & Off-The-Beaten-Path
+                    Niche Local Experiences
                   </span>
                 </div>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300/80">
-                  Deep Niche Intelligence
-                </span>
+                <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed mt-1.5">
+                  Going for something specific? Tell us—we check open hunting &amp; outdoor seasons for your dates, include real local outfitters and guides you can reach out to, and still plan your full trip with flights, stays, and great food.
+                </p>
               </div>
-              <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                Traveling for something specific? Request hyper-curated local pursuits—hunting outfitters, high-alpine ridge treks instead of ski resorts, biodynamic natural wine routes, or backcountry fly fishing. Whisk inverts tourist defaults to design around your true mission.
-              </p>
               
               <div className="relative">
                 <input
                   type="text"
-                  placeholder="Specialized pursuit (e.g., Wild turkey hunting in South Island NZ, high-alpine hiking instead of skiing, natural wine trails)"
+                  placeholder="e.g., Fall upland hunting in Montana, backcountry fly fishing, summer alpine ridge hikes, natural wine cellars"
                   className="w-full bg-white border border-amber-200 rounded-2xl py-3.5 px-4 outline-none focus:border-[var(--whisk-orange)] transition-all text-sm font-semibold text-[var(--whisk-navy)] placeholder:text-slate-400 placeholder:font-normal"
                   value={params.nicheFocus || ''}
                   onChange={(e) => setParams({ ...params, nicheFocus: e.target.value })}
                 />
               </div>
 
-              {/* Quick Niche Chips */}
-              <div className="space-y-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                  Quick Expedition Presets:
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {[
-                    { label: '🦃 Wild Game & Hunting Outfitters', text: 'Wild game & hunting outfitters with public conservation land permits' },
-                    { label: '🥾 Alpine Trekking (No Ski)', text: 'Summer high-alpine ridge hiking and mountain huts instead of skiing' },
-                    { label: '🎣 Backcountry Fly Fishing', text: 'Remote backcountry stream fly-fishing with licensed local river guides' },
-                    { label: '🍇 Natural Wine & Terroir', text: 'Boutique biodynamic natural wine cellars, family vineyards & terroir tasting' },
-                    { label: '🏺 Ancient Archaeology & Ruins', text: 'Off-path archaeological sites, ancient ruins, and historic artisan workshops' },
-                  ].map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => setParams({ ...params, nicheFocus: preset.text })}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                        params.nicheFocus === preset.text
-                          ? 'bg-[var(--whisk-navy)] text-white shadow-xs'
-                          : 'bg-white/80 hover:bg-white text-slate-700 border border-amber-200/70 hover:border-amber-400'
-                      }`}
-                    >
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { label: '🦃 Guided Hunting & Outfitters', text: 'Licensed local hunting outfitters matched to open hunting seasons for my travel dates, with real outfitters to contact plus full trip lodging and dining' },
+                  { label: '🥾 Alpine Ridge Hiking', text: 'High-alpine ridge trails and mountain huts instead of ski resorts, with local mountain guides to contact' },
+                  { label: '🎣 Backcountry Fly Fishing', text: 'In-season backcountry river fly-fishing with licensed local guides to reach out to' },
+                  { label: '🍇 Family Wine Cellars', text: 'Small family-run natural wine cellars and vineyards you can book tastings with directly' },
+                  { label: '🏺 Ancient Ruins & Workshops', text: 'Off-path historic ruins and local artisan workshops with real contacts' },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setParams({ ...params, nicheFocus: preset.text })}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      params.nicheFocus === preset.text
+                        ? 'bg-[var(--whisk-navy)] text-white shadow-xs'
+                        : 'bg-white/90 hover:bg-white text-slate-700 border border-amber-200/70 hover:border-amber-400'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
               </div>
 
-              {/* Anti-Tourist-Trap Checkbox */}
               <label className="flex items-center gap-3 pt-2 border-t border-amber-200/60 cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -3240,7 +3793,7 @@ const TripPlannerForm = ({
                   className="w-4 h-4 rounded border-amber-300 accent-[var(--whisk-orange)]"
                 />
                 <span className="text-xs font-bold text-slate-700">
-                  Strict Anti-Tourist-Trap Filter (Bypass cliché tour buses, commercial souvenir corridors, and crowded tourist hotspots)
+                  Skip the tourist traps—stick to quieter local favorites
                 </span>
               </label>
             </div>
@@ -3249,10 +3802,10 @@ const TripPlannerForm = ({
             <label className="flex items-start justify-between gap-4 bg-slate-50 border border-slate-200/80 rounded-3xl p-5 cursor-pointer select-none">
               <div className="space-y-1">
                 <div className="text-sm font-black text-[var(--whisk-navy)]">
-                  Publish a Public Destination Field Guide to Homepage Feed
+                  Share a short destination guide on the Whisk homepage
                 </div>
                 <p className="text-xs font-medium text-slate-500 leading-relaxed">
-                  When on, Whisk automatically adds an edited public guide with 1–3 standout places to eat or visit into the homepage post rotation. Your personal itinerary, budget, and schedule stay private.
+                  Share a couple of standout spots with other travelers. Your personal schedule and budget always stay private.
                 </p>
               </div>
               <input
@@ -3493,7 +4046,7 @@ export default function App() {
       setExploredSpots((prev) => {
         const seen = new Set(prev.map((s) => s.name.toLowerCase()));
         const additions = spots.filter((s) => !seen.has(s.name.toLowerCase()));
-        const next = [...additions, ...prev].slice(0, 24);
+        const next = [...additions, ...prev].slice(0, 60);
         try {
           window.localStorage.setItem('whisk_explored_spots_v1', JSON.stringify(next));
         } catch {
@@ -3502,11 +4055,11 @@ export default function App() {
         return next;
       });
 
-      // Also persist newly discovered spots to Firestore for signed-in users so future itineraries use them cross-device
+      // Also persist all discovered spots to Firestore for signed-in users so future itineraries draw on them cross-device
       if (user && !needsLegalConsent) {
         const newForFirestore = spots
           .filter((s) => !savedPlaceNames.has(s.name.toLowerCase()))
-          .slice(0, 3);
+          .slice(0, 5);
         for (const spot of newForFirestore) {
           try {
             await saveFavoritePlace(user.uid, {
@@ -3517,7 +4070,7 @@ export default function App() {
               mapsUri: spot.mapsUri,
             });
           } catch {
-            // Non-fatal; already cached locally
+            // Non-fatal; already cached locally & in Whisk server memory
           }
         }
       }
@@ -3670,23 +4223,32 @@ export default function App() {
     }
   }, [baseArticles, shuffledArticles.length]);
 
-  const handleCycleArticles = React.useCallback(() => {
-    setShuffledArticles((prev) => {
-      const copy = [...prev];
-      for (let i = copy.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [copy[j], copy[i]] = [copy[i], copy[j]];
-      }
-      return copy;
+  const [guideStartIndex, setGuideStartIndex] = React.useState(0);
+
+  const handlePrevGuides = React.useCallback(() => {
+    setGuideStartIndex((prev) => {
+      if (shuffledArticles.length <= 3) return 0;
+      return (prev - 3 + shuffledArticles.length) % shuffledArticles.length;
     });
-  }, []);
+  }, [shuffledArticles.length]);
+
+  const handleNextGuides = React.useCallback(() => {
+    setGuideStartIndex((prev) => {
+      if (shuffledArticles.length <= 3) return 0;
+      return (prev + 3) % shuffledArticles.length;
+    });
+  }, [shuffledArticles.length]);
 
   const visibleArticles = React.useMemo(() => {
-    if (showAllArticles) {
+    if (showAllArticles || shuffledArticles.length <= 3) {
       return shuffledArticles;
     }
-    return shuffledArticles.slice(0, 3);
-  }, [shuffledArticles, showAllArticles]);
+    const page: BlogPost[] = [];
+    for (let i = 0; i < 3; i++) {
+      page.push(shuffledArticles[(guideStartIndex + i) % shuffledArticles.length]);
+    }
+    return page;
+  }, [shuffledArticles, showAllArticles, guideStartIndex]);
 
   const persistTrip = async (trip: TripItinerary) => {
     if (user) {
@@ -3835,44 +4397,94 @@ export default function App() {
   };
 
   const hasActiveSubscription = membershipTier === 'Explorer' || membershipTier === 'Cartographer';
+  const [checkoutBanner, setCheckoutBanner] = React.useState<{
+    type: 'success' | 'info';
+    message: string;
+  } | null>(null);
+  const verifiedCheckoutSessionRef = React.useRef<string | null>(null);
 
-  const handleSelectPassportPlan = async (plan: PassportPlan) => {
-    if (!user) {
-      setIsMembershipModalOpen(false);
-      openAuthModal();
+  const applyVerifiedCheckoutResult = React.useCallback(
+    async (result: VerifyCheckoutResponse) => {
+      if (!result.verified) return;
+      if (result.plan === 'Monthly') {
+        await setTier('Explorer');
+      } else if (result.plan === 'Annual') {
+        await setTier('Cartographer');
+      } else if (!result.itineraryId) {
+        setSingleTripUnlockedCredit(true);
+      }
+
+      if (result.itineraryId) {
+        setItinerary((prev) =>
+          prev && prev.id === result.itineraryId ? { ...prev, unlocked: true } : prev
+        );
+        setRecentTrips((prev) =>
+          prev.map((t) => (t.id === result.itineraryId ? { ...t, unlocked: true } : t))
+        );
+        await unlockItineraryInFirestore(result.itineraryId).catch(() => {});
+      }
+
+      const planLabel =
+        result.plan === 'Annual'
+          ? 'Annual Passport'
+          : result.plan === 'Monthly'
+          ? 'Monthly Passport'
+          : 'Single Trip Unlock';
+      setCheckoutBanner({
+        type: 'success',
+        message: `Payment confirmed — ${planLabel} is now active on your Whisk account!`,
+      });
+    },
+    [setTier]
+  );
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const checkoutState = params.get('checkout');
+    const sessionId = params.get('session_id');
+
+    if (checkoutState === 'cancelled') {
+      setCheckoutBanner({
+        type: 'info',
+        message: 'Checkout was cancelled — your card was not charged.',
+      });
+      params.delete('checkout');
+      params.delete('session_id');
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`
+      );
       return;
     }
 
-    if (plan === 'Monthly') {
-      await setTier('Explorer');
-    } else if (plan === 'Annual') {
-      await setTier('Cartographer');
-    } else if (!itinerary && !viewingData?.itinerary) {
-      setSingleTripUnlockedCredit(true);
-    }
+    if ((checkoutState === 'success' || checkoutState === 'return') && sessionId && user) {
+      if (verifiedCheckoutSessionRef.current === sessionId) return;
+      verifiedCheckoutSessionRef.current = sessionId;
 
-    if (itinerary) {
-      const updated = { ...itinerary, unlocked: true };
-      setItinerary(updated);
-      setRecentTrips((prev) =>
-        prev.map((t) => (t.id === itinerary.id ? { ...t, unlocked: true } : t))
-      );
-      await unlockItineraryInFirestore(itinerary.id);
+      (async () => {
+        try {
+          const result = await verifyStripeCheckoutSession(sessionId);
+          await applyVerifiedCheckoutResult(result);
+        } catch (err: any) {
+          setBannerError(
+            err?.message || 'We received your checkout return, but could not verify the payment yet. Please refresh.'
+          );
+        } finally {
+          params.delete('checkout');
+          params.delete('session_id');
+          const nextSearch = params.toString();
+          window.history.replaceState(
+            null,
+            '',
+            `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}`
+          );
+        }
+      })();
     }
-    if (viewingData?.itinerary) {
-      const viewId = viewingData.itinerary.id;
-      setViewingData((prev) =>
-        prev && prev.itinerary ? { ...prev, itinerary: { ...prev.itinerary, unlocked: true } } : prev
-      );
-      setRecentTrips((prev) =>
-        prev.map((t) => (t.id === viewId ? { ...t, unlocked: true } : t))
-      );
-      await unlockItineraryInFirestore(viewId);
-    }
-
-    setPassportPromptReason(null);
-    setIsMembershipModalOpen(false);
-  };
+  }, [user, applyVerifiedCheckoutResult]);
 
   const handleCoordinatesHydrated = React.useCallback(
     async (itineraryId: string, updatedDays: DayPlan[]) => {
@@ -3954,6 +4566,8 @@ export default function App() {
              <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); handleCloseGuide(); }} onOpenAdmin={handleOpenAdmin} onSignIn={openAuthModal} onLogOut={handleLogOut} activeTab={'home'} onUpgrade={handleUnlock} />
              <BlogPostDisplay
                post={viewingData.post}
+               allPosts={baseArticles}
+               onSelectPost={handleViewPost}
                hasActiveSubscription={hasActiveSubscription}
                itinerary={null}
                onBack={handleCloseGuide}
@@ -3989,7 +4603,11 @@ export default function App() {
          <WhiskPassportModal
            isOpen={isMembershipModalOpen}
            onClose={() => setIsMembershipModalOpen(false)}
-           onSelectPlan={handleSelectPassportPlan}
+           user={user}
+           membershipTier={membershipTier}
+           isAdmin={isAdmin}
+           itineraryId={viewingData?.itinerary?.id || null}
+           onRequireAuth={openAuthModal}
            onOpenLegalDoc={openLegalDoc}
            promptReason={passportPromptReason}
          />
@@ -4006,6 +4624,34 @@ export default function App() {
     <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative transition-all duration-700 whisk-ombre-bg">
       {mapsQuotaExceeded && <MapsQuotaBanner />}
       <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); setShowForm(false); }} onOpenAdmin={handleOpenAdmin} onSignIn={openAuthModal} onLogOut={handleLogOut} activeTab={activeTab} onUpgrade={handleUnlock} />
+
+      {checkoutBanner && (
+        <div className="max-w-4xl mx-auto px-6 mt-6 relative z-30">
+          <div
+            className={`px-6 py-4 rounded-3xl flex items-center justify-between gap-4 shadow-md border ${
+              checkoutBanner.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-amber-50 border-amber-200 text-amber-900'
+            }`}
+          >
+            <div className="flex items-center gap-3 text-sm font-bold">
+              {checkoutBanner.type === 'success' ? (
+                <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
+              ) : (
+                <AlertCircle className="w-5 h-5 shrink-0 text-amber-600" />
+              )}
+              <span>{checkoutBanner.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCheckoutBanner(null)}
+              className="p-1 hover:bg-black/5 rounded-xl cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {activeError && (
         <div className="max-w-4xl mx-auto px-6 mt-6 relative z-30">
@@ -4045,11 +4691,11 @@ export default function App() {
               </div>
 
               <h1 className="text-3xl sm:text-5xl font-black text-black mb-3 sm:mb-4 tracking-tight leading-[1.08] text-balance">
-                Where will you whisk to?
+                Where to next?
               </h1>
 
               <p className="text-sm sm:text-base text-slate-600 max-w-sm mx-auto leading-relaxed font-medium mb-6 sm:mb-7">
-                Handcrafted day-by-day itineraries with local gems, walkable routes, and interactive maps — tailored to your pace and style. Start your first trip preview free.
+                Thoughtfully paced day-by-day trips built around your dates, your taste, and the places locals actually return to.
               </p>
 
               <button
@@ -4057,7 +4703,7 @@ export default function App() {
                 className="vibrant-gradient w-full text-white py-3.5 sm:py-4 px-5 sm:px-6 rounded-2xl text-xs sm:text-sm font-bold tracking-wide shadow-[var(--shadow-orange)] cursor-pointer hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 sm:gap-2.5 whitespace-normal sm:whitespace-nowrap text-center"
               >
                 <Plane className="w-4 h-4 shrink-0" />
-                <span>{user ? 'Plan My Trip' : 'Create Profile & Plan Free Preview'}</span>
+                <span>{user ? 'Plan a Trip' : 'Start Free Preview'}</span>
               </button>
             </div>
           </div>
@@ -4073,25 +4719,45 @@ export default function App() {
         />
       )}
 
-      {/* Discover Section */}
+      {/* Dynamic Homepage Flow:
+          1. Spot Finder + Destination Slideshow unified in one rounded sheet directly under Hero
+          2. The Whisk Journal (Blog Feed) directly above the editorial fact cards
+          3. Editorial Fact Cards (How Whisk works + As a local...) right above the footer */}
       {!loading && !itinerary && activeTab === 'home' && (
         <>
+          <section className="relative z-10 -mt-14 sm:-mt-20 md:-mt-24 lg:-mt-28 pt-20 sm:pt-28 md:pt-32 lg:pt-36 pb-10 sm:pb-14 bg-gradient-to-b from-white/95 via-white/92 to-white/85 backdrop-blur-sm rounded-[2.25rem] sm:rounded-[3.5rem] shadow-[0_-18px_50px_rgba(15,23,42,0.12)] transition-all duration-700">
+            <div className="max-w-[1150px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
+              <PlacesExplorer
+                savedPlaceNames={savedPlaceNames}
+                onSavePlace={handleSaveOrTogglePlace}
+                onSpotsDiscovered={handleSpotsDiscovered}
+              />
+              <DestinationSlideshow embedded />
+            </div>
+          </section>
           <BlogFeed 
             posts={visibleArticles} 
+            totalCount={shuffledArticles.length}
+            startIndex={guideStartIndex}
+            onPrev={handlePrevGuides}
+            onNext={handleNextGuides}
             onView={handleViewPost} 
             showAll={showAllArticles}
             onToggleShowAll={() => setShowAllArticles(prev => !prev)}
-            onCycle={handleCycleArticles}
             hasMultiple={shuffledArticles.length > 3}
           />
-          <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 relative z-10">
-            <PlacesExplorer
-              savedPlaceNames={savedPlaceNames}
-              onSavePlace={handleSaveOrTogglePlace}
-              onSpotsDiscovered={handleSpotsDiscovered}
+          <section id="whisk-passport" aria-label="Whisk Passport subscriptions and payments" className="relative z-10 py-10 sm:py-14">
+            <SubscriptionPaymentSection
+              user={user}
+              membershipTier={membershipTier}
+              isAdmin={isAdmin}
+              itineraryId={itinerary?.id || null}
+              onRequireAuth={openAuthModal}
+              onOpenLegalDoc={openLegalDoc}
+              onPaymentVerified={applyVerifiedCheckoutResult}
             />
           </section>
-          <TravelShowcaseSection />
+          <WhiskEditorialNotes />
         </>
       )}
       
@@ -4188,6 +4854,8 @@ export default function App() {
               savedPlaceNames={savedPlaceNames}
               onSavePlace={handleSaveOrTogglePlace}
               onCoordinatesHydrated={handleCoordinatesHydrated}
+              allGuides={baseArticles}
+              onViewGuide={handleViewPost}
             />
             <div className="max-w-7xl mx-auto px-4 sm:px-6 pb-20 sm:pb-32 flex flex-col items-center gap-8 sm:gap-12">
               <button onClick={handleStartPlanning} className="bg-white border border-slate-200 px-8 sm:px-12 py-4 sm:py-6 rounded-2xl sm:rounded-3xl font-bold uppercase tracking-widest text-xs hover:border-[var(--whisk-terracotta)] transition-all flex items-center gap-3 shadow-lg group text-[var(--whisk-navy)] cursor-pointer">
@@ -4223,8 +4891,13 @@ export default function App() {
       <WhiskPassportModal
         isOpen={isMembershipModalOpen}
         onClose={() => { setIsMembershipModalOpen(false); setPassportPromptReason(null); }}
-        onSelectPlan={handleSelectPassportPlan}
+        user={user}
+        membershipTier={membershipTier}
+        isAdmin={isAdmin}
+        itineraryId={itinerary?.id || null}
+        onRequireAuth={openAuthModal}
         onOpenLegalDoc={openLegalDoc}
+        onPaymentVerified={applyVerifiedCheckoutResult}
         promptReason={passportPromptReason}
       />
       <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} />

@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   AlertCircle,
   ArrowLeft,
+  CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
@@ -24,6 +25,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
   const {
     signInWithGoogle,
     signInWithEmail,
+    sendResetPassword,
     signingIn,
     authError,
     clearAuthError,
@@ -33,24 +35,42 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
   const [password, setPassword] = React.useState('');
   const [showPassword, setShowPassword] = React.useState(false);
   const [localError, setLocalError] = React.useState<string | null>(null);
+  const [resetSentMessage, setResetSentMessage] = React.useState<string | null>(null);
 
   const displayedError = localError || authError || accessDeniedMessage || null;
 
   const handleGoogleSignIn = async () => {
     setLocalError(null);
+    setResetSentMessage(null);
     clearAuthError();
-    await signInWithGoogle();
+    await signInWithGoogle({ acceptedLegal: true, marketingOptIn: false });
   };
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLocalError(null);
+    setResetSentMessage(null);
     clearAuthError();
     if (!email.trim() || !password) {
       setLocalError('Enter both your administrator email and password.');
       return;
     }
     await signInWithEmail(email, password);
+  };
+
+  const handleForgotPassword = async () => {
+    setLocalError(null);
+    setResetSentMessage(null);
+    clearAuthError();
+    const targetEmail = email.trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setLocalError('Enter your administrator email address above first, then click Reset Password.');
+      return;
+    }
+    const ok = await sendResetPassword(targetEmail);
+    if (ok) {
+      setResetSentMessage(`Password reset link sent to ${targetEmail}. Check your inbox and spam folder.`);
+    }
   };
 
   return (
@@ -82,7 +102,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
       </header>
 
       <main className="flex-1 flex items-center justify-center px-6 py-12">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8">
+        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-8 shadow-sm">
           <div className="flex items-center gap-3 mb-6">
             <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
@@ -92,7 +112,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                 Administrator Sign In
               </h1>
               <p className="text-xs text-slate-500 mt-0.5">
-                Role-verified access to Whisk operations
+                Owner &amp; operations access for Whisk
               </p>
             </div>
           </div>
@@ -104,6 +124,16 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
             >
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{displayedError}</span>
+            </div>
+          )}
+
+          {resetSentMessage && (
+            <div
+              role="status"
+              className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-start gap-2.5 text-xs font-medium text-emerald-800"
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{resetSentMessage}</span>
             </div>
           )}
 
@@ -135,7 +165,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                 />
               </svg>
             )}
-            <span>Continue with Google</span>
+            <span>Continue with Google (Recommended)</span>
           </button>
 
           <div className="relative my-6">
@@ -144,7 +174,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
             </div>
             <div className="relative flex justify-center text-xs">
               <span className="bg-white px-3 text-slate-400 font-medium">
-                or sign in with email
+                or sign in with email &amp; password
               </span>
             </div>
           </div>
@@ -165,19 +195,29 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@whisk.travel"
+                  placeholder="your-admin-email@gmail.com"
                   className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 bg-white text-sm text-[var(--whisk-navy)] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-slate-900/15 focus:border-slate-500"
                 />
               </div>
             </div>
 
             <div>
-              <label
-                htmlFor="admin-password"
-                className="block text-xs font-semibold text-slate-700 mb-1.5"
-              >
-                Password
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="admin-password"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={handleForgotPassword}
+                  disabled={signingIn}
+                  className="text-xs font-semibold text-[var(--whisk-terracotta)] hover:underline cursor-pointer disabled:opacity-60"
+                >
+                  Reset Password
+                </button>
+              </div>
               <div className="relative">
                 <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
@@ -211,9 +251,7 @@ export const AdminLoginView: React.FC<AdminLoginViewProps> = ({
           </form>
 
           <p className="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500 leading-relaxed">
-            Access is enforced by Firestore security rules. Only accounts assigned the{' '}
-            <span className="font-semibold text-slate-700">admin</span> role can enter{' '}
-            <span className="font-mono text-slate-700">/admin</span>. Non-admin accounts are automatically redirected back to Whisk.
+            Use <span className="font-semibold text-slate-700">Continue with Google</span> with your Whisk owner account for instant access, or sign in with your admin email and password.
           </p>
         </div>
       </main>

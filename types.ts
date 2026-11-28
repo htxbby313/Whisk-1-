@@ -43,11 +43,18 @@ export interface AnchorNearbySpot {
   mapsUri: string;
 }
 
+export interface AlternateTravelerOption {
+  travelerType: string;
+  place: string;
+  pitch: string;
+}
+
 export interface DayPlan {
   dayNumber: number;
   date?: string;
   theme: string;
   activities: Activity[];
+  alternateTravelerOptions?: AlternateTravelerOption[];
 }
 
 export interface FlightOffer {
@@ -115,12 +122,14 @@ export interface BlogPost {
   keywords: string[];
   neighborhoods?: string[];
   faqs?: BlogFaq[];
+  alternateTravelerOptions?: AlternateTravelerOption[];
   geoCoordinates?: GeoCoordinates;
   itineraryId?: string;
   imageUrl: string;
   createdAt: string;
   updatedAt?: string;
   destination: string;
+  author?: string;
   isPublished?: boolean;
 }
 
@@ -158,6 +167,20 @@ export interface DiscoveredSpot {
   destination: string;
   description: string;
   mapsUri?: string;
+}
+
+export interface VerifiedSpotResult {
+  id: string;
+  name: string;
+  category: string;
+  location: string;
+  summary: string;
+  conciergeNote?: string;
+  rating?: number;
+  reviewCount?: number;
+  imageUrl?: string;
+  mapsUri: string;
+  websiteUrl?: string;
 }
 
 export interface SearchParams {

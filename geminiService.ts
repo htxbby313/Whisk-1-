@@ -1,4 +1,11 @@
-import { SearchParams, TripItinerary, BlogPost, ChatMode, GroundingSource } from './types';
+import {
+  SearchParams,
+  TripItinerary,
+  BlogPost,
+  ChatMode,
+  GroundingSource,
+  VerifiedSpotResult,
+} from './types';
 
 /**
  * Client service that proxies all Gemini requests through the application's
@@ -27,7 +34,12 @@ export const searchMapsPlaces = async (params: {
   destination?: string;
   latitude?: number;
   longitude?: number;
-}): Promise<{ text: string; sources: GroundingSource[]; model: string }> => {
+}): Promise<{
+  spots: VerifiedSpotResult[];
+  text: string;
+  sources: GroundingSource[];
+  model: string;
+}> => {
   const response = await fetch('/api/gemini/places', {
     method: 'POST',
     headers: {

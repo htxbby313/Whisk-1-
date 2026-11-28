@@ -76,11 +76,16 @@ function getDayColor(dayNumber: number) {
 function hasValidCoords(
   act: Activity
 ): act is Activity & { latitude: number; longitude: number } {
+  const lat = Number(act?.latitude);
+  const lng = Number(act?.longitude);
   return (
-    typeof act?.latitude === 'number' &&
-    Number.isFinite(act.latitude) &&
-    typeof act?.longitude === 'number' &&
-    Number.isFinite(act.longitude)
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001)
   );
 }
 
@@ -939,8 +944,8 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
             time: act.time,
             location: act.location,
             description: act.description,
-            latitude: act.latitude,
-            longitude: act.longitude,
+            latitude: Number(act.latitude),
+            longitude: Number(act.longitude),
             formattedAddress: act.formattedAddress,
             placeId: act.placeId,
           });
@@ -1005,10 +1010,22 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
       }
 
       if (Array.isArray(data?.days)) {
-        onCoordinatesHydrated?.(itinerary.id, data.days);
+        const mappedCount = data.days.reduce(
+          (sum: number, d: any) =>
+            sum + (Array.isArray(d?.activities) ? d.activities.filter((a: any) => hasValidCoords(a)).length : 0),
+          0
+        );
+        if (mappedCount > 0) {
+          onCoordinatesHydrated?.(itinerary.id, data.days);
+        } else {
+          // Allow user retry if no pins came back
+          delete hydratedTripIdsRef.current[itinerary.id];
+          setGeocodeError('Could not pin these stops yet — tap Retry to try again.');
+        }
       }
     } catch (err: any) {
-      setGeocodeError(err?.message || 'Unable to load stop coordinates');
+      delete hydratedTripIdsRef.current[itinerary.id];
+      setGeocodeError(err?.message || 'Unable to load map pins right now.');
     } finally {
       setGeocoding(false);
     }
@@ -1177,11 +1194,11 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
             <Navigation className="w-6 h-6" />
           </div>
           <div>
-            <div className="text-[11px] font-black text-[var(--whisk-orange)] uppercase tracking-[0.25em]">
-              Interactive Route & Walkable Buffers
+            <div className="text-[11px] font-black text-[var(--whisk-orange)] uppercase tracking-[0.22em]">
+              Trip Map
             </div>
             <h3 className="text-2xl md:text-3xl font-black text-[var(--whisk-navy)] tracking-tight">
-              {itinerary.destination} Mapped Stops
+              {itinerary.destination} Route
             </h3>
           </div>
         </div>
@@ -1189,15 +1206,15 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <span className="px-3.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-xs font-bold text-slate-600 tabular-nums whitespace-nowrap">
             {geocoding
-              ? 'Populating addresses...'
-              : `${allMappedStops.length} of ${totalActivities} stops mapped`}
+              ? 'Pinning your stops...'
+              : `${allMappedStops.length} of ${totalActivities} stops pinned`}
           </span>
           {visibleStops.length > 0 && (
             <button
               type="button"
               onClick={handleFitAll}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-[var(--whisk-navy)] transition-colors cursor-pointer whitespace-nowrap"
-              title="Reset map bounds to fit all visible stops"
+              title="Zoom out to fit every stop"
             >
               <Maximize2 className="w-3.5 h-3.5" /> Fit Route
             </button>
@@ -1207,9 +1224,9 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
               type="button"
               onClick={onOpenStoryExporter}
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-xs font-bold text-white transition-colors cursor-pointer whitespace-nowrap shadow-sm"
-              title="Export 9:16 Boarding Pass Story graphic"
+              title="Share your Boarding Pass Story"
             >
-              <Share2 className="w-3.5 h-3.5" /> Export Story
+              <Share2 className="w-3.5 h-3.5" /> Share Story
             </button>
           )}
         </div>
@@ -1365,7 +1382,7 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
               {activeAnchorStop ? (
                 <>
                   <div className="text-[10px] font-black uppercase tracking-wider text-[#FF3B30]">
-                    Active Walkable Anchor · {walkMinutes}-Min Stroll ({radiusMeters}m)
+                    Walkable Radius · {walkMinutes}-Min Stroll ({radiusMeters}m)
                   </div>
                   <div className="text-xs sm:text-sm font-black text-[var(--whisk-navy)] truncate">
                     {activeAnchorStop.location}
@@ -1374,10 +1391,10 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
               ) : (
                 <>
                   <div className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                    10–15 Min Walkable Anchor Buffers
+                    Walkable Neighborhood Explorer
                   </div>
                   <div className="text-xs font-semibold text-slate-600">
-                    Set any stop as an Anchor to map a walkable stroll radius & uncover cafes and hidden spots strictly inside it.
+                    Pick any stop as your anchor to spot great cafes and local corners within an easy stroll.
                   </div>
                 </>
               )}
