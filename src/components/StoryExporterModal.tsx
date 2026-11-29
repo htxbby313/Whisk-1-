@@ -1,25 +1,28 @@
 import * as React from 'react';
 import {
-  Anchor,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eye,
+  Image as ImageIcon,
   Loader2,
-  MapPin,
   Plane,
+  RotateCw,
   Sparkles,
+  User,
   X,
 } from 'lucide-react';
 import { TripItinerary } from '../../types';
 import { buildStopId } from './ItineraryMap';
+import { getVerifiedDestinationImage } from '../data/destinationMedia';
 
-type StoryThemeId = 'ivory' | 'obsidian' | 'atelier';
+type PassThemeId = 'ivory' | 'obsidian' | 'terracotta';
 
-interface StoryTheme {
-  id: StoryThemeId;
+interface PassTheme {
+  id: PassThemeId;
   label: string;
-  outerBg: string;
-  outerGradient?: [string, string, string];
+  backdrop: string;
   cardBg: string;
   cardBorder: string;
   inkPrimary: string;
@@ -27,73 +30,56 @@ interface StoryTheme {
   inkMuted: string;
   accent: string;
   accentSoft: string;
-  mapBg: string;
-  mapGrid: string;
-  routeStroke: string;
-  anchorRingFill: string;
-  anchorRingStroke: string;
-  dividerColor: string;
+  divider: string;
   notchBg: string;
+  foilColor: string;
 }
 
-const STORY_THEMES: Record<StoryThemeId, StoryTheme> = {
+const PASS_THEMES: Record<PassThemeId, PassTheme> = {
   ivory: {
     id: 'ivory',
-    label: 'Ivory First Class',
-    outerBg: '#EAE3D8',
+    label: 'Ivory First',
+    backdrop: '#E9E2D6',
     cardBg: '#FCF9F4',
-    cardBorder: '#E5DCCD',
-    inkPrimary: '#141923',
+    cardBorder: '#E4DAC9',
+    inkPrimary: '#131822',
     inkSecondary: '#475569',
-    inkMuted: '#8B8376',
+    inkMuted: '#887F72',
     accent: '#D94E34',
-    accentSoft: 'rgba(217, 78, 52, 0.14)',
-    mapBg: '#F4EFE6',
-    mapGrid: 'rgba(20, 25, 35, 0.07)',
-    routeStroke: '#141923',
-    anchorRingFill: 'rgba(217, 78, 52, 0.18)',
-    anchorRingStroke: '#D94E34',
-    dividerColor: '#D6CCB9',
-    notchBg: '#EAE3D8',
+    accentSoft: 'rgba(217, 78, 52, 0.12)',
+    divider: '#DFD6C5',
+    notchBg: '#E9E2D6',
+    foilColor: 'rgba(255, 255, 255, 0.55)',
   },
   obsidian: {
     id: 'obsidian',
     label: 'Obsidian Lounge',
-    outerBg: '#08090D',
-    cardBg: '#12151D',
-    cardBorder: '#242938',
+    backdrop: '#090B10',
+    cardBg: '#121620',
+    cardBorder: '#262C3D',
     inkPrimary: '#F8F5EE',
-    inkSecondary: '#B6BDCB',
-    inkMuted: '#727B8E',
-    accent: '#DFC083',
-    accentSoft: 'rgba(223, 192, 131, 0.16)',
-    mapBg: '#0C0E14',
-    mapGrid: 'rgba(248, 245, 238, 0.07)',
-    routeStroke: '#DFC083',
-    anchorRingFill: 'rgba(223, 192, 131, 0.2)',
-    anchorRingStroke: '#DFC083',
-    dividerColor: '#2A3042',
-    notchBg: '#08090D',
+    inkSecondary: '#CBD5E1',
+    inkMuted: '#7E889B',
+    accent: '#E2C285',
+    accentSoft: 'rgba(226, 194, 133, 0.16)',
+    divider: '#283044',
+    notchBg: '#090B10',
+    foilColor: 'rgba(226, 194, 133, 0.22)',
   },
-  atelier: {
-    id: 'atelier',
-    label: 'Whisk Atelier',
-    outerBg: '#FF3B30',
-    outerGradient: ['#FF3B30', '#FF1CF7', '#00B4FF'],
-    cardBg: '#FFFFFF',
-    cardBorder: 'rgba(15, 23, 42, 0.08)',
-    inkPrimary: '#0F172A',
-    inkSecondary: '#475569',
-    inkMuted: '#94A3B8',
-    accent: '#FF3B30',
-    accentSoft: 'rgba(255, 59, 48, 0.14)',
-    mapBg: '#F8FAFC',
-    mapGrid: 'rgba(15, 23, 42, 0.06)',
-    routeStroke: '#0099CC',
-    anchorRingFill: 'rgba(255, 59, 48, 0.16)',
-    anchorRingStroke: '#FF3B30',
-    dividerColor: '#E2E8F0',
-    notchBg: '#FF3B30',
+  terracotta: {
+    id: 'terracotta',
+    label: 'Sunset Editorial',
+    backdrop: '#201A18',
+    cardBg: '#FFFDF9',
+    cardBorder: '#F1DFD3',
+    inkPrimary: '#1B1918',
+    inkSecondary: '#57534E',
+    inkMuted: '#9A887E',
+    accent: '#E05A47',
+    accentSoft: 'rgba(224, 90, 71, 0.12)',
+    divider: '#EEDAD0',
+    notchBg: '#201A18',
+    foilColor: 'rgba(255, 226, 204, 0.45)',
   },
 };
 
@@ -169,24 +155,6 @@ const CITY_IATA_MAP: Record<string, string> = {
   denver: 'DEN',
 };
 
-interface StoryStop {
-  id: string;
-  dayNumber: number;
-  globalOrder: number;
-  location: string;
-  time: string;
-  formattedAddress?: string;
-  latitude?: number;
-  longitude?: number;
-  isAnchor: boolean;
-}
-
-interface ProjectedPoint {
-  stop: StoryStop;
-  x: number;
-  y: number;
-}
-
 function deriveOriginCode(departureAirport?: string): { code: string; label: string } {
   if (departureAirport) {
     const match = departureAirport.match(/\b([A-Z]{3})\b/);
@@ -196,7 +164,7 @@ function deriveOriginCode(departureAirport?: string): { code: string; label: str
         .replace(/^[\s—\-–]+/, '')
         .split('(')[0]
         .trim();
-      return { code: match[1], label: cleanedLabel || 'Origin' };
+      return { code: match[1], label: cleanedLabel || 'Departure' };
     }
   }
   return { code: 'WHK', label: 'Home Hub' };
@@ -233,116 +201,19 @@ function formatBoardingDateRange(startDate?: string, endDate?: string, duration?
   return (duration || 'CURATED').toUpperCase();
 }
 
-function projectStops(
-  stops: StoryStop[],
-  width: number,
-  height: number,
-  paddingX: number,
-  paddingY: number
-): ProjectedPoint[] {
-  const geoStops = stops.filter(
-    (s) =>
-      typeof s.latitude === 'number' &&
-      Number.isFinite(s.latitude) &&
-      typeof s.longitude === 'number' &&
-      Number.isFinite(s.longitude)
-  );
-
-  const usableW = width - paddingX * 2;
-  const usableH = height - paddingY * 2;
-
-  if (geoStops.length < 2) {
-    // Graceful curated arc layout if coordinates aren't hydrated yet
-    const sample = stops.slice(0, 8);
-    if (sample.length === 0) return [];
-    return sample.map((stop, idx) => {
-      const t = sample.length === 1 ? 0.5 : idx / (sample.length - 1);
-      const x = paddingX + t * usableW;
-      const y = paddingY + usableH * (0.55 - Math.sin(t * Math.PI) * 0.34 + (idx % 2 === 0 ? 0.08 : -0.06));
-      return { stop, x, y };
-    });
+function generateDynamicBarcodePattern(seed: string): number[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 16777619);
   }
-
-  const avgLatRad =
-    (geoStops.reduce((sum, s) => sum + (s.latitude || 0), 0) / geoStops.length) * (Math.PI / 180);
-  const cosLat = Math.max(0.25, Math.cos(avgLatRad));
-
-  const rawPts = geoStops.map((s) => ({
-    stop: s,
-    rx: (s.longitude as number) * cosLat,
-    ry: -(s.latitude as number),
-  }));
-
-  const minX = Math.min(...rawPts.map((p) => p.rx));
-  const maxX = Math.max(...rawPts.map((p) => p.rx));
-  const minY = Math.min(...rawPts.map((p) => p.ry));
-  const maxY = Math.max(...rawPts.map((p) => p.ry));
-
-  const spanX = Math.max(maxX - minX, 0.004);
-  const spanY = Math.max(maxY - minY, 0.004);
-  const scale = Math.min(usableW / spanX, usableH / spanY);
-
-  const drawnW = spanX * scale;
-  const drawnH = spanY * scale;
-  const offsetX = paddingX + (usableW - drawnW) / 2;
-  const offsetY = paddingY + (usableH - drawnH) / 2;
-
-  return rawPts.map((p) => ({
-    stop: p.stop,
-    x: offsetX + (p.rx - minX) * scale,
-    y: offsetY + (p.ry - minY) * scale,
-  }));
-}
-
-function buildSmoothSvgPath(points: ProjectedPoint[]): string {
-  if (points.length === 0) return '';
-  if (points.length === 1) return `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-  let d = `M ${points[0].x.toFixed(1)} ${points[0].y.toFixed(1)}`;
-  for (let i = 1; i < points.length; i++) {
-    const prev = points[i - 1];
-    const curr = points[i];
-    const midX = (prev.x + curr.x) / 2;
-    const midY = (prev.y + curr.y) / 2;
-    d += ` Q ${prev.x.toFixed(1)} ${prev.y.toFixed(1)} ${midX.toFixed(1)} ${midY.toFixed(1)}`;
+  const bars: number[] = [];
+  for (let i = 0; i < 38; i++) {
+    h = Math.imul(h ^ (i + 17), 2654435761);
+    const width = 1 + ((h >>> 24) % 4);
+    bars.push(width);
   }
-  const last = points[points.length - 1];
-  d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
-  return d;
-}
-
-function wrapCanvasText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const words = text.trim().split(/\s+/);
-  const lines: string[] = [];
-  let current = '';
-
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      current = word;
-      if (lines.length >= maxLines - 1) break;
-    }
-  }
-  if (current && lines.length < maxLines) {
-    lines.push(current);
-  }
-  if (lines.length === maxLines) {
-    let last = lines[maxLines - 1];
-    while (ctx.measureText(`${last}…`).width > maxWidth && last.length > 4) {
-      last = last.slice(0, -1);
-    }
-    if (words.join(' ').length > lines.join(' ').length) {
-      lines[maxLines - 1] = `${last.trim()}…`;
-    }
-  }
-  return lines;
+  return bars;
 }
 
 function drawRoundedRectPath(
@@ -362,6 +233,23 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
+function loadImageSafe(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const timer = window.setTimeout(() => resolve(null), 4000);
+    img.onload = () => {
+      window.clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      window.clearTimeout(timer);
+      resolve(null);
+    };
+    img.src = src;
+  });
+}
+
 interface StoryExporterModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -369,6 +257,7 @@ interface StoryExporterModalProps {
   anchorStopIds: string[];
   onToggleAnchorStop?: (stopId: string) => void;
   walkMinutes?: 10 | 15;
+  heroImageUrl?: string;
 }
 
 export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
@@ -376,20 +265,32 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
   onClose,
   itinerary,
   anchorStopIds,
-  onToggleAnchorStop,
-  walkMinutes = 10,
+  heroImageUrl,
 }) => {
-  const [themeId, setThemeId] = React.useState<StoryThemeId>('ivory');
-  const [showBufferRings, setShowBufferRings] = React.useState<boolean>(true);
-  const [showSocialProof, setShowSocialProof] = React.useState<boolean>(true);
+  const [themeId, setThemeId] = React.useState<PassThemeId>('ivory');
+  const [selectedScope, setSelectedScope] = React.useState<'all' | number>('all');
+  const [passengerName, setPassengerName] = React.useState<string>('WHISK TRAVELER');
+  const [seatCode, setSeatCode] = React.useState<string>('1A');
+  const [showHeroPhoto, setShowHeroPhoto] = React.useState<boolean>(true);
+  const [isFlipped, setIsFlipped] = React.useState<boolean>(false);
   const [screenshotMode, setScreenshotMode] = React.useState<boolean>(false);
   const [downloading, setDownloading] = React.useState<boolean>(false);
   const [downloadedNotice, setDownloadedNotice] = React.useState<boolean>(false);
+
+  // Interactive 3D tilt + dynamic foil sheen state
+  const [tilt, setTilt] = React.useState<{ rx: number; ry: number; glareX: number; glareY: number; active: boolean }>({
+    rx: 0,
+    ry: 0,
+    glareX: 50,
+    glareY: 30,
+    active: false,
+  });
 
   React.useEffect(() => {
     if (!isOpen) {
       setScreenshotMode(false);
       setDownloadedNotice(false);
+      setIsFlipped(false);
     }
   }, [isOpen]);
 
@@ -397,73 +298,23 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
     if (!isOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (screenshotMode) {
-          setScreenshotMode(false);
-        } else {
-          onClose();
-        }
+        if (screenshotMode) setScreenshotMode(false);
+        else onClose();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, screenshotMode, onClose]);
 
-  const allStops = React.useMemo<StoryStop[]>(() => {
-    const list: StoryStop[] = [];
-    let globalOrder = 0;
-    for (const day of itinerary.days || []) {
-      let dayOrder = 0;
-      for (const act of day.activities || []) {
-        globalOrder += 1;
-        dayOrder += 1;
-        const id = buildStopId(day.dayNumber, dayOrder, act.location);
-        list.push({
-          id,
-          dayNumber: day.dayNumber,
-          globalOrder,
-          location: act.location,
-          time: act.time,
-          formattedAddress: act.formattedAddress,
-          latitude: act.latitude,
-          longitude: act.longitude,
-          isAnchor: anchorStopIds.includes(id),
-        });
-      }
-    }
-    return list;
-  }, [itinerary.days, anchorStopIds]);
-
-  // Showcase user-selected Anchor spots first; if none pinned yet, auto-highlight signature stops across days
-  const featuredAnchors = React.useMemo<StoryStop[]>(() => {
-    const pinned = allStops.filter((s) => s.isAnchor);
-    if (pinned.length > 0) return pinned.slice(0, 4);
-
-    const picks: StoryStop[] = [];
-    const seenDays = new Set<number>();
-    for (const stop of allStops) {
-      if (!seenDays.has(stop.dayNumber)) {
-        seenDays.add(stop.dayNumber);
-        picks.push(stop);
-      }
-      if (picks.length >= 4) break;
-    }
-    if (picks.length < 3) {
-      for (const stop of allStops) {
-        if (!picks.some((p) => p.id === stop.id)) {
-          picks.push(stop);
-        }
-        if (picks.length >= 3) break;
-      }
-    }
-    return picks;
-  }, [allStops]);
-
-  const featuredAnchorIdSet = React.useMemo(
-    () => new Set(featuredAnchors.map((a) => a.id)),
-    [featuredAnchors]
+  const fallbackLocalPhoto = React.useMemo(
+    () => getVerifiedDestinationImage(itinerary.destination, itinerary.id || itinerary.title),
+    [itinerary.destination, itinerary.id, itinerary.title]
   );
 
-  const theme = STORY_THEMES[themeId];
+  const effectivePhotoUrl = heroImageUrl || fallbackLocalPhoto;
+  const theme = PASS_THEMES[themeId];
+  const days = itinerary.days || [];
+
   const origin = React.useMemo(
     () => deriveOriginCode(itinerary.departureAirport),
     [itinerary.departureAirport]
@@ -477,25 +328,95 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
     [itinerary.startDate, itinerary.endDate, itinerary.duration]
   );
 
-  const previewMapPoints = React.useMemo(
-    () => projectStops(allStops, 300, 156, 26, 22),
-    [allStops]
+  const activeDayPlan = React.useMemo(
+    () => (typeof selectedScope === 'number' ? days.find((d) => d.dayNumber === selectedScope) || null : null),
+    [days, selectedScope]
   );
-  const previewSvgPath = React.useMemo(
-    () => buildSmoothSvgPath(previewMapPoints),
-    [previewMapPoints]
+
+  // Dynamic highlight stops based on Full Trip or Selected Day
+  const highlightStops = React.useMemo(() => {
+    if (activeDayPlan) {
+      return (activeDayPlan.activities || []).slice(0, 3).map((act, idx) => ({
+        id: buildStopId(activeDayPlan.dayNumber, idx + 1, act.location),
+        time: act.time || `Stop ${idx + 1}`,
+        title: act.location,
+        dayNumber: activeDayPlan.dayNumber,
+      }));
+    }
+
+    const all = days.flatMap((d) =>
+      (d.activities || []).map((act, idx) => ({
+        id: buildStopId(d.dayNumber, idx + 1, act.location),
+        time: `Day ${d.dayNumber}`,
+        title: act.location,
+        dayNumber: d.dayNumber,
+        isAnchor: anchorStopIds.includes(buildStopId(d.dayNumber, idx + 1, act.location)),
+      }))
+    );
+
+    const anchored = all.filter((s) => s.isAnchor);
+    if (anchored.length > 0) return anchored.slice(0, 3);
+
+    const onePerDay: typeof all = [];
+    const seen = new Set<number>();
+    for (const s of all) {
+      if (!seen.has(s.dayNumber)) {
+        seen.add(s.dayNumber);
+        onePerDay.push(s);
+      }
+      if (onePerDay.length >= 3) break;
+    }
+    return onePerDay.length > 0 ? onePerDay : all.slice(0, 3);
+  }, [activeDayPlan, days, anchorStopIds]);
+
+  const totalStopCount = React.useMemo(
+    () => days.reduce((acc, d) => acc + (d.activities?.length || 0), 0),
+    [days]
   );
 
   const boardingPassCode = React.useMemo(() => {
-    const seed = `${origin.code}${dest.code}${itinerary.days.length}${allStops.length}`;
-    const num = Math.abs(
-      seed.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 7)
-    )
+    const seed = `${origin.code}${dest.code}${days.length}${totalStopCount}`;
+    const num = Math.abs(seed.split('').reduce((acc, ch) => acc * 31 + ch.charCodeAt(0), 7))
       .toString()
       .slice(0, 3)
       .padStart(3, '0');
     return `WK ${num}`;
-  }, [origin.code, dest.code, itinerary.days.length, allStops.length]);
+  }, [origin.code, dest.code, days.length, totalStopCount]);
+
+  const gateCode = activeDayPlan ? `D${activeDayPlan.dayNumber}` : `G${Math.max(1, days.length)}`;
+
+  const barcodeBars = React.useMemo(
+    () => generateDynamicBarcodePattern(`${boardingPassCode}-${origin.code}-${dest.code}-${gateCode}-${seatCode}`),
+    [boardingPassCode, origin.code, dest.code, gateCode, seatCode]
+  );
+
+  // Scope stepper (Full Trip <-> Day 1 <-> Day 2 ...)
+  const scopeOptions = React.useMemo<Array<'all' | number>>(
+    () => ['all', ...days.map((d) => d.dayNumber)],
+    [days]
+  );
+  const currentScopeIdx = Math.max(0, scopeOptions.indexOf(selectedScope));
+  const stepScope = (delta: number) => {
+    const nextIdx = (currentScopeIdx + delta + scopeOptions.length) % scopeOptions.length;
+    setSelectedScope(scopeOptions[nextIdx]);
+  };
+
+  const handleCardPointerMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: (0.5 - py) * 14,
+      ry: (px - 0.5) * 16,
+      glareX: px * 100,
+      glareY: py * 100,
+      active: true,
+    });
+  };
+
+  const handleCardPointerLeave = () => {
+    setTilt({ rx: 0, ry: 0, glareX: 50, glareY: 30, active: false });
+  };
 
   const handleDownloadStoryPng = React.useCallback(async () => {
     setDownloading(true);
@@ -508,42 +429,19 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // 1. Outer 9:16 editorial canvas backdrop
-      if (theme.outerGradient) {
-        const grad = ctx.createLinearGradient(0, 0, W, H);
-        grad.addColorStop(0, theme.outerGradient[0]);
-        grad.addColorStop(0.5, theme.outerGradient[1]);
-        grad.addColorStop(1, theme.outerGradient[2]);
-        ctx.fillStyle = grad;
-      } else {
-        ctx.fillStyle = theme.outerBg;
-      }
+      // 1. Clean Editorial Backdrop
+      ctx.fillStyle = theme.backdrop;
       ctx.fillRect(0, 0, W, H);
 
-      // Subtle atmospheric sheen on Ivory/Obsidian
-      if (themeId === 'ivory') {
-        const glow = ctx.createRadialGradient(W * 0.15, H * 0.1, 40, W * 0.5, H * 0.5, W);
-        glow.addColorStop(0, 'rgba(255,255,255,0.5)');
-        glow.addColorStop(1, 'rgba(217,78,52,0.06)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-      } else if (themeId === 'obsidian') {
-        const glow = ctx.createRadialGradient(W * 0.85, H * 0.12, 40, W * 0.5, H * 0.4, W);
-        glow.addColorStop(0, 'rgba(223,192,131,0.16)');
-        glow.addColorStop(1, 'rgba(8,9,13,0)');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, W, H);
-      }
-
-      // 2. Main Luxury Boarding Pass Card
-      const cardX = 76;
-      const cardY = 128;
-      const cardW = W - 152;
-      const cardH = H - 256;
-      const tearY = cardY + cardH - 280;
+      // 2. Main Boarding Pass Card
+      const cardX = 84;
+      const cardY = 136;
+      const cardW = W - 168;
+      const cardH = H - 272;
+      const tearY = cardY + cardH - 284;
 
       ctx.save();
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.22)';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.24)';
       ctx.shadowBlur = 64;
       ctx.shadowOffsetY = 24;
       drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 48);
@@ -556,281 +454,198 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Top accent hairline for Atelier
-      if (themeId === 'atelier') {
-        const barGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY);
-        barGrad.addColorStop(0, '#FF3B30');
-        barGrad.addColorStop(0.35, '#FFC300');
-        barGrad.addColorStop(0.7, '#00D97E');
-        barGrad.addColorStop(1, '#00B4FF');
+      const innerX = cardX + 64;
+      const innerW = cardW - 128;
+      let cursorY = cardY;
+
+      // 3. Optional Destination Hero Photo Banner
+      if (showHeroPhoto) {
+        const heroH = 440;
         ctx.save();
         drawRoundedRectPath(ctx, cardX, cardY, cardW, cardH, 48);
         ctx.clip();
-        ctx.fillStyle = barGrad;
-        ctx.fillRect(cardX, cardY, cardW, 14);
+
+        const loadedImg =
+          (await loadImageSafe(effectivePhotoUrl)) || (await loadImageSafe(fallbackLocalPhoto));
+        if (loadedImg) {
+          const imgRatio = loadedImg.width / loadedImg.height;
+          const boxRatio = cardW / heroH;
+          let drawW = cardW;
+          let drawH = heroH;
+          let drawX = cardX;
+          let drawY = cardY;
+          if (imgRatio > boxRatio) {
+            drawW = heroH * imgRatio;
+            drawX = cardX - (drawW - cardW) / 2;
+          } else {
+            drawH = cardW / imgRatio;
+            drawY = cardY - (drawH - heroH) / 2;
+          }
+          ctx.drawImage(loadedImg, drawX, drawY, drawW, drawH);
+        } else {
+          ctx.fillStyle = '#1E293B';
+          ctx.fillRect(cardX, cardY, cardW, heroH);
+        }
+
+        const scrim = ctx.createLinearGradient(0, cardY, 0, cardY + heroH);
+        scrim.addColorStop(0, 'rgba(15, 23, 42, 0.22)');
+        scrim.addColorStop(0.55, 'rgba(15, 23, 42, 0.35)');
+        scrim.addColorStop(1, 'rgba(15, 23, 42, 0.88)');
+        ctx.fillStyle = scrim;
+        ctx.fillRect(cardX, cardY, cardW, heroH);
+
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.font = '800 20px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText('WHISK AIR  ·  BOARDING PASS', innerX, cardY + 62);
+
+        ctx.textAlign = 'right';
+        ctx.fillText(boardingPassCode, innerX + innerW, cardY + 62);
+        ctx.textAlign = 'left';
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '900 44px "Plus Jakarta Sans", system-ui, sans-serif';
+        const bannerTitle = activeDayPlan
+          ? `Day ${activeDayPlan.dayNumber} · ${activeDayPlan.theme}`
+          : itinerary.destination;
+        ctx.fillText(
+          bannerTitle.length > 30 ? `${bannerTitle.slice(0, 29)}…` : bannerTitle,
+          innerX,
+          cardY + heroH - 42
+        );
         ctx.restore();
+        cursorY = cardY + heroH + 64;
+      } else {
+        cursorY = cardY + 86;
+        ctx.fillStyle = theme.accent;
+        ctx.font = '800 22px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText('WHISK AIR  ·  BOARDING PASS', innerX, cursorY);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = theme.inkMuted;
+        ctx.fillText(boardingPassCode, innerX + innerW, cursorY);
+        ctx.textAlign = 'left';
+
+        cursorY += 32;
+        ctx.strokeStyle = theme.divider;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(innerX, cursorY);
+        ctx.lineTo(innerX + innerW, cursorY);
+        ctx.stroke();
+        cursorY += 64;
       }
 
-      const innerX = cardX + 64;
-      const innerW = cardW - 128;
-
-      // 3. Boarding Pass Header Strip
-      let cursorY = cardY + 86;
-      ctx.fillStyle = theme.accent;
-      ctx.font = '800 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.letterSpacing = '6px' as any;
-      ctx.fillText('WHISK AIR  ·  BOARDING PASS', innerX, cursorY);
-
+      // 4. IATA Codes Row
+      cursorY += 68;
+      ctx.fillStyle = theme.inkPrimary;
+      ctx.font = '900 112px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(origin.code, innerX, cursorY);
       ctx.textAlign = 'right';
-      ctx.fillStyle = theme.inkMuted;
-      ctx.font = '700 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.fillText(boardingPassCode, innerX + innerW, cursorY);
+      ctx.fillText(dest.code, innerX + innerW, cursorY);
       ctx.textAlign = 'left';
 
-      // Thin divider
-      cursorY += 32;
-      ctx.strokeStyle = theme.dividerColor;
+      // Dashed route line + center plane marker
+      const lineL = innerX + 260;
+      const lineR = innerX + innerW - 260;
+      const midY = cursorY - 36;
+      ctx.save();
+      ctx.strokeStyle = theme.divider;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([10, 10]);
+      ctx.beginPath();
+      ctx.moveTo(lineL, midY);
+      ctx.lineTo(lineR, midY);
+      ctx.stroke();
+      ctx.restore();
+
+      const midX = (lineL + lineR) / 2;
+      ctx.fillStyle = theme.accent;
+      ctx.beginPath();
+      ctx.moveTo(midX + 20, midY);
+      ctx.lineTo(midX - 10, midY - 13);
+      ctx.lineTo(midX - 4, midY);
+      ctx.lineTo(midX - 10, midY + 13);
+      ctx.closePath();
+      ctx.fill();
+
+      cursorY += 38;
+      ctx.fillStyle = theme.inkMuted;
+      ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(origin.label.toUpperCase().slice(0, 18), innerX, cursorY);
+      ctx.textAlign = 'right';
+      ctx.fillText(dest.label.toUpperCase().slice(0, 18), innerX + innerW, cursorY);
+      ctx.textAlign = 'left';
+
+      // 5. Passenger / Dates / Gate / Seat Grid
+      cursorY += 74;
+      const meta = [
+        { k: 'PASSENGER', v: (passengerName.trim() || 'WHISK TRAVELER').toUpperCase().slice(0, 18) },
+        { k: 'DATES', v: dateDisplay.slice(0, 16) },
+        { k: 'GATE · SEAT', v: `${gateCode} · ${seatCode.toUpperCase()}` },
+      ];
+      const colW = innerW / 3;
+      meta.forEach((m, i) => {
+        const mx = innerX + i * colW;
+        ctx.fillStyle = theme.inkMuted;
+        ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(m.k, mx, cursorY);
+        ctx.fillStyle = theme.inkPrimary;
+        ctx.font = '800 25px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(m.v, mx, cursorY + 36);
+      });
+
+      // 6. Clean Divider
+      cursorY += 78;
+      ctx.strokeStyle = theme.divider;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(innerX, cursorY);
       ctx.lineTo(innerX + innerW, cursorY);
       ctx.stroke();
 
-      // 4. Origin -> Destination IATA Codes
-      cursorY += 126;
-      ctx.fillStyle = theme.inkPrimary;
-      ctx.font = '900 108px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.fillText(origin.code, innerX, cursorY);
-
-      ctx.textAlign = 'right';
-      ctx.fillText(dest.code, innerX + innerW, cursorY);
-      ctx.textAlign = 'left';
-
-      // Center flight route line + chevron
-      const lineLeft = innerX + 258;
-      const lineRight = innerX + innerW - 258;
-      const midLineY = cursorY - 36;
-      ctx.save();
-      ctx.strokeStyle = theme.dividerColor;
-      ctx.lineWidth = 3;
-      ctx.setLineDash([8, 8]);
-      ctx.beginPath();
-      ctx.moveTo(lineLeft, midLineY);
-      ctx.lineTo(lineRight, midLineY);
-      ctx.stroke();
-      ctx.restore();
-
-      // Accent plane diamond in center
-      const midX = (lineLeft + lineRight) / 2;
+      // 7. Highlighted Stops (3 airy, readable rows — zero clutter!)
+      cursorY += 54;
       ctx.fillStyle = theme.accent;
-      ctx.beginPath();
-      ctx.moveTo(midX + 18, midLineY);
-      ctx.lineTo(midX - 10, midLineY - 12);
-      ctx.lineTo(midX - 4, midLineY);
-      ctx.lineTo(midX - 10, midLineY + 12);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtitles below codes
-      cursorY += 36;
-      ctx.fillStyle = theme.inkMuted;
-      ctx.font = '700 22px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.fillText(origin.label.toUpperCase().slice(0, 20), innerX, cursorY);
-      ctx.textAlign = 'right';
-      ctx.fillText(dest.label.toUpperCase().slice(0, 20), innerX + innerW, cursorY);
-      ctx.textAlign = 'left';
-
-      // 5. Trip Title
-      cursorY += 56;
-      ctx.fillStyle = theme.inkPrimary;
-      ctx.font = '800 36px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      const titleLines = wrapCanvasText(ctx, itinerary.title, innerW, 2);
-      for (const line of titleLines) {
-        ctx.fillText(line, innerX, cursorY);
-        cursorY += 46;
-      }
-
-      // 6. Metadata Grid (DATES | DURATION | CLASS)
-      cursorY += 12;
-      const metaColW = innerW / 3;
-      const metaItems = [
-        { k: 'DATES', v: dateDisplay },
-        { k: 'DURATION', v: (itinerary.duration || `${itinerary.days.length} DAYS`).toUpperCase() },
-        { k: 'CABIN / PACE', v: (itinerary.budget || 'BESPOKE').toUpperCase() },
-      ];
-      metaItems.forEach((item, i) => {
-        const mx = innerX + i * metaColW;
-        ctx.fillStyle = theme.inkMuted;
-        ctx.font = '700 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        ctx.fillText(item.k, mx, cursorY);
-        ctx.fillStyle = theme.inkPrimary;
-        ctx.font = '800 24px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        ctx.fillText(item.v.slice(0, 16), mx, cursorY + 34);
-      });
-
-      // 7. Stylized Cartographic Route Map Frame
-      cursorY += 72;
-      const mapBoxX = innerX;
-      const mapBoxY = cursorY;
-      const mapBoxW = innerW;
-      const mapBoxH = 420;
-
-      drawRoundedRectPath(ctx, mapBoxX, mapBoxY, mapBoxW, mapBoxH, 32);
-      ctx.fillStyle = theme.mapBg;
-      ctx.fill();
-      ctx.strokeStyle = theme.dividerColor;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      // Clip map box for grid & rings
-      ctx.save();
-      drawRoundedRectPath(ctx, mapBoxX, mapBoxY, mapBoxW, mapBoxH, 32);
-      ctx.clip();
-
-      // Subtle latitude/longitude gridlines
-      ctx.strokeStyle = theme.mapGrid;
-      ctx.lineWidth = 1.5;
-      for (let gx = mapBoxX + 70; gx < mapBoxX + mapBoxW; gx += 78) {
-        ctx.beginPath();
-        ctx.moveTo(gx, mapBoxY);
-        ctx.lineTo(gx, mapBoxY + mapBoxH);
-        ctx.stroke();
-      }
-      for (let gy = mapBoxY + 64; gy < mapBoxY + mapBoxH; gy += 72) {
-        ctx.beginPath();
-        ctx.moveTo(mapBoxX, gy);
-        ctx.lineTo(mapBoxX + mapBoxW, gy);
-        ctx.stroke();
-      }
-
-      // Project stops into map box
-      const canvasPts = projectStops(allStops, mapBoxW, mapBoxH, 76, 68).map((p) => ({
-        ...p,
-        x: mapBoxX + p.x,
-        y: mapBoxY + p.y,
-      }));
-
-      // Draw translucent walkable Anchor Buffer rings first
-      if (showBufferRings) {
-        for (const pt of canvasPts) {
-          if (!featuredAnchorIdSet.has(pt.stop.id)) continue;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 64, 0, Math.PI * 2);
-          ctx.fillStyle = theme.anchorRingFill;
-          ctx.fill();
-          ctx.strokeStyle = theme.anchorRingStroke;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 6]);
-          ctx.stroke();
-          ctx.setLineDash([]);
-        }
-      }
-
-      // Draw smooth route path
-      if (canvasPts.length >= 2) {
-        ctx.beginPath();
-        ctx.moveTo(canvasPts[0].x, canvasPts[0].y);
-        for (let i = 1; i < canvasPts.length; i++) {
-          const prev = canvasPts[i - 1];
-          const curr = canvasPts[i];
-          const mx = (prev.x + curr.x) / 2;
-          const my = (prev.y + curr.y) / 2;
-          ctx.quadraticCurveTo(prev.x, prev.y, mx, my);
-        }
-        const lastPt = canvasPts[canvasPts.length - 1];
-        ctx.lineTo(lastPt.x, lastPt.y);
-        ctx.strokeStyle = theme.routeStroke;
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.stroke();
-      }
-
-      // Draw numbered stop nodes & highlight Anchor nodes
-      for (const pt of canvasPts) {
-        const isAnchor = featuredAnchorIdSet.has(pt.stop.id);
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, isAnchor ? 15 : 10, 0, Math.PI * 2);
-        ctx.fillStyle = isAnchor ? theme.accent : theme.cardBg;
-        ctx.fill();
-        ctx.strokeStyle = isAnchor ? theme.cardBg : theme.routeStroke;
-        ctx.lineWidth = isAnchor ? 4 : 3;
-        ctx.stroke();
-      }
-
-      // Map box corner caption
-      ctx.fillStyle = theme.inkMuted;
-      ctx.font = '700 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+      ctx.font = '800 20px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText(
-        `PLOTTED ROUTE  ·  ${allStops.length} STOPS`,
-        mapBoxX + 28,
-        mapBoxY + mapBoxH - 24
-      );
-      if (showBufferRings) {
-        ctx.textAlign = 'right';
-        ctx.fillStyle = theme.accent;
-        ctx.fillText(
-          `${walkMinutes}M WALK BUFFERS`,
-          mapBoxX + mapBoxW - 28,
-          mapBoxY + mapBoxH - 24
-        );
-        ctx.textAlign = 'left';
-      }
-      ctx.restore();
-
-      // 8. Curated Anchor Spots List
-      cursorY = mapBoxY + mapBoxH + 58;
-      ctx.fillStyle = theme.accent;
-      ctx.font = '800 20px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.fillText(
-        anchorStopIds.length > 0 ? 'PINNED ANCHOR SPOTS' : 'SIGNATURE ANCHOR SPOTS',
+        activeDayPlan ? `DAY ${activeDayPlan.dayNumber} HIGHLIGHTS` : 'SIGNATURE ROUTE STOPS',
         innerX,
         cursorY
       );
 
-      cursorY += 28;
-      featuredAnchors.slice(0, 4).forEach((anchor, idx) => {
-        const rowY = cursorY + idx * 82;
-        // Subtle separator
+      cursorY += 34;
+      highlightStops.slice(0, 3).forEach((stop, idx) => {
+        const rowY = cursorY + idx * 96;
         if (idx > 0) {
-          ctx.strokeStyle = theme.dividerColor;
+          ctx.strokeStyle = theme.divider;
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.moveTo(innerX, rowY - 14);
-          ctx.lineTo(innerX + innerW, rowY - 14);
+          ctx.moveTo(innerX, rowY - 18);
+          ctx.lineTo(innerX + innerW, rowY - 18);
           ctx.stroke();
         }
 
-        // Index pill
-        drawRoundedRectPath(ctx, innerX, rowY, 54, 44, 12);
+        drawRoundedRectPath(ctx, innerX, rowY, 56, 48, 12);
         ctx.fillStyle = theme.accentSoft;
         ctx.fill();
         ctx.fillStyle = theme.accent;
-        ctx.font = '900 20px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+        ctx.font = '900 22px "Plus Jakarta Sans", system-ui, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`0${idx + 1}`, innerX + 27, rowY + 29);
+        ctx.fillText(`0${idx + 1}`, innerX + 28, rowY + 32);
         ctx.textAlign = 'left';
 
-        // Stop Name
         ctx.fillStyle = theme.inkPrimary;
-        ctx.font = '800 28px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        const stopName =
-          anchor.location.length > 34 ? `${anchor.location.slice(0, 33)}…` : anchor.location;
-        ctx.fillText(stopName, innerX + 74, rowY + 24);
+        ctx.font = '800 30px "Plus Jakarta Sans", system-ui, sans-serif';
+        const label = stop.title.length > 30 ? `${stop.title.slice(0, 29)}…` : stop.title;
+        ctx.fillText(label, innerX + 78, rowY + 26);
 
-        // Day & Stroll subtitle
         ctx.fillStyle = theme.inkMuted;
-        ctx.font = '600 20px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        ctx.fillText(
-          `DAY ${anchor.dayNumber}  ·  ${walkMinutes}-MIN WALKABLE ZONE`,
-          innerX + 74,
-          rowY + 52
-        );
+        ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
+        ctx.fillText(stop.time.toUpperCase(), innerX + 78, rowY + 56);
       });
 
-      // 9. Perforated Boarding Pass Tear-Line + Side Notches
+      // 8. Perforated Tear Line & Notches
       ctx.save();
-      ctx.strokeStyle = theme.dividerColor;
+      ctx.strokeStyle = theme.divider;
       ctx.lineWidth = 2.5;
       ctx.setLineDash([12, 12]);
       ctx.beginPath();
@@ -839,7 +654,6 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
       ctx.stroke();
       ctx.restore();
 
-      // Left & right punch notches matching outer backdrop
       ctx.fillStyle = theme.notchBg;
       ctx.beginPath();
       ctx.arc(cardX, tearY, 26, 0, Math.PI * 2);
@@ -848,60 +662,40 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
       ctx.arc(cardX + cardW, tearY, 26, 0, Math.PI * 2);
       ctx.fill();
 
-      // 10. Boarding Pass Stub: Minimalist Vector Barcode + @whisk.travel Watermark
-      const barcodeY = tearY + 54;
-      const barcodeH = 88;
-      const bars = [
-        4, 2, 6, 3, 2, 5, 2, 7, 3, 2, 4, 6, 2, 3, 5, 2, 4, 3, 6, 2, 5, 3, 2, 6, 4, 2, 5, 3, 4, 2,
-        7, 2, 3, 5, 2, 4, 6, 2, 3, 5, 4, 2, 6, 3, 2, 5,
-      ];
+      // 9. Barcode Stub
+      const barcodeY = tearY + 56;
+      const barcodeH = 92;
       let bx = innerX;
       ctx.fillStyle = theme.inkPrimary;
-      bars.forEach((bw, idx) => {
-        const scaledW = bw * 2.4;
-        if (bx + scaledW < innerX + innerW - 260) {
-          if (idx % 2 === 0) {
-            ctx.fillRect(bx, barcodeY, scaledW, barcodeH);
-          }
+      barcodeBars.forEach((bw, idx) => {
+        const scaledW = bw * 3.2;
+        if (bx + scaledW < innerX + innerW - 280) {
+          if (idx % 2 === 0) ctx.fillRect(bx, barcodeY, scaledW, barcodeH);
         }
-        bx += scaledW + 4;
+        bx += scaledW + 5;
       });
 
-      // Right side stub badge
       ctx.textAlign = 'right';
       ctx.fillStyle = theme.inkMuted;
-      ctx.font = '700 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.fillText('CURATED WITH', innerX + innerW, barcodeY + 34);
+      ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('PLANNED WITH', innerX + innerW, barcodeY + 34);
       ctx.fillStyle = theme.inkPrimary;
-      ctx.font = '900 32px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.fillText('@whisk.travel', innerX + innerW, barcodeY + 76);
+      ctx.font = '900 34px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('@whisk.travel', innerX + innerW, barcodeY + 80);
       ctx.textAlign = 'left';
 
-      // Bottom fine serial footer inside stub
       ctx.fillStyle = theme.inkMuted;
-      ctx.font = '700 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+      ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText(
-        `${origin.code}-${dest.code}  ·  ${itinerary.days.length} DAYS  ·  WHISK PASSPORT`,
+        `${origin.code} → ${dest.code}  ·  ${days.length} DAYS  ·  ${totalStopCount} STOPS`,
         innerX,
-        cardY + cardH - 54
+        cardY + cardH - 52
       );
       ctx.textAlign = 'right';
       ctx.fillStyle = theme.accent;
-      ctx.font = '800 18px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-      ctx.fillText(
-        showSocialProof ? 'PLANNED ON WHISK.TRAVEL' : 'READY FOR BOARDING',
-        innerX + innerW,
-        cardY + cardH - 54
-      );
+      ctx.font = '800 18px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('WHISK.TRAVEL', innerX + innerW, cardY + cardH - 52);
       ctx.textAlign = 'left';
-
-      if (showSocialProof) {
-        ctx.textAlign = 'center';
-        ctx.fillStyle = themeId === 'ivory' ? 'rgba(20, 25, 35, 0.72)' : 'rgba(255, 255, 255, 0.88)';
-        ctx.font = '800 24px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-        ctx.fillText('Build your free walkable boarding pass at whisk.travel', W / 2, H - 54);
-        ctx.textAlign = 'left';
-      }
 
       const dataUrl = canvas.toDataURL('image/png', 1.0);
       const slug = itinerary.destination
@@ -910,373 +704,345 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
         .replace(/^-|-$/g, '');
       const a = document.createElement('a');
       a.href = dataUrl;
-      a.download = `whisk-story-${slug || 'trip'}.png`;
+      a.download = `whisk-boarding-pass-${slug || 'trip'}.png`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
 
       setDownloadedNotice(true);
-      setTimeout(() => setDownloadedNotice(false), 3200);
+      setTimeout(() => setDownloadedNotice(false), 3000);
     } finally {
       setDownloading(false);
     }
   }, [
     theme,
-    themeId,
+    showHeroPhoto,
+    effectivePhotoUrl,
+    fallbackLocalPhoto,
     boardingPassCode,
+    activeDayPlan,
+    itinerary.destination,
     origin,
     dest,
-    itinerary.title,
-    itinerary.duration,
-    itinerary.budget,
-    itinerary.days.length,
-    itinerary.destination,
+    passengerName,
     dateDisplay,
-    allStops,
-    showBufferRings,
-    showSocialProof,
-    featuredAnchorIdSet,
-    walkMinutes,
-    anchorStopIds.length,
-    featuredAnchors,
+    gateCode,
+    seatCode,
+    highlightStops,
+    barcodeBars,
+    days.length,
+    totalStopCount,
   ]);
 
   if (!isOpen) return null;
 
-  const outerStyle: React.CSSProperties = theme.outerGradient
-    ? {
-        background: `linear-gradient(145deg, ${theme.outerGradient[0]}, ${theme.outerGradient[1]} 52%, ${theme.outerGradient[2]})`,
-      }
-    : { backgroundColor: theme.outerBg };
-
-  const boardingPassCard = (
+  const boardingPassInteractiveStage = (
     <div
-      style={outerStyle}
-      className="relative w-full max-w-[360px] aspect-[9/16] rounded-[2rem] p-5 shadow-2xl flex items-center justify-center overflow-hidden select-none mx-auto"
+      style={{ perspective: '1200px' }}
+      className="w-full max-w-[356px] mx-auto select-none"
+      onMouseMove={handleCardPointerMove}
+      onMouseLeave={handleCardPointerLeave}
     >
-      {/* Inner Luxury Boarding Pass */}
       <div
         style={{
-          backgroundColor: theme.cardBg,
-          borderColor: theme.cardBorder,
-          color: theme.inkPrimary,
+          transformStyle: 'preserve-3d',
+          transform: `rotateX(${tilt.rx}deg) rotateY(${isFlipped ? 180 + tilt.ry : tilt.ry}deg)`,
+          transition: tilt.active ? 'transform 90ms ease-out' : 'transform 550ms cubic-bezier(0.22, 1, 0.36, 1)',
         }}
-        className="w-full h-full rounded-[1.5rem] border shadow-xl flex flex-col justify-between relative overflow-hidden"
+        className="relative w-full aspect-[9/16] rounded-[1.85rem] shadow-2xl"
       >
-        {themeId === 'atelier' && (
-          <div className="h-1.5 w-full vibrant-gradient shrink-0" />
-        )}
+        {/* FRONT FACE */}
+        <div
+          style={{
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            backgroundColor: theme.backdrop,
+          }}
+          className="absolute inset-0 rounded-[1.85rem] p-3.5 overflow-hidden"
+        >
+          {/* Dynamic Holographic Sheen Overlay */}
+          <div
+            aria-hidden="true"
+            style={{
+              background: `radial-gradient(circle at ${tilt.glareX}% ${tilt.glareY}%, ${theme.foilColor}, transparent 58%)`,
+              opacity: tilt.active ? 0.75 : 0.25,
+              transition: 'opacity 250ms ease',
+            }}
+            className="pointer-events-none absolute inset-0 z-20 mix-blend-overlay"
+          />
 
-        {/* Main Upper Ticket Section */}
-        <div className="px-5 pt-4 pb-3 flex-1 flex flex-col justify-between min-h-0">
-          {/* Header Strip */}
-          <div className="space-y-2.5">
-            <div
-              style={{ borderColor: theme.dividerColor }}
-              className="flex items-center justify-between pb-2 border-b text-[9px] font-black tracking-[0.22em] uppercase"
-            >
-              <span style={{ color: theme.accent }}>WHISK AIR · BOARDING PASS</span>
-              <span style={{ color: theme.inkMuted }} className="tabular-nums">
-                {boardingPassCode}
-              </span>
-            </div>
-
-            {/* IATA Route Hero */}
-            <div className="flex items-center justify-between gap-2 pt-0.5">
-              <div>
-                <div className="text-[32px] leading-none font-black tracking-tight tabular-nums">
-                  {origin.code}
-                </div>
-                <div
-                  style={{ color: theme.inkMuted }}
-                  className="text-[8px] font-bold uppercase tracking-widest mt-1 max-w-[92px] truncate"
-                >
-                  {origin.label}
-                </div>
-              </div>
-
-              <div className="flex-1 flex items-center gap-1.5 px-1">
-                <div
-                  style={{ borderColor: theme.dividerColor }}
-                  className="flex-1 border-t border-dashed"
-                />
-                <Plane
-                  style={{ color: theme.accent }}
-                  className="w-3.5 h-3.5 rotate-45 shrink-0"
-                />
-                <div
-                  style={{ borderColor: theme.dividerColor }}
-                  className="flex-1 border-t border-dashed"
-                />
-              </div>
-
-              <div className="text-right">
-                <div className="text-[32px] leading-none font-black tracking-tight tabular-nums">
-                  {dest.code}
-                </div>
-                <div
-                  style={{ color: theme.inkMuted }}
-                  className="text-[8px] font-bold uppercase tracking-widest mt-1 max-w-[92px] truncate ml-auto"
-                >
-                  {dest.label}
-                </div>
-              </div>
-            </div>
-
-            {/* Title & Meta Strip */}
-            <div className="text-[12px] font-extrabold leading-snug line-clamp-2 tracking-tight">
-              {itinerary.title}
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 pt-0.5">
-              <div>
-                <div
-                  style={{ color: theme.inkMuted }}
-                  className="text-[7px] font-bold uppercase tracking-[0.18em]"
-                >
-                  Dates
-                </div>
-                <div className="text-[9px] font-black tracking-tight truncate tabular-nums">
-                  {dateDisplay}
-                </div>
-              </div>
-              <div>
-                <div
-                  style={{ color: theme.inkMuted }}
-                  className="text-[7px] font-bold uppercase tracking-[0.18em]"
-                >
-                  Duration
-                </div>
-                <div className="text-[9px] font-black tracking-tight truncate uppercase">
-                  {itinerary.duration || `${itinerary.days.length} Days`}
-                </div>
-              </div>
-              <div>
-                <div
-                  style={{ color: theme.inkMuted }}
-                  className="text-[7px] font-bold uppercase tracking-[0.18em]"
-                >
-                  Cabin
-                </div>
-                <div className="text-[9px] font-black tracking-tight truncate uppercase">
-                  {itinerary.budget || 'Bespoke'}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Stylized Plotted Map Route */}
           <div
             style={{
-              backgroundColor: theme.mapBg,
-              borderColor: theme.dividerColor,
+              backgroundColor: theme.cardBg,
+              borderColor: theme.cardBorder,
+              color: theme.inkPrimary,
             }}
-            className="rounded-2xl border overflow-hidden relative my-2"
+            className="w-full h-full rounded-[1.35rem] border flex flex-col justify-between overflow-hidden relative"
           >
-            <svg
-              viewBox="0 0 300 156"
-              className="w-full h-[126px] block"
-              aria-label="Plotted trip route map"
-            >
-              {/* Subtle Cartographic Grid */}
-              {[50, 100, 150, 200, 250].map((gx) => (
-                <line
-                  key={`v-${gx}`}
-                  x1={gx}
-                  y1={0}
-                  x2={gx}
-                  y2={156}
-                  stroke={theme.mapGrid}
-                  strokeWidth="1"
+            {/* Upper Destination Hero Photo (or Clean Minimal Header) */}
+            {showHeroPhoto ? (
+              <div className="relative h-[138px] w-full shrink-0 overflow-hidden bg-slate-900">
+                <img
+                  src={effectivePhotoUrl}
+                  alt={itinerary.destination}
+                  onError={(e) => {
+                    if (e.currentTarget.src !== fallbackLocalPhoto) {
+                      e.currentTarget.src = fallbackLocalPhoto;
+                    }
+                  }}
+                  className="w-full h-full object-cover"
                 />
-              ))}
-              {[38, 78, 118].map((gy) => (
-                <line
-                  key={`h-${gy}`}
-                  x1={0}
-                  y1={gy}
-                  x2={300}
-                  y2={gy}
-                  stroke={theme.mapGrid}
-                  strokeWidth="1"
-                />
-              ))}
-
-              {/* Walkable Anchor Buffer Rings */}
-              {showBufferRings &&
-                previewMapPoints
-                  .filter((pt) => featuredAnchorIdSet.has(pt.stop.id))
-                  .map((pt) => (
-                    <circle
-                      key={`ring-${pt.stop.id}`}
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={20}
-                      fill={theme.anchorRingFill}
-                      stroke={theme.anchorRingStroke}
-                      strokeWidth="1"
-                      strokeDasharray="3 3"
-                    />
-                  ))}
-
-              {/* Smooth Route Polyline */}
-              {previewSvgPath && (
-                <path
-                  d={previewSvgPath}
-                  fill="none"
-                  stroke={theme.routeStroke}
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-
-              {/* Stop Dots */}
-              {previewMapPoints.map((pt) => {
-                const isAnchor = featuredAnchorIdSet.has(pt.stop.id);
-                return (
-                  <circle
-                    key={`dot-${pt.stop.id}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isAnchor ? 5 : 3.2}
-                    fill={isAnchor ? theme.accent : theme.cardBg}
-                    stroke={isAnchor ? theme.cardBg : theme.routeStroke}
-                    strokeWidth={isAnchor ? 1.8 : 1.5}
-                  />
-                );
-              })}
-            </svg>
-
-            <div className="px-3 pb-1.5 flex items-center justify-between text-[7.5px] font-bold uppercase tracking-[0.16em]">
-              <span style={{ color: theme.inkMuted }}>
-                Plotted Route · {allStops.length} Stops
-              </span>
-              {showBufferRings && (
-                <span style={{ color: theme.accent }}>{walkMinutes}m Walk Buffers</span>
-              )}
-            </div>
-          </div>
-
-          {/* Curated Anchor Spots */}
-          <div className="space-y-1.5">
-            <div
-              style={{ color: theme.accent }}
-              className="text-[8px] font-black uppercase tracking-[0.2em]"
-            >
-              {anchorStopIds.length > 0 ? 'Pinned Anchor Spots' : 'Signature Anchor Spots'}
-            </div>
-            <div className="divide-y" style={{ borderColor: theme.dividerColor }}>
-              {featuredAnchors.slice(0, 4).map((anchor, idx) => (
-                <div
-                  key={anchor.id}
-                  style={{ borderColor: theme.dividerColor }}
-                  className="py-1.5 flex items-center gap-2.5"
-                >
-                  <span
-                    style={{
-                      backgroundColor: theme.accentSoft,
-                      color: theme.accent,
-                    }}
-                    className="w-6 h-5 rounded-md text-[8px] font-black flex items-center justify-center shrink-0 tabular-nums"
-                  >
-                    0{idx + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[10px] font-extrabold leading-tight truncate">
-                      {anchor.location}
-                    </div>
-                    <div
-                      style={{ color: theme.inkMuted }}
-                      className="text-[7.5px] font-semibold uppercase tracking-wider"
-                    >
-                      Day {anchor.dayNumber} · {walkMinutes}-min walkable zone
-                    </div>
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-slate-950/20" />
+                <div className="absolute top-3 inset-x-4 flex items-center justify-between text-[9px] font-extrabold uppercase tracking-[0.2em] text-white/90">
+                  <span>WHISK AIR</span>
+                  <span className="tabular-nums">{boardingPassCode}</span>
+                </div>
+                <div className="absolute bottom-3 inset-x-4">
+                  <div className="text-[9px] font-bold uppercase tracking-[0.18em] text-white/75">
+                    {activeDayPlan ? `Day ${activeDayPlan.dayNumber} Spotlight` : 'Boarding Pass'}
+                  </div>
+                  <div className="text-base font-black text-white leading-tight truncate">
+                    {activeDayPlan ? activeDayPlan.theme : itinerary.destination}
                   </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Perforation Tear-Line with Boarding Pass Notches */}
-        <div className="relative flex items-center">
-          <div
-            style={{ backgroundColor: theme.notchBg }}
-            className="w-4 h-8 rounded-r-full -ml-2 shrink-0"
-          />
-          <div
-            style={{ borderColor: theme.dividerColor }}
-            className="flex-1 border-t border-dashed mx-1"
-          />
-          <div
-            style={{ backgroundColor: theme.notchBg }}
-            className="w-4 h-8 rounded-l-full -mr-2 shrink-0"
-          />
-        </div>
-
-        {/* Boarding Pass Stub Footer */}
-        <div className="px-5 pt-2 pb-4 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            {/* Crisp Vector Barcode */}
-            <div className="flex items-stretch gap-[1.5px] h-7 opacity-85" aria-hidden="true">
-              {[2, 1, 3, 1.5, 1, 2.5, 1, 3.5, 1.5, 1, 2, 3, 1, 1.5, 2.5, 1, 2, 1.5, 3, 1, 2.5, 1.5, 1, 3, 2, 1, 2].map(
-                (w, i) => (
-                  <span
-                    key={i}
-                    style={{
-                      width: `${w}px`,
-                      backgroundColor: i % 2 === 0 ? theme.inkPrimary : 'transparent',
-                    }}
-                    className="block h-full"
-                  />
-                )
-              )}
-            </div>
-
-            <div className="text-right shrink-0">
-              <div
-                style={{ color: theme.inkMuted }}
-                className="text-[7px] font-bold uppercase tracking-[0.2em]"
-              >
-                Curated With
               </div>
-              <div className="text-[12px] font-black tracking-tight">@whisk.travel</div>
+            ) : (
+              <div
+                style={{ borderColor: theme.divider }}
+                className="px-5 pt-4 pb-2.5 border-b flex items-center justify-between text-[9px] font-extrabold uppercase tracking-[0.2em]"
+              >
+                <span style={{ color: theme.accent }}>WHISK AIR · PASS</span>
+                <span style={{ color: theme.inkMuted }} className="tabular-nums">
+                  {boardingPassCode}
+                </span>
+              </div>
+            )}
+
+            {/* Middle Body: IATA Route + Clean Meta + 3 Airy Stops */}
+            <div className="px-5 py-3.5 flex-1 flex flex-col justify-between min-h-0">
+              {/* IATA Route with Animated Gliding Plane */}
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <div className="text-[30px] leading-none font-black tracking-tight tabular-nums">
+                    {origin.code}
+                  </div>
+                  <div
+                    style={{ color: theme.inkMuted }}
+                    className="text-[9px] font-bold uppercase tracking-wider mt-1 max-w-[88px] truncate"
+                  >
+                    {origin.label}
+                  </div>
+                </div>
+
+                <div className="flex-1 px-1 flex flex-col items-center">
+                  <div className="relative w-full h-5 flex items-center">
+                    <div
+                      style={{ borderColor: theme.divider }}
+                      className="w-full border-t border-dashed"
+                    />
+                    <Plane
+                      style={{ color: theme.accent }}
+                      className="w-3.5 h-3.5 rotate-45 absolute left-1/2 -translate-x-1/2 transition-transform duration-500"
+                    />
+                  </div>
+                  <span
+                    style={{ color: theme.inkMuted }}
+                    className="text-[8px] font-bold uppercase tracking-widest tabular-nums"
+                  >
+                    {days.length}D · {totalStopCount} Stops
+                  </span>
+                </div>
+
+                <div className="text-right">
+                  <div className="text-[30px] leading-none font-black tracking-tight tabular-nums">
+                    {dest.code}
+                  </div>
+                  <div
+                    style={{ color: theme.inkMuted }}
+                    className="text-[9px] font-bold uppercase tracking-wider mt-1 max-w-[88px] truncate ml-auto"
+                  >
+                    {dest.label}
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean 3-Column Meta Row */}
+              <div
+                style={{ borderColor: theme.divider }}
+                className="grid grid-cols-3 gap-2 py-2.5 border-y"
+              >
+                <div className="min-w-0">
+                  <div style={{ color: theme.inkMuted }} className="text-[8px] font-bold uppercase tracking-widest">
+                    Passenger
+                  </div>
+                  <div className="text-[10px] font-black uppercase truncate mt-0.5">
+                    {passengerName.trim() || 'WHISK TRAVELER'}
+                  </div>
+                </div>
+                <div className="min-w-0">
+                  <div style={{ color: theme.inkMuted }} className="text-[8px] font-bold uppercase tracking-widest">
+                    Dates
+                  </div>
+                  <div className="text-[10px] font-black uppercase truncate tabular-nums mt-0.5">
+                    {dateDisplay}
+                  </div>
+                </div>
+                <div className="min-w-0 text-right">
+                  <div style={{ color: theme.inkMuted }} className="text-[8px] font-bold uppercase tracking-widest">
+                    Gate · Seat
+                  </div>
+                  <div className="text-[10px] font-black uppercase tabular-nums mt-0.5">
+                    {gateCode} · {seatCode.toUpperCase()}
+                  </div>
+                </div>
+              </div>
+
+              {/* Clean 3-Stop Highlights (Zero micro-text jumble) */}
+              <div className="space-y-2">
+                <div
+                  style={{ color: theme.accent }}
+                  className="text-[9px] font-black uppercase tracking-[0.18em]"
+                >
+                  {activeDayPlan ? `Day ${activeDayPlan.dayNumber} Highlights` : 'Signature Stops'}
+                </div>
+                <div className="space-y-2">
+                  {highlightStops.slice(0, 3).map((stop, idx) => (
+                    <div key={stop.id} className="flex items-center gap-2.5">
+                      <span
+                        style={{ backgroundColor: theme.accentSoft, color: theme.accent }}
+                        className="w-6 h-6 rounded-md text-[10px] font-black flex items-center justify-center shrink-0 tabular-nums"
+                      >
+                        0{idx + 1}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-extrabold leading-tight truncate">
+                          {stop.title}
+                        </div>
+                        <div style={{ color: theme.inkMuted }} className="text-[9px] font-semibold uppercase tracking-wider">
+                          {stop.time}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Perforated Tear Line */}
+            <div className="relative flex items-center shrink-0">
+              <div
+                style={{ backgroundColor: theme.notchBg }}
+                className="w-3.5 h-7 rounded-r-full -ml-1.5 shrink-0"
+              />
+              <div
+                style={{ borderColor: theme.divider }}
+                className="flex-1 border-t border-dashed mx-1"
+              />
+              <div
+                style={{ backgroundColor: theme.notchBg }}
+                className="w-3.5 h-7 rounded-l-full -mr-1.5 shrink-0"
+              />
+            </div>
+
+            {/* Clean Dynamic Barcode Stub */}
+            <div className="px-5 pt-2.5 pb-4 shrink-0 space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-stretch gap-[1.5px] h-8 opacity-90" aria-hidden="true">
+                  {barcodeBars.slice(0, 28).map((w, i) => (
+                    <span
+                      key={i}
+                      style={{
+                        width: `${w}px`,
+                        backgroundColor: i % 2 === 0 ? theme.inkPrimary : 'transparent',
+                      }}
+                      className="block h-full"
+                    />
+                  ))}
+                </div>
+                <div className="text-right shrink-0">
+                  <div style={{ color: theme.inkMuted }} className="text-[8px] font-bold uppercase tracking-[0.18em]">
+                    Planned With
+                  </div>
+                  <div className="text-xs font-black tracking-tight">@whisk.travel</div>
+                </div>
+              </div>
             </div>
           </div>
+        </div>
 
-          <div className="flex items-center justify-between text-[7.5px] font-bold uppercase tracking-[0.16em]">
-            <span style={{ color: theme.inkMuted }}>
-              {origin.code}-{dest.code} · {itinerary.days.length} Days
-            </span>
-            <span style={{ color: theme.accent }}>
-              {showSocialProof ? 'Planned on whisk.travel' : 'Ready for Boarding'}
-            </span>
+        {/* BACK FACE (Dynamic Full Manifest View on 3D Flip) */}
+        <div
+          style={{
+            backfaceVisibility: 'hidden',
+            WebkitBackfaceVisibility: 'hidden',
+            transform: 'rotateY(180deg)',
+            backgroundColor: theme.backdrop,
+          }}
+          className="absolute inset-0 rounded-[1.85rem] p-3.5 overflow-hidden"
+        >
+          <div
+            style={{
+              backgroundColor: theme.cardBg,
+              borderColor: theme.cardBorder,
+              color: theme.inkPrimary,
+            }}
+            className="w-full h-full rounded-[1.35rem] border p-5 flex flex-col justify-between overflow-hidden"
+          >
+            <div className="space-y-3 overflow-y-auto pr-1">
+              <div
+                style={{ borderColor: theme.divider }}
+                className="pb-2.5 border-b flex items-center justify-between text-[9px] font-black uppercase tracking-[0.2em]"
+              >
+                <span style={{ color: theme.accent }}>FLIGHT MANIFEST</span>
+                <span style={{ color: theme.inkMuted }} className="tabular-nums">
+                  {origin.code} → {dest.code}
+                </span>
+              </div>
+
+              <div className="space-y-3">
+                {days.slice(0, 4).map((d) => (
+                  <div key={d.dayNumber} className="space-y-1">
+                    <div style={{ color: theme.accent }} className="text-[9px] font-black uppercase tracking-widest">
+                      Day {d.dayNumber} · {d.theme}
+                    </div>
+                    <ul className="space-y-1">
+                      {(d.activities || []).slice(0, 3).map((act, idx) => (
+                        <li key={idx} className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-bold truncate">{act.location}</span>
+                          <span style={{ color: theme.inkMuted }} className="text-[9px] tabular-nums shrink-0">
+                            {act.time}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div
+              style={{ borderColor: theme.divider }}
+              className="pt-3 border-t flex items-center justify-between text-[9px] font-bold uppercase tracking-widest"
+            >
+              <span style={{ color: theme.inkMuted }}>{passengerName || 'WHISK TRAVELER'}</span>
+              <span style={{ color: theme.accent }}>WHISK.TRAVEL</span>
+            </div>
           </div>
         </div>
       </div>
-      {showSocialProof && (
-        <div
-          className={`absolute bottom-1.5 inset-x-0 text-center text-[8.5px] font-extrabold tracking-wide ${
-            themeId === 'ivory' ? 'text-slate-800/75' : 'text-white/90'
-          }`}
-        >
-          Build your free walkable boarding pass at whisk.travel
-        </div>
-      )}
     </div>
   );
 
   if (screenshotMode) {
     return (
       <div className="fixed inset-0 z-[120] bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6">
-        <div className="w-full max-w-[380px]">{boardingPassCard}</div>
+        {boardingPassInteractiveStage}
         <button
           type="button"
           onClick={() => setScreenshotMode(false)}
           className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors cursor-pointer"
         >
-          <X className="w-4 h-4" /> Exit Screenshot View
+          <X className="w-4 h-4" /> Exit Preview
         </button>
       </div>
     );
@@ -1288,22 +1054,20 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-[2.5rem] shadow-2xl border border-slate-200/70 w-full max-w-4xl overflow-hidden my-auto"
+        className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Modal Bar */}
-        <div className="px-6 sm:px-8 py-5 border-b border-slate-100 flex items-center justify-between gap-4">
+        {/* Top Modal Header */}
+        <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="vibrant-gradient p-2.5 rounded-xl text-white shadow-sm">
-              <Sparkles className="w-5 h-5" />
-            </div>
+            <Sparkles className="w-5 h-5 text-[var(--whisk-orange)] shrink-0" />
             <div>
-              <div className="text-[10px] font-black uppercase tracking-[0.22em] text-[var(--whisk-orange)]">
-                Instagram & TikTok Story Exporter
-              </div>
-              <h3 className="text-lg sm:text-xl font-black text-[var(--whisk-navy)] tracking-tight">
-                Luxury Boarding Pass Story Card (9:16)
+              <h3 className="text-base sm:text-lg font-black text-[var(--whisk-navy)] tracking-tight">
+                Interactive Boarding Pass
               </h3>
+              <p className="text-xs text-slate-500">
+                Move cursor to tilt · Flip for manifest · Customize and export 9:16 PNG
+              </p>
             </div>
           </div>
 
@@ -1311,181 +1075,159 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
             type="button"
             onClick={onClose}
             className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 transition-colors cursor-pointer"
-            aria-label="Close Story Exporter"
+            aria-label="Close Boarding Pass"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Content: Vertical Boarding Pass Preview + Minimal Controls */}
-        <div className="grid md:grid-cols-[1fr_320px] gap-6 p-6 sm:p-8 items-start">
-          {/* Left: Live 9:16 Story Preview */}
-          <div className="flex flex-col items-center justify-center bg-slate-50 rounded-[2rem] p-4 sm:p-6 border border-slate-100">
-            {boardingPassCard}
-            <p className="text-[11px] font-semibold text-slate-400 mt-3 text-center">
-              Exact 9:16 vertical format (1080×1920 PNG) · Ready for Instagram Stories & TikTok
-            </p>
+        {/* Body: Interactive 3D Pass + Dynamic Controls */}
+        <div className="grid md:grid-cols-[1fr_320px] gap-6 p-6 items-start">
+          {/* Left Stage */}
+          <div className="flex flex-col items-center justify-center bg-slate-50 rounded-2xl p-5 border border-slate-100 space-y-4">
+            {boardingPassInteractiveStage}
+
+            {/* Interactive Flip & Day Switcher Bar right under the pass */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => stepScope(-1)}
+                className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:border-[var(--whisk-orange)] text-slate-700 flex items-center justify-center cursor-pointer"
+                aria-label="Previous pass view"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="text-xs font-bold text-[var(--whisk-navy)] min-w-[110px] text-center tabular-nums">
+                {selectedScope === 'all' ? 'Full Trip Pass' : `Day ${selectedScope} Pass`}
+              </span>
+              <button
+                type="button"
+                onClick={() => stepScope(1)}
+                className="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:border-[var(--whisk-orange)] text-slate-700 flex items-center justify-center cursor-pointer"
+                aria-label="Next pass view"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsFlipped((v) => !v)}
+                className="ml-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-[var(--whisk-navy)] text-xs font-bold text-[var(--whisk-navy)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                {isFlipped ? 'Front' : 'Flip Pass'}
+              </button>
+            </div>
           </div>
 
-          {/* Right: Customization & Export Controls */}
-          <div className="space-y-6">
+          {/* Right Dynamic Customization Controls */}
+          <div className="space-y-5">
+            {/* Passenger Name + Seat */}
+            <div className="grid grid-cols-[1fr_84px] gap-2.5">
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <User className="w-3 h-3" /> Passenger
+                </label>
+                <input
+                  type="text"
+                  maxLength={22}
+                  value={passengerName}
+                  onChange={(e) => setPassengerName(e.target.value)}
+                  placeholder="Your Name"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[var(--whisk-navy)] focus:outline-none focus:border-[var(--whisk-orange)]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  Seat
+                </label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={seatCode}
+                  onChange={(e) => setSeatCode(e.target.value)}
+                  placeholder="1A"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-[var(--whisk-navy)] uppercase focus:outline-none focus:border-[var(--whisk-orange)]"
+                />
+              </div>
+            </div>
+
             {/* Theme Selector */}
-            <div className="space-y-2.5">
-              <label className="text-[11px] font-black uppercase tracking-widest text-slate-500">
-                Boarding Pass Aesthetic
+            <div className="space-y-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Pass Finish
               </label>
-              <div className="space-y-2">
-                {(Object.values(STORY_THEMES) as StoryTheme[]).map((t) => {
+              <div className="grid grid-cols-3 gap-2">
+                {(Object.values(PASS_THEMES) as PassTheme[]).map((t) => {
                   const active = themeId === t.id;
                   return (
                     <button
                       key={t.id}
                       type="button"
                       onClick={() => setThemeId(t.id)}
-                      className={`w-full px-3.5 py-2.5 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-center space-y-1.5 transition-all cursor-pointer ${
                         active
-                          ? 'border-[var(--whisk-navy)] bg-slate-50 shadow-sm'
+                          ? 'border-[var(--whisk-navy)] bg-slate-50 shadow-2xs'
                           : 'border-slate-200 hover:border-slate-300 bg-white'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5">
-                        <span
-                          style={
-                            t.outerGradient
-                              ? {
-                                  background: `linear-gradient(135deg, ${t.outerGradient[0]}, ${t.outerGradient[1]}, ${t.outerGradient[2]})`,
-                                }
-                              : { backgroundColor: t.cardBg, borderColor: t.cardBorder }
-                          }
-                          className="w-6 h-6 rounded-lg border shrink-0 shadow-inner"
-                        />
-                        <span className="text-xs font-black text-[var(--whisk-navy)]">
-                          {t.label}
-                        </span>
-                      </div>
-                      {active && <Check className="w-4 h-4 text-[var(--whisk-navy)]" />}
+                      <span
+                        style={{ backgroundColor: t.cardBg, borderColor: t.accent }}
+                        className="block w-full h-5 rounded-md border-2"
+                      />
+                      <span className="block text-[11px] font-bold text-[var(--whisk-navy)] truncate">
+                        {t.label.split(' ')[0]}
+                      </span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Walkable Buffer Rings Toggle */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
-              <div>
-                <div className="text-xs font-black text-[var(--whisk-navy)]">
-                  Show Anchor Stroll Rings
-                </div>
-                <div className="text-[11px] font-medium text-slate-500">
-                  Plot {walkMinutes}-min walkable halos on route map
-                </div>
+            {/* Hero Photo Banner Toggle */}
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-[var(--whisk-orange)] shrink-0" />
+                <span className="text-xs font-bold text-[var(--whisk-navy)]">
+                  Destination Photo Header
+                </span>
               </div>
               <button
                 type="button"
                 role="switch"
-                aria-checked={showBufferRings}
-                onClick={() => setShowBufferRings((v) => !v)}
-                className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                  showBufferRings ? 'bg-[#FF3B30]' : 'bg-slate-300'
+                aria-checked={showHeroPhoto}
+                onClick={() => setShowHeroPhoto((v) => !v)}
+                className={`w-10 h-5 rounded-full transition-colors relative cursor-pointer shrink-0 ${
+                  showHeroPhoto ? 'bg-[var(--whisk-orange)]' : 'bg-slate-300'
                 }`}
               >
                 <span
-                  className={`block w-4 h-4 rounded-full bg-white shadow-sm transition-transform absolute top-1 ${
-                    showBufferRings ? 'translate-x-6' : 'translate-x-1'
+                  className={`block w-3.5 h-3.5 rounded-full bg-white shadow-sm transition-transform absolute top-[3px] ${
+                    showHeroPhoto ? 'translate-x-5' : 'translate-x-1'
                   }`}
                 />
               </button>
             </div>
 
-            {/* Social Proof Tagline Toggle */}
-            <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-200/70">
-              <div>
-                <div className="text-xs font-black text-[var(--whisk-navy)]">
-                  Show whisk.travel Proof Tag
-                </div>
-                <div className="text-[11px] font-medium text-slate-500">
-                  Add @whisk.travel shareable CTA strip
-                </div>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={showSocialProof}
-                onClick={() => setShowSocialProof((v) => !v)}
-                className={`w-11 h-6 rounded-full transition-colors relative cursor-pointer shrink-0 ${
-                  showSocialProof ? 'bg-[#FF3B30]' : 'bg-slate-300'
-                }`}
-              >
-                <span
-                  className={`block w-4 h-4 rounded-full bg-white shadow-sm transition-transform absolute top-1 ${
-                    showSocialProof ? 'translate-x-6' : 'translate-x-1'
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* Choose Featured Anchor Spots */}
-            {onToggleAnchorStop && allStops.length > 0 && (
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-black uppercase tracking-widest text-slate-500">
-                    Anchor Spots ({anchorStopIds.length}/4)
-                  </label>
-                  <span className="text-[10px] font-semibold text-slate-400">
-                    Tap to pin on pass
-                  </span>
-                </div>
-                <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
-                  {allStops.slice(0, 12).map((stop) => {
-                    const isPinned = anchorStopIds.includes(stop.id);
-                    return (
-                      <button
-                        key={stop.id}
-                        type="button"
-                        onClick={() => onToggleAnchorStop(stop.id)}
-                        className={`w-full px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer ${
-                          isPinned
-                            ? 'bg-rose-50 border-[#FF3B30]/50 text-[var(--whisk-navy)] font-bold'
-                            : 'bg-white border-slate-200/80 text-slate-600 hover:bg-slate-50 font-semibold'
-                        }`}
-                      >
-                        <span className="inline-flex items-center gap-1.5 min-w-0">
-                          {isPinned ? (
-                            <Anchor className="w-3.5 h-3.5 text-[#FF3B30] shrink-0" />
-                          ) : (
-                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          )}
-                          <span className="truncate">{stop.location}</span>
-                        </span>
-                        <span className="text-[10px] font-bold text-slate-400 shrink-0">
-                          D{stop.dayNumber}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Primary Export Actions */}
-            <div className="space-y-2.5 pt-2">
+            {/* Export Actions */}
+            <div className="space-y-2 pt-2">
               <button
                 type="button"
                 disabled={downloading}
                 onClick={handleDownloadStoryPng}
-                className="w-full vibrant-gradient text-white py-3.5 px-4 rounded-2xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
+                className="w-full vibrant-gradient text-white py-3 px-4 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-60"
               >
                 {downloading ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" /> Rendering 1080×1920 PNG...
+                    <Loader2 className="w-4 h-4 animate-spin" /> Rendering PNG…
                   </>
                 ) : downloadedNotice ? (
                   <>
-                    <Check className="w-4 h-4" /> Saved to Downloads
+                    <Check className="w-4 h-4" /> Saved PNG
                   </>
                 ) : (
                   <>
-                    <Download className="w-4 h-4" /> Download Story PNG (9:16)
+                    <Download className="w-4 h-4" /> Download 9:16 PNG
                   </>
                 )}
               </button>
@@ -1493,9 +1235,9 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
               <button
                 type="button"
                 onClick={() => setScreenshotMode(true)}
-                className="w-full py-3 px-4 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-[var(--whisk-navy)] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-[var(--whisk-navy)] font-bold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                <Eye className="w-4 h-4" /> Full-Screen Screenshot Mode
+                <Eye className="w-4 h-4" /> Full-Screen View
               </button>
             </div>
           </div>

@@ -631,20 +631,26 @@ const MapStatusWatcher: React.FC = () => {
 interface MarkerItemProps {
   stop: MappedStop;
   isSelected: boolean;
+  isHovered?: boolean;
   isAnchor: boolean;
   isActiveAnchor: boolean;
   isContextBridge?: boolean;
   onSelect: (stop: MappedStop) => void;
+  onHover?: (stop: MappedStop) => void;
+  onHoverEnd?: (stopId: string) => void;
   registerMarker: (id: string, marker: AdvancedMarkerRef) => void;
 }
 
 const ItineraryMarkerItem: React.FC<MarkerItemProps> = ({
   stop,
   isSelected,
+  isHovered = false,
   isAnchor,
   isActiveAnchor,
   isContextBridge = false,
   onSelect,
+  onHover,
+  onHoverEnd,
   registerMarker,
 }) => {
   const [markerRef, marker] = useAdvancedMarkerRef();
@@ -659,26 +665,29 @@ const ItineraryMarkerItem: React.FC<MarkerItemProps> = ({
     <AdvancedMarker
       ref={markerRef}
       position={{ lat: stop.latitude, lng: stop.longitude }}
-      title={`${isAnchor ? 'Anchor · ' : ''}Day ${stop.dayNumber} · ${stop.location}${
-        stop.formattedAddress ? ` — ${stop.formattedAddress}` : ''
-      }`}
-      zIndex={isActiveAnchor ? 1200 : isSelected ? 1000 : isAnchor ? 900 : isContextBridge ? 10 : stop.globalOrder}
+      zIndex={isHovered ? 1300 : isActiveAnchor ? 1200 : isSelected ? 1000 : isAnchor ? 900 : isContextBridge ? 10 : stop.globalOrder}
       clickable
       onClick={() => onSelect(stop)}
     >
-      <Pin
-        background={isActiveAnchor ? '#FF3B30' : isContextBridge ? '#64748B' : color.bg}
-        borderColor={isActiveAnchor || isAnchor ? '#FFC300' : '#FFFFFF'}
-        glyphColor="#FFFFFF"
-        glyphText={
-          isActiveAnchor
-            ? '★'
-            : isContextBridge
-            ? `D${stop.dayNumber}`
-            : String(stop.globalOrder)
-        }
-        scale={isActiveAnchor ? 1.32 : isSelected ? 1.24 : isAnchor ? 1.15 : isContextBridge ? 0.85 : 1.0}
-      />
+      <div
+        onMouseEnter={() => onHover?.(stop)}
+        onMouseLeave={() => onHoverEnd?.(stop.id)}
+        className="cursor-pointer transition-transform duration-150"
+      >
+        <Pin
+          background={isActiveAnchor ? '#FF3B30' : isContextBridge ? '#64748B' : color.bg}
+          borderColor={isHovered || isActiveAnchor || isAnchor ? '#FFC300' : '#FFFFFF'}
+          glyphColor="#FFFFFF"
+          glyphText={
+            isActiveAnchor
+              ? '★'
+              : isContextBridge
+              ? `D${stop.dayNumber}`
+              : String(stop.globalOrder)
+          }
+          scale={isHovered ? 1.28 : isActiveAnchor ? 1.25 : isSelected ? 1.2 : isAnchor ? 1.12 : isContextBridge ? 0.85 : 1.0}
+        />
+      </div>
     </AdvancedMarker>
   );
 };
@@ -770,8 +779,10 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
   const [geocodeError, setGeocodeError] = React.useState<string | null>(null);
   const [internalDay, setInternalDay] = React.useState<number | 'all'>('all');
   const [selectedStopId, setSelectedStopId] = React.useState<string | null>(null);
+  const [hoveredStopId, setHoveredStopId] = React.useState<string | null>(null);
+  const hoverCloseTimerRef = React.useRef<number | null>(null);
   const [fitSignal, setFitSignal] = React.useState<number>(0);
-  const [showWalkRadius, setShowWalkRadius] = React.useState<boolean>(true);
+  const [showWalkRadius, setShowWalkRadius] = React.useState<boolean>(false);
 
   // Walkable Anchor Buffer state (controlled or uncontrolled fallback)
   const [internalAnchorIds, setInternalAnchorIds] = React.useState<string[]>([]);
@@ -1118,13 +1129,20 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
     [allRenderableStops, selectedStopId]
   );
 
+  const hoveredStop = React.useMemo(
+    () => allRenderableStops.find((s) => s.id === hoveredStopId) || null,
+    [allRenderableStops, hoveredStopId]
+  );
+
+  const popupStop = hoveredStop || selectedStop;
+
   const selectedNearbySpot = React.useMemo(
     () => filteredNearbySpots.find((s) => s.id === selectedNearbySpotId) || null,
     [filteredNearbySpots, selectedNearbySpotId]
   );
 
-  const activeInfoWindowMarker = selectedStop
-    ? markerInstancesRef.current[selectedStop.id] || null
+  const activeInfoWindowMarker = popupStop
+    ? markerInstancesRef.current[popupStop.id] || null
     : null;
 
   const activeNearbyMarker = selectedNearbySpot
@@ -1138,31 +1156,81 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
     return { lat: 35.6762, lng: 139.6503 };
   }, [visibleStops]);
 
+  const cancelHoverClose = React.useCallback(() => {
+    if (hoverCloseTimerRef.current !== null) {
+      window.clearTimeout(hoverCloseTimerRef.current);
+      hoverCloseTimerRef.current = null;
+    }
+  }, []);
+
+  React.useEffect(() => {
+    return () => {
+      if (hoverCloseTimerRef.current !== null) {
+        window.clearTimeout(hoverCloseTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleHoverStop = React.useCallback(
+    (stop: MappedStop) => {
+      cancelHoverClose();
+      setHoveredStopId(stop.id);
+    },
+    [cancelHoverClose]
+  );
+
+  const handleHoverEndStop = React.useCallback(
+    (stopId: string) => {
+      cancelHoverClose();
+      hoverCloseTimerRef.current = window.setTimeout(() => {
+        setHoveredStopId((curr) => (curr === stopId ? null : curr));
+      }, 220);
+    },
+    [cancelHoverClose]
+  );
+
   const handleSelectStop = React.useCallback(
     (stop: MappedStop) => {
+      cancelHoverClose();
       setSelectedNearbySpotId(null);
+      setHoveredStopId(null);
       if (selectedDay !== 'all' && stop.dayNumber !== selectedDay) {
         setSelectedDay(stop.dayNumber);
         setSelectedStopId(stop.id);
         return;
       }
-      setSelectedStopId(stop.id);
+      setSelectedStopId((curr) => (curr === stop.id ? null : stop.id));
     },
-    [selectedDay, setSelectedDay]
+    [cancelHoverClose, selectedDay, setSelectedDay]
   );
 
   const handleSelectNearbySpot = React.useCallback((spot: AnchorNearbySpot) => {
     setSelectedStopId(null);
+    setHoveredStopId(null);
     setSelectedNearbySpotId(spot.id);
   }, []);
 
   const handleFitAll = () => {
+    cancelHoverClose();
     setSelectedStopId(null);
+    setHoveredStopId(null);
     setSelectedNearbySpotId(null);
     if (activeAnchorId) {
       setActiveAnchor(null);
     }
     setFitSignal((prev) => prev + 1);
+  };
+
+  const formatShortDescription = (raw?: string): string => {
+    const text = (raw || '').replace(/\s+/g, ' ').trim();
+    if (!text) return 'Explore this stop along your curated route.';
+    const firstSentenceMatch = text.match(/^[^.!?]+[.!?]/);
+    const candidate =
+      firstSentenceMatch && firstSentenceMatch[0].length >= 28 && firstSentenceMatch[0].length <= 125
+        ? firstSentenceMatch[0]
+        : text;
+    if (candidate.length <= 120) return candidate;
+    return `${candidate.slice(0, 117).replace(/\s+\S*$/, '')}…`;
   };
 
   const buildExternalMapsUrl = (stop: MappedStop) => {
@@ -1185,334 +1253,89 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
   return (
     <div
       id="whisk-interactive-map"
-      className="bg-white rounded-[3rem] p-6 sm:p-10 shadow-xl border border-slate-100 space-y-6 scroll-mt-24"
+      className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden scroll-mt-24"
     >
-      {/* Header Row */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <div className="vibrant-gradient p-3.5 rounded-2xl text-white shadow-lg shrink-0">
-            <Navigation className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-[11px] font-black text-[var(--whisk-orange)] uppercase tracking-[0.22em]">
-              Trip Map
-            </div>
-            <h3 className="text-2xl md:text-3xl font-black text-[var(--whisk-navy)] tracking-tight">
-              {itinerary.destination} Route
-            </h3>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="px-3.5 py-1.5 rounded-xl bg-slate-50 border border-slate-100 text-xs font-bold text-slate-600 tabular-nums whitespace-nowrap">
-            {geocoding
-              ? 'Pinning your stops...'
-              : `${allMappedStops.length} of ${totalActivities} stops pinned`}
+      {/* Slim Map Header & Day Filter Strip */}
+      <div className="px-4 sm:px-6 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Navigation className="w-4 h-4 text-[var(--whisk-orange)] shrink-0" />
+          <h3 className="text-sm sm:text-base font-black text-[var(--whisk-navy)] tracking-tight truncate">
+            {itinerary.destination} Map
+          </h3>
+          <span className="text-xs font-medium text-slate-400 tabular-nums whitespace-nowrap hidden sm:inline">
+            · {geocoding ? 'Locating stops…' : `${allMappedStops.length} pins · Hover a pin for details`}
           </span>
-          {visibleStops.length > 0 && (
-            <button
-              type="button"
-              onClick={handleFitAll}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-[var(--whisk-navy)] transition-colors cursor-pointer whitespace-nowrap"
-              title="Zoom out to fit every stop"
-            >
-              <Maximize2 className="w-3.5 h-3.5" /> Fit Route
-            </button>
-          )}
-          {onOpenStoryExporter && (
-            <button
-              type="button"
-              onClick={onOpenStoryExporter}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-xs font-bold text-white transition-colors cursor-pointer whitespace-nowrap shadow-sm"
-              title="Share your Boarding Pass Story"
-            >
-              <Share2 className="w-3.5 h-3.5" /> Share Story
-            </button>
-          )}
         </div>
-      </div>
 
-      {/* Day Tabs with Prev / Next Day Connectors */}
-      {dayList.length > 1 && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full">
+          {dayList.length > 1 && (
+            <>
               <button
                 type="button"
                 onClick={() => setSelectedDay('all')}
-                className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedDay === 'all'
-                    ? 'vibrant-gradient text-white shadow-md'
-                    : 'bg-slate-50 text-slate-500 hover:bg-slate-100'
+                    ? 'bg-[var(--whisk-navy)] text-white'
+                    : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                Full Trip ({allMappedStops.length})
+                All Days
               </button>
-
               {itinerary.days.map((day) => {
-                const count = allMappedStops.filter((s) => s.dayNumber === day.dayNumber).length;
                 const color = getDayColor(day.dayNumber);
                 const active = selectedDay === day.dayNumber;
-                const dayDate = formatShortDayDate(day.date);
-
                 return (
                   <button
                     key={day.dayNumber}
                     type="button"
                     onClick={() => setSelectedDay(day.dayNumber)}
-                    className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       active
-                        ? 'bg-[var(--whisk-navy)] text-white shadow-md'
-                        : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                        ? 'bg-[var(--whisk-navy)] text-white'
+                        : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    <span className={`w-2.5 h-2.5 rounded-full ${color.dot}`} />
+                    <span className={`w-2 h-2 rounded-full ${color.dot}`} />
                     Day {day.dayNumber}
-                    {dayDate ? ` · ${dayDate}` : ''} ({count})
                   </button>
                 );
               })}
-            </div>
+            </>
+          )}
 
-            {/* Prev / Next Day Stepper & Walk Radius Toggle */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setShowWalkRadius((prev) => !prev)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                  showWalkRadius
-                    ? 'bg-orange-50 border-orange-200 text-orange-700'
-                    : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-                title="Toggle 12-minute walkable anchor micro-buffer radius on map"
-              >
-                <span>🚶</span>
-                <span className="hidden sm:inline">12-min Walk Radius</span>
-              </button>
-              <button
-                type="button"
-                disabled={selectedDay === 'all' || prevDayNumber === null}
-                onClick={() => prevDayNumber !== null && setSelectedDay(prevDayNumber)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer whitespace-nowrap"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                {prevDayNumber !== null ? `Day ${prevDayNumber}` : 'Prev'}
-              </button>
-              <button
-                type="button"
-                disabled={nextDayNumber === null}
-                onClick={() => nextDayNumber !== null && setSelectedDay(nextDayNumber)}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer whitespace-nowrap"
-              >
-                {nextDayNumber !== null ? `Day ${nextDayNumber}` : 'Next'}
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {/* Day-to-Day Handoff Bridge Bar */}
-          {selectedDay !== 'all' && (prevBridgeStop || nextBridgeStop) && (
-            <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
-              {prevBridgeStop && visibleStops[0] ? (
-                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      From Day {prevDayNumber} Final Stop
-                    </div>
-                    <div className="font-bold text-[var(--whisk-navy)] truncate">
-                      {prevBridgeStop.location} → {visibleStops[0].location}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => prevDayNumber !== null && setSelectedDay(prevDayNumber)}
-                    className="text-[11px] font-bold text-[var(--whisk-orange)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    ← Day {prevDayNumber}
-                  </button>
-                </div>
-              ) : (
-                <div className="hidden sm:block" />
-              )}
-
-              {nextBridgeStop && visibleStops[visibleStops.length - 1] && (
-                <div className="bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Next Up · Day {nextDayNumber} Start
-                    </div>
-                    <div className="font-bold text-[var(--whisk-navy)] truncate">
-                      {visibleStops[visibleStops.length - 1].location} → {nextBridgeStop.location}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => nextDayNumber !== null && setSelectedDay(nextDayNumber)}
-                    className="text-[11px] font-bold text-[var(--whisk-orange)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    Day {nextDayNumber} →
-                  </button>
-                </div>
-              )}
-            </div>
+          {visibleStops.length > 0 && (
+            <button
+              type="button"
+              onClick={handleFitAll}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:text-[var(--whisk-navy)] hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 ml-1"
+              title="Reset map zoom to fit all stops"
+            >
+              <Maximize2 className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Fit</span>
+            </button>
           )}
         </div>
-      )}
+      </div>
 
-      {/* Walkable Anchor Buffer Quick Bar */}
-      {allMappedStops.length > 0 && (
-        <div
-          className={`rounded-2xl px-4 py-3 border flex flex-wrap items-center justify-between gap-3 transition-colors ${
-            activeAnchorStop
-              ? 'bg-rose-50/70 border-rose-200/80'
-              : 'bg-slate-50/90 border-slate-200/70'
-          }`}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div
-              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
-                activeAnchorStop
-                  ? 'bg-[#FF3B30] text-white shadow-sm'
-                  : 'bg-white border border-slate-200 text-[#FF3B30]'
-              }`}
-            >
-              <Anchor className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              {activeAnchorStop ? (
-                <>
-                  <div className="text-[10px] font-black uppercase tracking-wider text-[#FF3B30]">
-                    Walkable Radius · {walkMinutes}-Min Stroll ({radiusMeters}m)
-                  </div>
-                  <div className="text-xs sm:text-sm font-black text-[var(--whisk-navy)] truncate">
-                    {activeAnchorStop.location}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-500">
-                    Walkable Neighborhood Explorer
-                  </div>
-                  <div className="text-xs font-semibold text-slate-600">
-                    Pick any stop as your anchor to spot great cafes and local corners within an easy stroll.
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {activeAnchorStop ? (
-              <>
-                <div className="inline-flex rounded-xl bg-white border border-rose-200/80 p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setWalkMinutes(10)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                      walkMinutes === 10
-                        ? 'bg-[#FF3B30] text-white'
-                        : 'text-slate-600 hover:text-[var(--whisk-navy)]'
-                    }`}
-                  >
-                    10 min · 800m
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setWalkMinutes(15)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-black transition-colors cursor-pointer whitespace-nowrap tabular-nums ${
-                      walkMinutes === 15
-                        ? 'bg-[#FF3B30] text-white'
-                        : 'text-slate-600 hover:text-[var(--whisk-navy)]'
-                    }`}
-                  >
-                    15 min · 1.2km
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveAnchor(null)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer whitespace-nowrap"
-                >
-                  <X className="w-3.5 h-3.5" /> Clear Buffer
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleToggleAnchor(visibleStops[0] || allMappedStops[0])}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FF3B30] hover:bg-red-600 text-white text-xs font-black transition-colors cursor-pointer whitespace-nowrap shadow-sm"
-              >
-                <Footprints className="w-3.5 h-3.5" />
-                Set Stop #{(visibleStops[0] || allMappedStops[0]).globalOrder} as Anchor
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Pinned Anchor Switcher when user has pinned multiple anchors */}
-      {pinnedAnchorStops.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-            Trip Anchors ({pinnedAnchorStops.length}):
-          </span>
-          {pinnedAnchorStops.map((stop) => {
-            const isActive = activeAnchorId === stop.id;
-            return (
-              <div
-                key={stop.id}
-                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 transition-all ${
-                  isActive
-                    ? 'bg-[#FF3B30] text-white border-[#FF3B30] shadow-sm'
-                    : 'bg-white text-[var(--whisk-navy)] border-slate-200 hover:border-[#FF3B30]'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setActiveAnchor(isActive ? null : stop.id)}
-                  className="inline-flex items-center gap-1.5 font-bold cursor-pointer whitespace-nowrap"
-                >
-                  <Anchor className="w-3 h-3" />
-                  <span className="max-w-[160px] truncate">{stop.location}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleRemovePinnedAnchor(stop.id)}
-                  title="Remove Anchor"
-                  className={`p-0.5 rounded-md cursor-pointer ${
-                    isActive ? 'hover:bg-white/20 text-white' : 'hover:bg-slate-100 text-slate-400'
-                  }`}
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Map Canvas Container */}
-      <div className="w-full h-[430px] md:h-[500px] rounded-[2rem] overflow-hidden border border-slate-200/80 relative bg-slate-50">
+      {/* Pure Interactive Map Canvas (No redundant pin list below) */}
+      <div className="w-full h-[380px] sm:h-[440px] relative bg-slate-50">
         {keyLoading || (geocoding && allMappedStops.length === 0) ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-slate-500">
-            <Loader2 className="w-8 h-8 animate-spin text-[var(--whisk-orange)]" />
-            <span className="text-sm font-bold tracking-tight">
-              {geocoding ? 'Pinning stops and verified addresses...' : 'Loading Interactive Map...'}
+            <Loader2 className="w-7 h-7 animate-spin text-[var(--whisk-orange)]" />
+            <span className="text-xs font-semibold tracking-tight">
+              {geocoding ? 'Pinning stops on the map...' : 'Loading map...'}
             </span>
           </div>
         ) : !apiKey ? (
           <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center gap-2">
-            <MapPin className="w-8 h-8 text-slate-300" />
+            <MapPin className="w-7 h-7 text-slate-300" />
             <p className="text-sm font-bold text-[var(--whisk-navy)]">
               Google Maps key is not configured yet
-            </p>
-            <p className="text-xs text-slate-500 max-w-md">
-              Enable Google Maps Platform to visualize every stop and walkable anchor buffer.
             </p>
           </div>
         ) : visibleStops.length === 0 ? (
           <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center gap-3">
-            <MapPin className="w-8 h-8 text-slate-300" />
+            <MapPin className="w-7 h-7 text-slate-300" />
             <p className="text-sm font-bold text-[var(--whisk-navy)]">
               {geocodeError || 'No pinned coordinates available for this selection yet.'}
             </p>
@@ -1534,7 +1357,9 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
               gestureHandling="greedy"
               style={{ width: '100%', height: '100%' }}
               onClick={() => {
+                cancelHoverClose();
                 setSelectedStopId(null);
+                setHoveredStopId(null);
                 setSelectedNearbySpotId(null);
               }}
             >
@@ -1571,9 +1396,12 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
                   key={stop.id}
                   stop={stop}
                   isSelected={selectedStop?.id === stop.id}
+                  isHovered={hoveredStop?.id === stop.id}
                   isAnchor={anchorStopIds.includes(stop.id)}
                   isActiveAnchor={activeAnchorStop?.id === stop.id}
                   onSelect={handleSelectStop}
+                  onHover={handleHoverStop}
+                  onHoverEnd={handleHoverEndStop}
                   registerMarker={registerMarker}
                 />
               ))}
@@ -1583,9 +1411,12 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
                   key={`anchor-focus-${activeAnchorStop.id}`}
                   stop={activeAnchorStop}
                   isSelected={selectedStop?.id === activeAnchorStop.id}
+                  isHovered={hoveredStop?.id === activeAnchorStop.id}
                   isAnchor
                   isActiveAnchor
                   onSelect={handleSelectStop}
+                  onHover={handleHoverStop}
+                  onHoverEnd={handleHoverEndStop}
                   registerMarker={registerMarker}
                 />
               )}
@@ -1595,10 +1426,13 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
                   key={`bridge-prev-${prevBridgeStop.id}`}
                   stop={prevBridgeStop}
                   isSelected={selectedStop?.id === prevBridgeStop.id}
+                  isHovered={hoveredStop?.id === prevBridgeStop.id}
                   isAnchor={anchorStopIds.includes(prevBridgeStop.id)}
                   isActiveAnchor={activeAnchorStop?.id === prevBridgeStop.id}
                   isContextBridge
                   onSelect={handleSelectStop}
+                  onHover={handleHoverStop}
+                  onHoverEnd={handleHoverEndStop}
                   registerMarker={registerMarker}
                 />
               )}
@@ -1608,15 +1442,17 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
                   key={`bridge-next-${nextBridgeStop.id}`}
                   stop={nextBridgeStop}
                   isSelected={selectedStop?.id === nextBridgeStop.id}
+                  isHovered={hoveredStop?.id === nextBridgeStop.id}
                   isAnchor={anchorStopIds.includes(nextBridgeStop.id)}
                   isActiveAnchor={activeAnchorStop?.id === nextBridgeStop.id}
                   isContextBridge
                   onSelect={handleSelectStop}
+                  onHover={handleHoverStop}
+                  onHoverEnd={handleHoverEndStop}
                   registerMarker={registerMarker}
                 />
               )}
 
-              {/* Curated Cafes & Hidden Spots strictly within the active walkable buffer */}
               {activeAnchorStop &&
                 filteredNearbySpots.map((spot) => (
                   <NearbySpotMarkerItem
@@ -1628,158 +1464,78 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
                   />
                 ))}
 
-              {/* Itinerary Stop InfoWindow */}
-              {selectedStop && activeInfoWindowMarker && (
+              {/* Compact Hover / Click Popup: Stop Title + Short Description */}
+              {popupStop && activeInfoWindowMarker && (
                 <InfoWindow
                   anchor={activeInfoWindowMarker}
-                  maxWidth={310}
-                  onCloseClick={() => setSelectedStopId(null)}
+                  maxWidth={260}
+                  headerDisabled
+                  onCloseClick={() => {
+                    cancelHoverClose();
+                    setSelectedStopId(null);
+                    setHoveredStopId(null);
+                  }}
                 >
-                  <div className="p-1.5 space-y-2 text-left">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                          getDayColor(selectedStop.dayNumber).badgeBg
-                        } ${getDayColor(selectedStop.dayNumber).badgeText}`}
-                      >
-                        Day {selectedStop.dayNumber} · Stop #{selectedStop.globalOrder}
-                      </span>
-                      <span className="text-[10px] font-bold text-slate-400">
-                        {selectedStop.time}
-                      </span>
+                  <div
+                    onMouseEnter={cancelHoverClose}
+                    onMouseLeave={() => handleHoverEndStop(popupStop.id)}
+                    className="p-2 text-left space-y-1.5 max-w-[240px]"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      <span>Day {popupStop.dayNumber} · #{popupStop.globalOrder}</span>
+                      <span className="tabular-nums">{popupStop.time}</span>
                     </div>
 
                     <h4 className="font-black text-sm text-slate-900 leading-snug">
-                      {selectedStop.location}
+                      {popupStop.location}
                     </h4>
 
-                    <p className="text-[11px] font-semibold text-slate-600 leading-snug flex items-start gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-[#FF7A00] shrink-0 mt-0.5" />
-                      <span>
-                        {selectedStop.formattedAddress ||
-                          `${selectedStop.location}, ${itinerary.destination}`}
-                      </span>
+                    <p className="text-xs text-slate-600 leading-relaxed">
+                      {formatShortDescription(popupStop.description)}
                     </p>
 
-                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
-                      {selectedStop.description}
-                    </p>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleAnchor(selectedStop)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-black transition-colors cursor-pointer ${
-                          activeAnchorId === selectedStop.id
-                            ? 'bg-[#FF3B30] text-white'
-                            : 'bg-rose-50 text-[#FF3B30] hover:bg-rose-100'
-                        }`}
-                      >
-                        <Anchor className="w-3 h-3" />
-                        {activeAnchorId === selectedStop.id ? 'Clear Buffer' : `${walkMinutes}m Walk Anchor`}
-                      </button>
-
+                    <div className="pt-1 flex items-center justify-end">
                       <a
-                        href={buildExternalMapsUrl(selectedStop)}
+                        href={buildExternalMapsUrl(popupStop)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-black text-[#FF7A00] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF7A00] hover:underline"
                       >
-                        Maps <ExternalLink className="w-3 h-3" />
+                        Open Maps <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
                   </div>
                 </InfoWindow>
               )}
 
-              {/* Nearby Walkable Cafe / Hidden Spot InfoWindow */}
+              {/* Compact Nearby Spot InfoWindow */}
               {selectedNearbySpot && activeNearbyMarker && (
                 <InfoWindow
                   anchor={activeNearbyMarker}
-                  maxWidth={300}
+                  maxWidth={250}
+                  headerDisabled
                   onCloseClick={() => setSelectedNearbySpotId(null)}
                 >
-                  <div className="p-1.5 space-y-2 text-left">
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${
-                          selectedNearbySpot.category === 'cafe'
-                            ? 'bg-amber-50 text-amber-800'
-                            : 'bg-emerald-50 text-emerald-800'
-                        }`}
-                      >
-                        {selectedNearbySpot.category === 'cafe' ? 'Curated Cafe' : 'Hidden Spot'} ·{' '}
-                        {selectedNearbySpot.typeLabel}
-                      </span>
+                  <div className="p-2 space-y-1 text-left max-w-[230px]">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      {selectedNearbySpot.typeLabel} · {selectedNearbySpot.walkMinutes} min walk
                     </div>
-
                     <h4 className="font-black text-sm text-slate-900 leading-snug">
                       {selectedNearbySpot.name}
                     </h4>
-
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-600 tabular-nums">
-                      <span className="inline-flex items-center gap-1 text-[#FF3B30]">
-                        <Footprints className="w-3.5 h-3.5" />
-                        {selectedNearbySpot.walkMinutes} min stroll ({selectedNearbySpot.distanceMeters}m)
-                      </span>
-                      {typeof selectedNearbySpot.rating === 'number' && (
-                        <span className="inline-flex items-center gap-0.5 text-amber-600">
-                          <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                          {selectedNearbySpot.rating.toFixed(1)}
-                          {selectedNearbySpot.userRatingCount
-                            ? ` (${selectedNearbySpot.userRatingCount})`
-                            : ''}
-                        </span>
-                      )}
-                    </div>
-
-                    <p className="text-[11px] font-medium text-slate-500 leading-snug">
-                      {selectedNearbySpot.formattedAddress}
-                    </p>
-
                     {selectedNearbySpot.editorialSummary && (
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
-                        {selectedNearbySpot.editorialSummary}
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        {formatShortDescription(selectedNearbySpot.editorialSummary)}
                       </p>
                     )}
-
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-                      {onSavePlace && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onSavePlace({
-                              name: selectedNearbySpot.name,
-                              type: selectedNearbySpot.category === 'cafe' ? 'restaurant' : 'place',
-                              destination: itinerary.destination,
-                              description:
-                                selectedNearbySpot.editorialSummary ||
-                                `${selectedNearbySpot.typeLabel} · ${selectedNearbySpot.walkMinutes} min walk from ${
-                                  activeAnchorStop?.location || 'anchor'
-                                }`,
-                              mapsUri: selectedNearbySpot.mapsUri,
-                            })
-                          }
-                          className="inline-flex items-center gap-1 text-[11px] font-black text-slate-700 hover:text-[#FF3B30] cursor-pointer"
-                        >
-                          {savedPlaceNames?.has(selectedNearbySpot.name.toLowerCase()) ? (
-                            <>
-                              <Check className="w-3 h-3 text-emerald-600" /> Saved
-                            </>
-                          ) : (
-                            <>
-                              <Bookmark className="w-3 h-3" /> Save Spot
-                            </>
-                          )}
-                        </button>
-                      )}
+                    <div className="pt-1 flex items-center justify-end">
                       <a
                         href={selectedNearbySpot.mapsUri}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-black text-[#FF7A00] hover:underline ml-auto"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF7A00] hover:underline"
                       >
-                        Google Maps <ExternalLink className="w-3 h-3" />
+                        Open Maps <ExternalLink className="w-3 h-3" />
                       </a>
                     </div>
                   </div>
@@ -1789,317 +1545,6 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
           </APIProvider>
         )}
       </div>
-
-      {/* Route & Walkable Buffer Legend */}
-      {visibleStops.length > 0 && (
-        <div className="flex flex-wrap items-center gap-4 text-[11px] font-semibold text-slate-500">
-          {visibleStops.length > 1 && (
-            <span className="inline-flex items-center gap-2">
-              <span className="w-5 h-0.5 bg-[var(--whisk-orange)] inline-block rounded" />
-              Same-day route order
-            </span>
-          )}
-          {dayList.length > 1 && (
-            <span className="inline-flex items-center gap-2">
-              <span className="w-5 border-t-2 border-dashed border-slate-500 inline-block" />
-              Day-to-day bridge
-            </span>
-          )}
-          {activeAnchorStop && (
-            <>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3.5 h-3.5 rounded-full bg-[#FF3B30]/20 border border-[#FF3B30] inline-block" />
-                {walkMinutes}-min walkable buffer ({radiusMeters}m)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-[#D97706] inline-block" />
-                Curated Cafes (C)
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-full bg-[#059669] inline-block" />
-                Hidden Spots (✦)
-              </span>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Curated Cafes & Hidden Spots Strictly Inside the Walkable Anchor Buffer */}
-      {activeAnchorStop && (
-        <div className="rounded-[2rem] border border-rose-200/70 bg-gradient-to-br from-rose-50/50 via-white to-amber-50/40 p-5 sm:p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <div className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.2em] text-[#FF3B30]">
-                <Footprints className="w-3.5 h-3.5" />
-                Strictly Within {walkMinutes}-Min Stroll ({radiusMeters}m) of {activeAnchorStop.location}
-              </div>
-              <h4 className="text-lg font-black text-[var(--whisk-navy)] tracking-tight mt-0.5">
-                Curated Cafes & Hidden Gems Nearby
-              </h4>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setNearbyFilter('all')}
-                className={`px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
-                  nearbyFilter === 'all'
-                    ? 'bg-[var(--whisk-navy)] text-white'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                All ({nearbySpots.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setNearbyFilter('cafe')}
-                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
-                  nearbyFilter === 'cafe'
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-amber-50'
-                }`}
-              >
-                <Coffee className="w-3 h-3" /> Cafes ({cafeCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setNearbyFilter('hidden_spot')}
-                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer transition-colors whitespace-nowrap tabular-nums ${
-                  nearbyFilter === 'hidden_spot'
-                    ? 'bg-emerald-600 text-white'
-                    : 'bg-white border border-slate-200 text-slate-600 hover:bg-emerald-50'
-                }`}
-              >
-                <Sparkles className="w-3 h-3" /> Hidden Spots ({hiddenSpotCount})
-              </button>
-            </div>
-          </div>
-
-          {nearbyLoading ? (
-            <div className="py-8 flex items-center justify-center gap-2.5 text-slate-500 text-xs font-bold">
-              <Loader2 className="w-4 h-4 animate-spin text-[#FF3B30]" />
-              Scanning cafes & hidden gems within {radiusMeters}m...
-            </div>
-          ) : nearbyError ? (
-            <div className="py-5 px-4 rounded-2xl bg-white border border-rose-200 text-xs font-semibold text-rose-700">
-              {nearbyError}
-            </div>
-          ) : filteredNearbySpots.length === 0 ? (
-            <div className="py-6 px-4 rounded-2xl bg-white border border-slate-200/80 text-center space-y-2">
-              <p className="text-xs font-bold text-slate-600">
-                No matching {nearbyFilter === 'cafe' ? 'cafes' : nearbyFilter === 'hidden_spot' ? 'hidden spots' : 'spots'} found inside the {walkMinutes}-minute radius.
-              </p>
-              {walkMinutes === 10 && (
-                <button
-                  type="button"
-                  onClick={() => setWalkMinutes(15)}
-                  className="text-xs font-black text-[#FF3B30] hover:underline cursor-pointer"
-                >
-                  Expand stroll radius to 15 minutes (1.2km) →
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {filteredNearbySpots.map((spot) => {
-                const isSelected = selectedNearbySpotId === spot.id;
-                const isCafe = spot.category === 'cafe';
-                const isSaved = Boolean(savedPlaceNames?.has(spot.name.toLowerCase()));
-                return (
-                  <div
-                    key={spot.id}
-                    onClick={() => handleSelectNearbySpot(spot)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelectNearbySpot(spot);
-                      }
-                    }}
-                    className={`p-4 rounded-2xl border bg-white transition-all text-left flex flex-col justify-between gap-2.5 cursor-pointer ${
-                      isSelected
-                        ? isCafe
-                          ? 'border-amber-500 ring-2 ring-amber-500/20 shadow-sm'
-                          : 'border-emerald-500 ring-2 ring-emerald-500/20 shadow-sm'
-                        : 'border-slate-200/80 hover:border-slate-300 hover:shadow-sm'
-                    }`}
-                  >
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider ${
-                            isCafe ? 'text-amber-700' : 'text-emerald-700'
-                          }`}
-                        >
-                          {isCafe ? <Coffee className="w-3 h-3" /> : <Sparkles className="w-3 h-3" />}
-                          {spot.typeLabel}
-                        </span>
-                        <span className="text-[11px] font-black text-[#FF3B30] tabular-nums whitespace-nowrap">
-                          {spot.walkMinutes} min · {spot.distanceMeters}m
-                        </span>
-                      </div>
-
-                      <div className="text-sm font-black text-[var(--whisk-navy)] leading-snug line-clamp-1">
-                        {spot.name}
-                      </div>
-
-                      <div className="text-[11px] font-medium text-slate-500 line-clamp-2 leading-snug">
-                        {spot.editorialSummary || spot.formattedAddress}
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
-                      <div className="flex items-center gap-2 text-[11px] font-bold text-slate-600 tabular-nums">
-                        {typeof spot.rating === 'number' && (
-                          <span className="inline-flex items-center gap-0.5 text-amber-600">
-                            <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
-                            {spot.rating.toFixed(1)}
-                          </span>
-                        )}
-                        <a
-                          href={spot.mapsUri}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-0.5 text-[var(--whisk-orange)] hover:underline"
-                        >
-                          Maps <ExternalLink className="w-2.5 h-2.5" />
-                        </a>
-                      </div>
-
-                      {onSavePlace && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSavePlace({
-                              name: spot.name,
-                              type: isCafe ? 'restaurant' : 'place',
-                              destination: itinerary.destination,
-                              description:
-                                spot.editorialSummary ||
-                                `${spot.typeLabel} · ${spot.walkMinutes} min stroll from ${activeAnchorStop.location}`,
-                              mapsUri: spot.mapsUri,
-                            });
-                          }}
-                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer transition-colors ${
-                            isSaved
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
-                          }`}
-                        >
-                          {isSaved ? <Check className="w-3 h-3" /> : <Bookmark className="w-3 h-3" />}
-                          {isSaved ? 'Saved' : 'Save'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Synchronized Stop Selector List with Auto-Populated Verified Addresses & Anchor Pinning */}
-      {visibleStops.length > 0 && (
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {visibleStops.map((stop, idx) => {
-            const color = getDayColor(stop.dayNumber);
-            const isSelected = selectedStopId === stop.id;
-            const isActiveAnchor = activeAnchorId === stop.id;
-            const isPinnedAnchor = anchorStopIds.includes(stop.id);
-            const prevStop = idx > 0 ? visibleStops[idx - 1] : prevBridgeStop;
-            return (
-              <div
-                key={stop.id}
-                onClick={() => handleSelectStop(stop)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleSelectStop(stop);
-                  }
-                }}
-                className={`text-left p-4 rounded-2xl border transition-all flex items-start gap-3 cursor-pointer ${
-                  isActiveAnchor
-                    ? 'bg-rose-50/70 border-[#FF3B30] shadow-sm'
-                    : isSelected
-                    ? 'bg-orange-50/70 border-[var(--whisk-orange)] shadow-sm'
-                    : 'bg-slate-50/80 border-slate-100 hover:bg-white hover:border-slate-200'
-                }`}
-              >
-                <span
-                  style={{ backgroundColor: isActiveAnchor ? '#FF3B30' : color.bg }}
-                  className="w-7 h-7 rounded-xl text-white text-xs font-black flex items-center justify-center shrink-0 shadow-sm mt-0.5 tabular-nums"
-                >
-                  {isActiveAnchor ? '★' : stop.globalOrder}
-                </span>
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-1.5 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span>Day {stop.dayNumber}</span>
-                      <span>·</span>
-                      <span className="truncate">{stop.time}</span>
-                    </div>
-                    {isPinnedAnchor && (
-                      <span className="text-[#FF3B30] shrink-0">Anchor</span>
-                    )}
-                  </div>
-                  <div className="text-sm font-black text-[var(--whisk-navy)] truncate">
-                    {stop.location}
-                  </div>
-                  <div className="text-[11px] font-medium text-slate-500 line-clamp-2 leading-snug">
-                    {stop.formattedAddress || `${stop.location}, ${itinerary.destination}`}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2.5 pt-1.5">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleToggleAnchor(stop);
-                      }}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-black transition-colors cursor-pointer whitespace-nowrap ${
-                        isActiveAnchor
-                          ? 'bg-[#FF3B30] text-white'
-                          : isPinnedAnchor
-                          ? 'bg-rose-100 text-[#FF3B30] hover:bg-rose-200'
-                          : 'bg-white border border-slate-200 text-slate-600 hover:border-[#FF3B30] hover:text-[#FF3B30]'
-                      }`}
-                    >
-                      <Anchor className="w-2.5 h-2.5" />
-                      {isActiveAnchor ? `${walkMinutes}m Buffer On` : 'Set Anchor'}
-                    </button>
-
-                    <a
-                      href={buildExternalMapsUrl(stop)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[var(--whisk-orange)] hover:underline"
-                    >
-                      Maps <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                    {prevStop && (
-                      <a
-                        href={buildDirectionsUrl(prevStop, stop)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-[var(--whisk-navy)] hover:underline"
-                      >
-                        From #{prevStop.globalOrder}
-                      </a>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 };

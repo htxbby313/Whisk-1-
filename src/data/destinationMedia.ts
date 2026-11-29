@@ -377,6 +377,12 @@ function hashSeed(input: string): number {
   return hash >>> 0;
 }
 
+export function hasDirectDestinationImage(destination?: string): boolean {
+  const cleanDest = (destination || '').trim().toLowerCase().replace(/[^a-z]/g, '');
+  if (!cleanDest) return false;
+  return SORTED_DESTINATION_KEYS.some((key) => cleanDest.includes(key));
+}
+
 export function getVerifiedDestinationImage(
   destination?: string,
   seed?: string

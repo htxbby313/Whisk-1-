@@ -89,7 +89,8 @@ import {
 import { ChatBot } from './src/components/ChatBot';
 import { PlacesExplorer } from './src/components/PlacesExplorer';
 import { WeatherForecast } from './src/components/WeatherForecast';
-import { ItineraryMap, buildStopId } from './src/components/ItineraryMap';
+import { ItineraryMap } from './src/components/ItineraryMap';
+import { ItineraryDayCard } from './src/components/ItineraryDayCard';
 import { StoryExporterModal } from './src/components/StoryExporterModal';
 import { AuthModal } from './src/components/AuthModal';
 import { LegalModal } from './src/components/LegalModal';
@@ -112,6 +113,7 @@ import {
   LOCAL_TRAVEL_IMAGE_POOL,
   PolaroidLandmark,
   getVerifiedDestinationImage,
+  hasDirectDestinationImage,
   resolvePostImage,
 } from './src/data/destinationMedia';
 
@@ -1290,8 +1292,6 @@ const BlogFeed = ({
 const ActionSidebar = ({
   recommendations,
   destination,
-  savedPlaceNames,
-  onSavePlace,
   unlocked,
   onOpenPassport,
   onOpenFlightSearch,
@@ -1314,181 +1314,112 @@ const ActionSidebar = ({
   onOpenFlightSearch?: (origin?: string) => void;
 }) => {
   const destinationQuery = encodeURIComponent(destination);
+  const cityLabel = destination.split(',')[0]?.trim() || destination;
 
-  if (!unlocked) {
-    return (
-      <div className="sticky top-24 space-y-8">
-        <div className="bg-white rounded-[3rem] p-8 md:p-10 shadow-xl border border-[#E05A47]/25 space-y-6">
+  return (
+    <aside className="sticky top-24 space-y-5">
+      {!unlocked && (
+        <div className="bg-white rounded-3xl p-6 border border-slate-200/80 space-y-4">
           <div className="flex items-center gap-3">
-            <div className="vibrant-gradient p-3 rounded-2xl text-white shadow-md">
-              <LockKeyhole className="w-6 h-6" />
+            <div className="vibrant-gradient p-2.5 rounded-xl text-white shrink-0">
+              <LockKeyhole className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-2xl font-black text-[var(--whisk-navy)] tracking-tight">Partner Bookings Locked</h3>
-              <p className="text-xs font-bold text-slate-400">Included with Whisk Passport</p>
-            </div>
-          </div>
-
-          <p className="text-sm text-slate-600 leading-relaxed font-medium">
-            Your free trip preview includes the first half of the itinerary schedule. Unlock with <strong>Whisk Passport</strong> to reveal all <strong>{recommendations.length} curated hotels, tours, restaurants</strong>, plus direct affiliate deals and the Commuter Hub.
-          </p>
-
-          <div className="space-y-3 bg-slate-50 rounded-2xl p-4 border border-slate-100">
-            <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
-              <Hotel className="w-4 h-4 text-[#E05A47]" /> Boutique stays & nightly rate intel
-            </div>
-            <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
-              <Utensils className="w-4 h-4 text-[#F59E0B]" /> Verified local restaurants & tours
-            </div>
-            <div className="flex items-center gap-3 text-xs font-bold text-slate-500">
-              <Car className="w-4 h-4 text-[#0284C7]" /> Commuter Hub (rideshare & car rentals)
+              <h3 className="text-base font-black text-[var(--whisk-navy)] tracking-tight">
+                Unlock Full Trip
+              </h3>
+              <p className="text-xs text-slate-500">
+                {recommendations.length} booking links & all days
+              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onOpenPassport}
-            className="w-full vibrant-gradient text-white py-4 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
+            className="w-full vibrant-gradient text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer"
           >
-            <Crown className="w-4 h-4" /> Unlock Full Bookings
+            <Crown className="w-4 h-4" /> Unlock Passport
           </button>
         </div>
-      </div>
-    );
-  }
+      )}
 
-  return (
-    <div className="sticky top-24 space-y-10">
-      <div className="bg-white rounded-[3.5rem] p-8 md:p-10 shadow-2xl border-2 border-[#E05A47]/40 relative overflow-hidden">
-        <h3 className="text-3xl font-black mb-8 flex items-center gap-4 text-[var(--whisk-navy)] tracking-tighter">Partner Bookings</h3>
-        <div className="space-y-6 relative z-10">
-          {recommendations.map((rec: Recommendation, i: number) => {
-            const isSaved = savedPlaceNames.has(rec.name.toLowerCase());
-            return (
-              <div key={i} className="bg-slate-50 rounded-3xl p-6 hover:bg-white hover:shadow-lg transition-all group border border-slate-100 hover:border-[#E05A47]/20">
-                <div className="flex items-center justify-between mb-4 gap-2">
-                  <div className="flex items-center gap-3">
-                    <div className="vibrant-gradient p-2.5 rounded-xl shadow-md text-white">
-                      {rec.type === 'hotel' ? <Hotel className="w-5 h-5" /> : rec.type === 'restaurant' ? <Utensils className="w-5 h-5" /> : rec.type === 'flight' ? <Plane className="w-5 h-5" /> : <Camera className="w-5 h-5" />}
-                    </div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-[var(--whisk-terracotta)]">{rec.type}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {rec.price && (
-                      <span className="text-xs font-bold text-[var(--whisk-azure)] tabular-nums">
-                        {rec.price}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onSavePlace({
-                          name: rec.name,
-                          type: rec.type,
-                          destination,
-                          description: rec.description,
-                          price: rec.price,
-                          availability: rec.availability,
-                          affiliateUrl: rec.affiliateUrl,
-                        })
-                      }
-                      title={isSaved ? 'Saved to My Places' : 'Save favorite place'}
-                      className={`p-2 rounded-xl transition-all cursor-pointer ${
-                        isSaved
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-white text-slate-400 hover:text-[var(--whisk-fuchsia)]'
-                      }`}
-                    >
-                      {isSaved ? <Check className="w-4 h-4" /> : <Heart className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-                <h4 className="font-black text-lg mb-1.5 tracking-tight text-[var(--whisk-navy)] leading-snug">{rec.name}</h4>
-                {rec.availability && (
-                  <div className="flex items-center gap-1.5 mb-3 text-xs font-semibold text-slate-500">
-                    <AlertCircle className="w-3.5 h-3.5 text-[var(--whisk-saffron)]" />
-                    {rec.availability}
-                  </div>
-                )}
-                <p className="text-slate-500 text-sm mb-5 leading-relaxed font-medium line-clamp-2">{rec.description}</p>
-                {rec.type === 'flight' && onOpenFlightSearch && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenFlightSearch(rec.departureAirport)}
-                    className="w-full mb-3 bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 py-3 rounded-2xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <Armchair className="w-4 h-4 text-sky-600" /> Live Seats & Cabin Pricing (Duffel API)
-                  </button>
-                )}
-                <a href={rec.affiliateUrl} target="_blank" rel="noopener noreferrer" className="w-full vibrant-gradient text-white py-3.5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-md">
-                  Book Partner <ExternalLink className="w-4 h-4" />
-                </a>
-              </div>
-            );
-          })}
+      {/* Calm Single-Elevation Trip Essentials */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 overflow-hidden">
+        <div className="px-5 py-4 border-b border-slate-100">
+          <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+            Trip Essentials
+          </div>
+          <h3 className="text-base font-black text-[var(--whisk-navy)] tracking-tight">
+            Getting Around {cityLabel}
+          </h3>
         </div>
-      </div>
-      <div className="bg-[var(--whisk-navy)] rounded-[3rem] p-8 md:p-10 shadow-2xl text-white">
-        <h3 className="text-2xl font-black mb-6 flex items-center gap-3 tracking-tighter"><Car className="text-[var(--whisk-saffron)] w-7 h-7" />Commuter Hub</h3>
-        <div className="space-y-3">
+
+        <div className="divide-y divide-slate-100 text-xs">
           {onOpenFlightSearch && (
             <button
               type="button"
               onClick={() => onOpenFlightSearch()}
-              className="w-full bg-white/10 hover:bg-white/20 text-white p-4 rounded-2xl font-bold text-xs uppercase tracking-wider flex items-center justify-between transition-colors cursor-pointer"
+              className="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              <span className="flex items-center gap-2">
-                <Plane className="w-4 h-4 text-sky-300" /> Live Flights & Seats (Duffel API)
+              <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
+                <Plane className="w-4 h-4 text-sky-600 shrink-0" />
+                Live Flights & Seats
               </span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             </button>
           )}
-          <a href="https://uber.com" target="_blank" rel="noopener noreferrer" className="w-full bg-white/10 text-white p-4 rounded-2xl font-bold text-xs uppercase tracking-wider flex items-center justify-between hover:bg-white/20 transition-colors">Uber Anywhere <ArrowRight className="w-4 h-4" /></a>
-          <a href={`https://kayak.com/cars/${destinationQuery}`} target="_blank" rel="noopener noreferrer" className="w-full cyan-gradient text-white p-4 rounded-2xl font-bold text-xs uppercase tracking-wider flex items-center justify-between hover:opacity-95 transition-opacity">Rent a Car <ArrowRight className="w-4 h-4" /></a>
-        </div>
-      </div>
-      <div className="bg-white rounded-[3rem] p-8 md:p-10 shadow-xl border border-slate-200/80 space-y-5">
-        <div className="flex items-center gap-3">
-          <div className="saffron-gradient p-2.5 rounded-xl text-white shadow-sm">
-            <Wifi className="w-5 h-5" />
-          </div>
-          <div>
-            <h4 className="font-black text-lg text-[var(--whisk-navy)] tracking-tight">Traveler Essentials</h4>
-            <p className="text-xs font-bold text-slate-400">Mobile Data & Airport Lounges</p>
-          </div>
-        </div>
-        <div className="space-y-3">
+          <a
+            href="https://uber.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
+              <Car className="w-4 h-4 text-slate-700 shrink-0" />
+              Uber Rideshare
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          </a>
+          <a
+            href={`https://kayak.com/cars/${destinationQuery}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
+              <Compass className="w-4 h-4 text-[var(--whisk-orange)] shrink-0" />
+              Rental Cars
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          </a>
           <a
             href="https://airalo.tp.st/kU2qA8i9"
             target="_blank"
             rel="noopener noreferrer"
-            className="group block p-4 rounded-2xl bg-slate-50 hover:bg-sky-50 border border-slate-100 hover:border-sky-200 transition-all"
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
           >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-black uppercase tracking-wider text-[var(--whisk-azure)]">eSIM Mobile Data</span>
-              <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[var(--whisk-azure)]" />
-            </div>
-            <p className="text-xs text-slate-600 font-medium leading-relaxed">
-              Instant 4G/5G data for {destination.split(',')[0]}. Skip expensive international roaming fees.
-            </p>
+            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
+              <Wifi className="w-4 h-4 text-[var(--whisk-azure)] shrink-0" />
+              eSIM Mobile Data
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           </a>
           <a
             href="https://prioritypass.tp.st/u5mG3P8m"
             target="_blank"
             rel="noopener noreferrer"
-            className="group block p-4 rounded-2xl bg-slate-50 hover:bg-amber-50 border border-slate-100 hover:border-amber-200 transition-all"
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
           >
-            <div className="flex items-center justify-between mb-1">
-              <span className="text-xs font-black uppercase tracking-wider text-amber-700">VIP Airport Lounge</span>
-              <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-700" />
-            </div>
-            <p className="text-xs text-slate-600 font-medium leading-relaxed">
-              Relax before your flight with complimentary food, quiet workstations, and fast Wi-Fi.
-            </p>
+            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
+              <Crown className="w-4 h-4 text-amber-600 shrink-0" />
+              Airport Lounges
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           </a>
         </div>
       </div>
-    </div>
+    </aside>
   );
 };
 
@@ -2670,7 +2601,31 @@ const ItineraryDisplay = ({
   const [walkMinutes, setWalkMinutes] = React.useState<10 | 15>(10);
   const [storyModalOpen, setStoryModalOpen] = React.useState<boolean>(false);
 
-  // Align the field-guide arrow strip with the destination guide first, then step through every Whisk & traveler blog post
+  // Destination hero image: instant bundled landmark photo, upgraded via /api/destination-photo for other cities
+  const fallbackHeroPhoto = React.useMemo(
+    () => getVerifiedDestinationImage(itinerary.destination, itinerary.id || itinerary.title),
+    [itinerary.destination, itinerary.id, itinerary.title]
+  );
+  const [heroImageUrl, setHeroImageUrl] = React.useState<string>(fallbackHeroPhoto);
+
+  React.useEffect(() => {
+    setHeroImageUrl(fallbackHeroPhoto);
+    if (!itinerary.destination || hasDirectDestinationImage(itinerary.destination)) return;
+
+    let cancelled = false;
+    fetch(`/api/destination-photo?destination=${encodeURIComponent(itinerary.destination)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.imageUrl && typeof data.imageUrl === 'string') {
+          setHeroImageUrl(data.imageUrl);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [itinerary.destination, fallbackHeroPhoto]);
+
   const [guideIndex, setGuideIndex] = React.useState<number>(() => {
     if (!allGuides.length) return 0;
     const destNeedle = (itinerary.destination || '').split(',')[0].trim().toLowerCase();
@@ -2709,6 +2664,15 @@ const ItineraryDisplay = ({
     });
   }, []);
 
+  const handleToggleRainySwap = React.useCallback((dayNumber: number) => {
+    setSwappedRainyDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(dayNumber)) next.delete(dayNumber);
+      else next.add(dayNumber);
+      return next;
+    });
+  }, []);
+
   const allSources = itinerary.groundingSources || [];
   const mapsSources = allSources.filter((s: GroundingSource) => s.sourceType === 'maps');
   const isUnlocked = Boolean(itinerary.unlocked || hasActiveSubscription);
@@ -2719,45 +2683,76 @@ const ItineraryDisplay = ({
     [itinerary]
   );
 
-  const dayNumbers = React.useMemo(
-    () => (itinerary.days || []).map((d) => d.dayNumber),
-    [itinerary.days]
+  const buildActivityMapsUrl = React.useCallback(
+    (activity: TripItinerary['days'][number]['activities'][number]) => {
+      if (activity.mapsUri) return activity.mapsUri;
+      const matchedMap = mapsSources.find(
+        (m) =>
+          m.title.toLowerCase().includes(activity.location.toLowerCase()) ||
+          activity.location.toLowerCase().includes(m.title.toLowerCase())
+      );
+      if (matchedMap?.uri) return matchedMap.uri;
+      const query = encodeURIComponent(
+        activity.formattedAddress || `${activity.location}, ${itinerary.destination}`
+      );
+      if (activity.placeId) {
+        return `https://www.google.com/maps/search/?api=1&query=${query}&query_place_id=${encodeURIComponent(
+          activity.placeId
+        )}`;
+      }
+      return `https://www.google.com/maps/search/?api=1&query=${query}`;
+    },
+    [mapsSources, itinerary.destination]
   );
 
-  const jumpToDay = (dayNum: number) => {
-    setSelectedMapDay(dayNum);
-    const el = document.getElementById(`itinerary-day-${dayNum}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+  const handleCopyRoute = () => {
+    const cleanSummary = [
+      `✈️ ${itinerary.title}`,
+      `📍 Destination: ${itinerary.destination}`,
+      itinerary.startDate && itinerary.endDate
+        ? `📅 Dates: ${formatTripDateRange(itinerary.startDate, itinerary.endDate)}`
+        : '',
+      itinerary.summary ? `\n"${itinerary.summary}"\n` : '',
+      ...itinerary.days.map(
+        (d) =>
+          `Day ${d.dayNumber}: ${d.theme}\n` +
+          d.activities.map((a) => `• [${a.time}] ${a.location}: ${a.description}`).join('\n')
+      ),
+      `\nPlanned with Whisk: https://whisk.travel`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    navigator.clipboard.writeText(cleanSummary);
+    setItineraryCopied(true);
+    setTimeout(() => setItineraryCopied(false), 2500);
   };
 
-  const buildActivityMapsUrl = (activity: TripItinerary['days'][number]['activities'][number]) => {
-    if (activity.mapsUri) return activity.mapsUri;
-    const matchedMap = mapsSources.find((m) =>
-      m.title.toLowerCase().includes(activity.location.toLowerCase()) ||
-      activity.location.toLowerCase().includes(m.title.toLowerCase())
-    );
-    if (matchedMap?.uri) return matchedMap.uri;
-    const query = encodeURIComponent(
-      activity.formattedAddress || `${activity.location}, ${itinerary.destination}`
-    );
-    if (activity.placeId) {
-      return `https://www.google.com/maps/search/?api=1&query=${query}&query_place_id=${encodeURIComponent(activity.placeId)}`;
-    }
-    return `https://www.google.com/maps/search/?api=1&query=${query}`;
-  };
+  const tripDateRange = formatTripDateRange(itinerary.startDate, itinerary.endDate);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-16 animate-in slide-in-from-bottom-10 duration-700">
-        <div className="mb-10 sm:mb-12 text-center">
-          <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[var(--whisk-terracotta)] text-[11px] sm:text-xs font-bold uppercase tracking-widest mb-3">
-            <Compass className="w-4 h-4 shrink-0" />
-            <span>Your Whisk Trip</span>
-            {formatTripDateRange(itinerary.startDate, itinerary.endDate) && (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 animate-in slide-in-from-bottom-6 duration-500">
+      {/* Cinematic Destination Hero Photo Banner */}
+      <section className="relative rounded-3xl overflow-hidden min-h-[300px] sm:min-h-[380px] flex flex-col justify-between bg-slate-900 border border-slate-200/80 shadow-lg">
+        <img
+          src={heroImageUrl}
+          alt={itinerary.destination}
+          onError={() => {
+            if (heroImageUrl !== fallbackHeroPhoto) {
+              setHeroImageUrl(fallbackHeroPhoto);
+            }
+          }}
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/25" />
+
+        {/* Top Metadata Line */}
+        <div className="relative z-10 px-6 sm:px-9 pt-6 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-white/85">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>{itinerary.destination}</span>
+            {tripDateRange && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>{formatTripDateRange(itinerary.startDate, itinerary.endDate)}</span>
+                <span className="tabular-nums">{tripDateRange}</span>
               </>
             )}
             {itinerary.departureAirport && (
@@ -2769,729 +2764,205 @@ const ItineraryDisplay = ({
             {!isUnlocked && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>Preview ({freeVisibleCount} of {itinerary.days.length} days)</span>
+                <span className="text-amber-300">
+                  Preview ({freeVisibleCount} of {itinerary.days.length} days)
+                </span>
               </>
             )}
           </div>
           {itinerary.nicheFocus && (
-            <div className="mb-4 inline-flex flex-wrap items-center justify-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-50 text-amber-900 font-bold text-xs border border-amber-300 shadow-2xs">
-              <Compass className="w-3.5 h-3.5 text-[var(--whisk-orange)] shrink-0" />
-              <span>Local Focus: {itinerary.nicheFocus}</span>
-              {itinerary.antiTouristTraps && <span className="text-amber-700 font-extrabold">· Crowd-Free Picks</span>}
-            </div>
+            <span className="text-amber-200">Focus: {itinerary.nicheFocus}</span>
           )}
-          <h1 className="text-3xl sm:text-5xl md:text-6xl font-black text-[var(--whisk-navy)] mb-4 tracking-tighter leading-tight text-balance">
-            {itinerary.title}
-          </h1>
-          <p className="text-base sm:text-lg text-slate-600 font-medium max-w-2xl mx-auto leading-relaxed px-1">
-            {itinerary.summary}
-          </p>
-          <div className="mt-5 sm:mt-6 flex flex-wrap items-center justify-center gap-2.5">
+        </div>
+
+        {/* Bottom Editorial Title & Clean Actions */}
+        <div className="relative z-10 px-6 sm:px-9 pb-7 pt-16 space-y-4">
+          <div className="space-y-2 max-w-3xl">
+            <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight leading-[1.06] text-balance">
+              {itinerary.title}
+            </h1>
+            {itinerary.summary && (
+              <p className="text-sm sm:text-base text-white/85 font-medium leading-relaxed line-clamp-2 max-w-2xl">
+                {itinerary.summary}
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             <button
               type="button"
               onClick={() => setStoryModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl sm:rounded-2xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-[11px] sm:text-xs font-black uppercase tracking-wider shadow-lg transition-all cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-[var(--whisk-navy)] hover:bg-slate-100 text-xs font-black uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap shadow-md"
             >
-              <Share2 className="w-4 h-4 text-[var(--whisk-orange)] shrink-0" />
-              Share Boarding Pass Story
+              <Plane className="w-4 h-4 text-[var(--whisk-orange)] shrink-0" />
+              Boarding Pass
             </button>
-            {anchorStopIds.length > 0 && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-50 border border-rose-200/80 text-xs font-bold text-[#FF3B30] tabular-nums">
-                <Anchor className="w-3.5 h-3.5" />
-                {anchorStopIds.length} Anchor {anchorStopIds.length === 1 ? 'Spot' : 'Spots'}
-              </span>
-            )}
+
+            <button
+              type="button"
+              onClick={handleCopyRoute}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {itineraryCopied ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <Copy className="w-3.5 h-3.5" />}
+              {itineraryCopied ? 'Copied' : 'Copy'}
+            </button>
+
+            <a
+              href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
+                `✈️ ${itinerary.title}\n📍 ${itinerary.destination}\n\nPlan with Whisk: https://whisk.travel`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-bold transition-colors whitespace-nowrap"
+            >
+              <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+            </a>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" /> Print
+            </button>
           </div>
-       </div>
+        </div>
+      </section>
 
-       {/* Arrow-Navigated Traveler & Site Field Guides Bar (lined up with every blog post) */}
-       {activeGuide && onViewGuide && (
-         <div className="max-w-4xl mx-auto mb-5 bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-md flex items-center justify-between gap-3 sm:gap-4">
-           <button
-             type="button"
-             onClick={() =>
-               setGuideIndex((prev) => (prev - 1 + allGuides.length) % allGuides.length)
-             }
-             aria-label="Previous field guide"
-             className="w-10 h-10 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200/80 hover:border-[var(--whisk-orange)] text-[var(--whisk-navy)] hover:text-[var(--whisk-orange)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-           >
-             <ChevronLeft className="w-5 h-5" />
-           </button>
+      {/* Quiet Single-Line Field Guide Strip (if guides exist) */}
+      {activeGuide && onViewGuide && (
+        <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-2.5 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => onViewGuide(activeGuide)}
+            className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4 text-[var(--whisk-terracotta)] shrink-0" />
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0 hidden sm:inline">
+              Field Guide
+            </span>
+            <span className="text-xs sm:text-sm font-bold text-[var(--whisk-navy)] group-hover:text-[var(--whisk-orange)] transition-colors truncate">
+              {activeGuide.title}
+            </span>
+          </button>
 
-           <button
-             type="button"
-             onClick={() => onViewGuide(activeGuide)}
-             className="flex-1 min-w-0 text-left group cursor-pointer"
-           >
-             <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-bold uppercase tracking-wider text-[var(--whisk-terracotta)] mb-0.5">
-               <BookOpen className="w-3.5 h-3.5 shrink-0" />
-               <span>Field Guide {guideIndex + 1} of {allGuides.length}</span>
-               <span aria-hidden="true">·</span>
-               <span className="text-slate-500">{activeGuide.destination}</span>
-               <span aria-hidden="true">·</span>
-               <span className="text-slate-400">By {activeGuide.author || 'Whisk Team'}</span>
-             </div>
-             <div className="text-sm sm:text-base font-black text-[var(--whisk-navy)] group-hover:text-[var(--whisk-orange)] transition-colors truncate">
-               {activeGuide.title}
-             </div>
-             {activeGuide.metaDescription && (
-               <p className="text-xs text-slate-500 font-medium truncate mt-0.5">
-                 {activeGuide.metaDescription}
-               </p>
-             )}
-           </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setGuideIndex((prev) => (prev - 1 + allGuides.length) % allGuides.length)}
+              aria-label="Previous field guide"
+              className="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setGuideIndex((prev) => (prev + 1) % allGuides.length)}
+              aria-label="Next field guide"
+              className="w-7 h-7 rounded-lg hover:bg-slate-100 text-slate-500 flex items-center justify-center cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
-           <div className="flex items-center gap-2 shrink-0">
-             <button
-               type="button"
-               onClick={() => onViewGuide(activeGuide)}
-               className="hidden sm:inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-[var(--whisk-orange)] text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
-             >
-               Read Guide <ArrowRight className="w-3.5 h-3.5" />
-             </button>
-             <button
-               type="button"
-               onClick={() => setGuideIndex((prev) => (prev + 1) % allGuides.length)}
-               aria-label="Next field guide"
-               className="w-10 h-10 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200/80 hover:border-[var(--whisk-orange)] text-[var(--whisk-navy)] hover:text-[var(--whisk-orange)] flex items-center justify-center transition-colors shrink-0 cursor-pointer"
-             >
-               <ChevronRight className="w-5 h-5" />
-             </button>
-           </div>
-         </div>
-       )}
+      {/* Main Content + Calm Essentials Rail */}
+      <div className="grid grid-cols-1 lg:grid-cols-[1fr_296px] gap-6 lg:gap-8 items-start">
+        <div className="space-y-6 min-w-0">
+          {/* Pure Interactive Map (hover pins for short description, no pin grid underneath) */}
+          <ItineraryMap
+            itinerary={itinerary}
+            onCoordinatesHydrated={onCoordinatesHydrated}
+            selectedDay={selectedMapDay}
+            onSelectDay={(nextDay) => {
+              setSelectedMapDay(nextDay);
+              if (typeof nextDay === 'number') {
+                const el = document.getElementById(`itinerary-day-${nextDay}`);
+                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+            }}
+            anchorStopIds={anchorStopIds}
+            activeAnchorId={activeAnchorId}
+            onToggleAnchorStop={handleToggleAnchorStop}
+            onSetActiveAnchor={setActiveAnchorId}
+            walkMinutes={walkMinutes}
+            onWalkMinutesChange={setWalkMinutes}
+            savedPlaceNames={savedPlaceNames}
+            onSavePlace={onSavePlace}
+            onOpenStoryExporter={() => setStoryModalOpen(true)}
+          />
 
-       {/* Share This Trip Bar */}
-       <div className="max-w-4xl mx-auto mb-8 sm:mb-10 bg-white/95 backdrop-blur-md border border-slate-200/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 shadow-md flex flex-wrap items-center justify-between gap-3 text-xs">
-         <div className="flex items-center gap-2 font-black uppercase tracking-wider text-[var(--whisk-navy)]">
-           <Share2 className="w-4 h-4 text-[var(--whisk-orange)]" />
-           <span>Share This Trip:</span>
-         </div>
-         <div className="flex flex-wrap items-center gap-2">
-           <a
-             href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-               `✈️ ${itinerary.title}\n📍 Destination: ${itinerary.destination}\n\n"${itinerary.summary}"\n\nPlan with Whisk: https://whisk.travel`
-             )}`}
-             target="_blank"
-             rel="noopener noreferrer"
-             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold transition-colors"
-           >
-             <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
-           </a>
-           <a
-             href={`sms:?&body=${encodeURIComponent(
-               `✈️ ${itinerary.title}\n📍 Destination: ${itinerary.destination}\n\n"${itinerary.summary}"\n\nPlan with Whisk: https://whisk.travel`
-             )}`}
-             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-50 text-sky-700 hover:bg-sky-100 font-bold transition-colors"
-           >
-             <MessageSquare className="w-3.5 h-3.5" /> Text
-           </a>
-           <button
-             type="button"
-             onClick={() => {
-               const cleanSummary = [
-                 `✈️ ${itinerary.title}`,
-                 `📍 Destination: ${itinerary.destination}`,
-                 itinerary.startDate && itinerary.endDate ? `📅 Dates: ${formatTripDateRange(itinerary.startDate, itinerary.endDate)}` : '',
-                 itinerary.summary ? `\n"${itinerary.summary}"\n` : '',
-                 ...itinerary.days.map((d) => 
-                   `Day ${d.dayNumber}: ${d.theme}\n` +
-                   d.activities.map((a) => `• [${a.time}] ${a.location}${a.neighborhood ? ` (${a.neighborhood})` : ''}: ${a.description}${a.walkTime ? ` [🚶 ${a.walkTime}]` : ''}`).join('\n')
-                 ),
-                 `\nPlanned with Whisk: https://whisk.travel`
-               ].filter(Boolean).join('\n');
-               navigator.clipboard.writeText(cleanSummary);
-               setItineraryCopied(true);
-               setTimeout(() => setItineraryCopied(false), 2500);
-             }}
-             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold transition-colors cursor-pointer"
-           >
-             {itineraryCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-             {itineraryCopied ? 'Copied!' : 'Copy Route'}
-           </button>
-           <button
-             type="button"
-             onClick={() => window.print()}
-             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 font-bold transition-colors cursor-pointer"
-           >
-             <Printer className="w-3.5 h-3.5" /> Print / PDF
-           </button>
-         </div>
-       </div>
+          {/* Compact Single-Row Weather Strip */}
+          <WeatherForecast destination={itinerary.destination} />
 
-       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-10">
-          <div className="lg:col-span-2 space-y-6 sm:space-y-8 lg:space-y-10 min-w-0">
-            <ItineraryMap
-              itinerary={itinerary}
-              onCoordinatesHydrated={onCoordinatesHydrated}
-              selectedDay={selectedMapDay}
-              onSelectDay={(nextDay) => {
-                setSelectedMapDay(nextDay);
-                if (typeof nextDay === 'number') {
-                  const el = document.getElementById(`itinerary-day-${nextDay}`);
-                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-                }
-              }}
-              anchorStopIds={anchorStopIds}
-              activeAnchorId={activeAnchorId}
-              onToggleAnchorStop={handleToggleAnchorStop}
-              onSetActiveAnchor={setActiveAnchorId}
-              walkMinutes={walkMinutes}
-              onWalkMinutesChange={setWalkMinutes}
-              savedPlaceNames={savedPlaceNames}
-              onSavePlace={onSavePlace}
-              onOpenStoryExporter={() => setStoryModalOpen(true)}
-            />
-
-            <WeatherForecast destination={itinerary.destination} />
-
+          {/* Clean Day Cards: Title-Only Stops (hover for description) + Single Chronological Booking Stepper */}
+          <div className="space-y-5">
             {itinerary.days.map((day, dIdx) => {
               const isDayLocked = !isUnlocked && dIdx >= freeVisibleCount;
               const dayBookings = dayBookingsMap.get(day.dayNumber) || [];
-              const daySources = matchSourcesToDay(day, allSources);
-              const prevDayNum = dIdx > 0 ? dayNumbers[dIdx - 1] : null;
-              const nextDayNum = dIdx < dayNumbers.length - 1 ? dayNumbers[dIdx + 1] : null;
-              const isFocusedDay = selectedMapDay === day.dayNumber;
-
               return (
-              <div
-                key={dIdx}
-                id={`itinerary-day-${day.dayNumber}`}
-                className={`bg-white rounded-3xl sm:rounded-[2.5rem] lg:rounded-[3rem] p-5 sm:p-8 lg:p-12 shadow-xl border relative overflow-hidden transition-all scroll-mt-24 ${
-                  isFocusedDay ? 'border-[var(--whisk-orange)] ring-2 ring-[var(--whisk-orange)]/15' : 'border-slate-100'
-                }`}
-              >
-                 <div className="relative z-10">
-                    <div className="flex flex-wrap items-center justify-between gap-3 sm:gap-4 mb-6 sm:mb-9">
-                       <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-                          <div className="vibrant-gradient w-12 h-12 sm:w-16 sm:h-16 rounded-xl sm:rounded-2xl flex items-center justify-center text-white text-xl sm:text-2xl font-black shadow-lg tabular-nums shrink-0">
-                             {day.dayNumber}
-                          </div>
-                          <div className="min-w-0">
-                             <div className="text-[11px] sm:text-xs font-bold text-[var(--whisk-terracotta)] uppercase tracking-widest mb-0.5 sm:mb-1">
-                               Day {day.dayNumber}
-                               {formatTripDayDate(day.date) ? ` · ${formatTripDayDate(day.date)}` : ''}
-                             </div>
-                             <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-[var(--whisk-navy)] tracking-tight leading-snug">
-                               {day.theme}
-                             </h2>
-                          </div>
-                       </div>
-
-                       <div className="flex items-center gap-1.5 shrink-0">
-                         {prevDayNum !== null && (
-                           <button
-                             type="button"
-                             onClick={() => jumpToDay(prevDayNum)}
-                             title={`Go to Day ${prevDayNum}`}
-                             aria-label={`Go to Day ${prevDayNum}`}
-                             className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-[var(--whisk-navy)] cursor-pointer"
-                           >
-                             <ChevronLeft className="w-4 h-4" />
-                           </button>
-                         )}
-                         <button
-                           type="button"
-                           onClick={() => {
-                             setSelectedMapDay(day.dayNumber);
-                             window.scrollTo({ top: 180, behavior: 'smooth' });
-                           }}
-                           className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 text-xs font-bold text-[var(--whisk-navy)] cursor-pointer whitespace-nowrap shrink-0"
-                         >
-                           <MapPin className="w-3.5 h-3.5 text-[var(--whisk-orange)]" />
-                           Map Day {day.dayNumber}
-                         </button>
-                         {nextDayNum !== null && (
-                           <button
-                             type="button"
-                             onClick={() => jumpToDay(nextDayNum)}
-                             title={`Go to Day ${nextDayNum}`}
-                             aria-label={`Go to Day ${nextDayNum}`}
-                             className="w-9 h-9 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200/80 flex items-center justify-center text-[var(--whisk-navy)] cursor-pointer"
-                           >
-                             <ChevronRight className="w-4 h-4" />
-                           </button>
-                         )}
-                       </div>
-                    </div>
-
-                    {/* Rainy-Day Indoor Swap Bar */}
-                    {(() => {
-                      const isDaySwapped = swappedRainyDays.has(day.dayNumber);
-                      const hasRainyFallback = day.activities.some((a) => Boolean(a.rainyDayFallback));
-                      if (!hasRainyFallback) return null;
-                      return (
-                        <div className="bg-sky-50/80 border border-sky-200/80 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mb-6">
-                          <div className="flex items-center gap-2.5">
-                            <CloudRain className="w-4 h-4 text-sky-600 shrink-0" />
-                            <p className="text-slate-700 font-semibold">
-                              {isDaySwapped
-                                ? 'Showing cozy indoor backups for today.'
-                                : 'Rain in the forecast? Swap outdoor stops for great indoor spots.'}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSwappedRainyDays((prev) => {
-                                const next = new Set(prev);
-                                if (next.has(day.dayNumber)) next.delete(day.dayNumber);
-                                else next.add(day.dayNumber);
-                                return next;
-                              });
-                            }}
-                            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer ${
-                              isDaySwapped
-                                ? 'bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200'
-                                : 'bg-white text-[var(--whisk-navy)] border border-sky-200 hover:border-sky-400'
-                            }`}
-                          >
-                            {isDaySwapped ? (
-                              <>
-                                <Sun className="w-3.5 h-3.5 text-amber-600" /> Back to Sunny Plan
-                              </>
-                            ) : (
-                              <>
-                                <Umbrella className="w-3.5 h-3.5 text-sky-600" /> Rainy-Day Plan
-                              </>
-                            )}
-                          </button>
-                        </div>
-                      );
-                    })()}
-                    
-                    <div className={`space-y-8 transition-all duration-500 ${isDayLocked ? 'blur-md pointer-events-none select-none opacity-35' : ''}`}>
-                       {day.activities.map((baseActivity, aIdx) => {
-                         const isDaySwapped = swappedRainyDays.has(day.dayNumber);
-                         const activity = (isDaySwapped && baseActivity.rainyDayFallback)
-                           ? {
-                               ...baseActivity,
-                               location: baseActivity.rainyDayFallback.location,
-                               description: baseActivity.rainyDayFallback.description,
-                               insiderTip: baseActivity.rainyDayFallback.insiderTip || baseActivity.insiderTip,
-                               walkTime: baseActivity.rainyDayFallback.walkTime || baseActivity.walkTime,
-                               neighborhood: baseActivity.rainyDayFallback.neighborhood || baseActivity.neighborhood,
-                               isSwapped: true,
-                             }
-                           : { ...baseActivity, isSwapped: false };
-
-                         const activityMapUrl = buildActivityMapsUrl(activity);
-                         const isSpotSaved = savedPlaceNames.has(activity.location.toLowerCase());
-                         const stopId = buildStopId(day.dayNumber, aIdx + 1, baseActivity.location);
-                         const isAnchored = anchorStopIds.includes(stopId);
-                         return (
-                           <div key={aIdx} className="flex gap-4 sm:gap-6 relative">
-                              {aIdx < day.activities.length - 1 && (
-                                <div className="absolute left-5 top-14 bottom-0 w-0.5 bg-slate-100" />
-                              )}
-                              <div className="bg-slate-50 p-3.5 rounded-2xl h-fit border border-slate-100 shrink-0">
-                                 <Clock className="w-5 h-5 text-[var(--whisk-azure)]" />
-                              </div>
-                              <div className="flex-1 min-w-0 space-y-2">
-                                 <div className="flex items-start justify-between gap-3">
-                                    <div className="space-y-1">
-                                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
-                                        <span className="font-black text-[var(--whisk-azure)] uppercase tracking-wider">
-                                          {activity.time}
-                                        </span>
-                                        {activity.neighborhood && (
-                                          <span className="font-semibold text-slate-500">
-                                            · {activity.neighborhood}
-                                          </span>
-                                        )}
-                                        {activity.walkTime && (
-                                          <span className="font-semibold text-slate-500">
-                                            · 🚶 {activity.walkTime}
-                                          </span>
-                                        )}
-                                        {activity.isSwapped && (
-                                          <span className="inline-flex items-center gap-1 text-sky-700 font-bold">
-                                            · <Umbrella className="w-3 h-3" /> Indoor Backup
-                                          </span>
-                                        )}
-                                      </div>
-                                      <h4 className="text-lg sm:text-xl font-black text-[var(--whisk-navy)] tracking-tight">
-                                        {activity.location}
-                                      </h4>
-                                    </div>
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={() => handleToggleAnchorStop(stopId)}
-                                        title={isAnchored ? 'Remove map anchor' : 'Pin as neighborhood anchor'}
-                                        className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                                          isAnchored
-                                            ? 'bg-rose-100 text-[#FF3B30]'
-                                            : 'bg-slate-50 text-slate-400 hover:text-[#FF3B30]'
-                                        }`}
-                                      >
-                                        <Anchor className="w-4 h-4" />
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          onSavePlace({
-                                            name: activity.location,
-                                            type: 'place',
-                                            destination: itinerary.destination,
-                                            description: activity.insiderTip || activity.description,
-                                            mapsUri: activityMapUrl,
-                                          })
-                                        }
-                                        title={isSpotSaved ? 'Saved to My Places' : 'Save spot'}
-                                        className={`p-2 rounded-xl transition-colors cursor-pointer ${
-                                          isSpotSaved
-                                            ? 'bg-emerald-100 text-emerald-700'
-                                            : 'bg-slate-50 text-slate-400 hover:text-[var(--whisk-orange)]'
-                                        }`}
-                                      >
-                                        {isSpotSaved ? <Check className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
-                                      </button>
-                                    </div>
-                                 </div>
-
-                                 <p className="text-slate-700 text-sm sm:text-[15px] font-medium leading-relaxed">
-                                   {activity.description}
-                                 </p>
-
-                                 {/* Clean Address + Whisk Tip */}
-                                 <div className="bg-slate-50/90 border border-slate-100 rounded-2xl px-4 py-2.5 space-y-1 text-xs">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                       <span className="inline-flex items-center gap-1.5 font-semibold text-slate-600 min-w-0">
-                                          <MapPin className="w-3.5 h-3.5 text-[var(--whisk-orange)] shrink-0" />
-                                          <span className="truncate">
-                                            {activity.formattedAddress || `${activity.location}, ${itinerary.destination}`}
-                                          </span>
-                                       </span>
-                                       <a
-                                         href={activityMapUrl}
-                                         target="_blank"
-                                         rel="noopener noreferrer"
-                                         className="inline-flex items-center gap-1 font-bold text-[var(--whisk-orange)] hover:underline whitespace-nowrap shrink-0"
-                                       >
-                                         Open Map <ExternalLink className="w-3 h-3" />
-                                       </a>
-                                    </div>
-                                    {activity.insiderTip && (
-                                      <p className="text-slate-600 font-medium leading-relaxed">
-                                        <span className="font-bold text-[var(--whisk-navy)]">Whisk tip: </span>
-                                        {activity.insiderTip}
-                                      </p>
-                                    )}
-                                 </div>
-
-                                 {/* Timed Entry & Tickets */}
-                                 {activity.ticketSlots && activity.ticketSlots.length > 0 && (
-                                   <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-3 space-y-2 text-xs">
-                                     <div className="flex flex-wrap items-center justify-between gap-2">
-                                       <div className="flex items-center gap-1.5 font-bold text-amber-950">
-                                         <Ticket className="w-3.5 h-3.5 text-[var(--whisk-orange)]" />
-                                         <span>Book a Time Slot</span>
-                                       </div>
-                                       <span className="text-[11px] font-bold text-amber-800">
-                                         {activity.ticketStatus === 'likely_to_sell_out' ? 'Sells out fast' : 'Instant booking'}
-                                       </span>
-                                     </div>
-                                     <div className="flex flex-wrap items-center gap-1.5">
-                                       {activity.ticketSlots.map((slot, sIdx) => (
-                                         <a
-                                           key={sIdx}
-                                           href={`https://www.viator.com/search/${encodeURIComponent(activity.location + ' ' + itinerary.destination)}?pid=809946&mcid=42383&medium=link`}
-                                           target="_blank"
-                                           rel="noopener noreferrer"
-                                           className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-500 hover:text-white hover:border-amber-600 transition-all flex items-center gap-1"
-                                           title="Reserve entry time"
-                                         >
-                                           <span>{slot}</span>
-                                           {activity.ticketPrice && (
-                                             <span className="opacity-70 font-normal">({activity.ticketPrice})</span>
-                                           )}
-                                         </a>
-                                       ))}
-                                       <a
-                                         href={`https://www.viator.com/search/${encodeURIComponent(activity.location + ' ' + itinerary.destination)}?pid=809946&mcid=42383&medium=link`}
-                                         target="_blank"
-                                         rel="noopener noreferrer"
-                                         className="text-[11px] font-bold text-[var(--whisk-orange)] hover:underline ml-auto flex items-center gap-0.5"
-                                       >
-                                         All Times <ExternalLink className="w-3 h-3" />
-                                       </a>
-                                     </div>
-                                   </div>
-                                 )}
-                              </div>
-                           </div>
-                         );
-                       })}
-
-                       {/* Every Other Day: Alternate Options for a Different Kind of Traveler */}
-                       {day.alternateTravelerOptions && day.alternateTravelerOptions.length > 0 && (
-                         <div className="pt-5 border-t border-slate-100 space-y-3">
-                           <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--whisk-terracotta)]">
-                             Different Pace? Two Swaps for Another Traveler Style
-                           </div>
-                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                             {day.alternateTravelerOptions.slice(0, 2).map((opt, oIdx) => (
-                               <div
-                                 key={oIdx}
-                                 className="bg-[#faf8f5] border border-slate-200/75 rounded-2xl p-4 flex flex-col justify-between gap-2.5"
-                               >
-                                 <div className="space-y-1">
-                                   <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500">
-                                     {opt.travelerType}
-                                   </div>
-                                   <div className="text-sm font-extrabold text-[var(--whisk-navy)] leading-snug">
-                                     {opt.place}
-                                   </div>
-                                   <p className="text-xs text-slate-600 leading-relaxed">
-                                     {opt.pitch}
-                                   </p>
-                                 </div>
-                                 <a
-                                   href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-                                     `${opt.place} ${itinerary.destination}`
-                                   )}`}
-                                   target="_blank"
-                                   rel="noopener noreferrer"
-                                   className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--whisk-terracotta)] hover:underline"
-                                 >
-                                   <MapPin className="w-3 h-3" /> Open Map <ExternalLink className="w-2.5 h-2.5" />
-                                 </a>
-                               </div>
-                             ))}
-                           </div>
-                         </div>
-                       )}
-
-                       {/* Inline Verified Search Sources matched to this Day */}
-                       {daySources.length > 0 && (
-                         <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
-                            <span className="font-bold uppercase tracking-wider text-slate-400 mr-1">
-                              Verified Intel:
-                            </span>
-                            {daySources.map((src, sIdx) => (
-                              <a
-                                key={sIdx}
-                                href={src.uri}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-sky-50 text-sky-700 font-semibold hover:bg-sky-100 transition-colors"
-                              >
-                                <Globe className="w-3 h-3 shrink-0" />
-                                <span className="max-w-[180px] truncate">{src.title}</span>
-                                <ExternalLink className="w-2.5 h-2.5 shrink-0" />
-                              </a>
-                            ))}
-                         </div>
-                       )}
-
-                       {/* Day-Attached Booking Partners */}
-                       {dayBookings.length > 0 && (
-                         <div className="pt-6 border-t border-slate-100 space-y-3">
-                            <div className="flex items-center justify-between gap-2">
-                               <h3 className="text-xs font-black uppercase tracking-widest text-[var(--whisk-terracotta)]">
-                                 Day {day.dayNumber} Partner Bookings
-                               </h3>
-                               {!isUnlocked && (
-                                 <button
-                                   type="button"
-                                   onClick={onUnlock}
-                                   className="text-xs font-bold text-[var(--whisk-terracotta)] hover:underline cursor-pointer"
-                                 >
-                                   Unlock with Whisk Passport
-                                 </button>
-                               )}
-                            </div>
-
-                            {isUnlocked ? (
-                              <div className="grid sm:grid-cols-2 gap-3">
-                                {dayBookings.map((rec, bIdx) => {
-                                  const isSaved = savedPlaceNames.has(rec.name.toLowerCase());
-                                  return (
-                                    <div
-                                      key={bIdx}
-                                      className="bg-slate-50 rounded-2xl p-4 border border-slate-200/70 flex flex-col justify-between gap-3"
-                                    >
-                                      <div>
-                                        <div className="flex items-center justify-between gap-2 mb-2">
-                                          <span className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[var(--whisk-terracotta)]">
-                                            {rec.type === 'hotel' ? (
-                                              <Hotel className="w-3.5 h-3.5" />
-                                            ) : rec.type === 'restaurant' ? (
-                                              <Utensils className="w-3.5 h-3.5" />
-                                            ) : rec.type === 'flight' ? (
-                                              <Plane className="w-3.5 h-3.5" />
-                                            ) : (
-                                              <Camera className="w-3.5 h-3.5" />
-                                            )}
-                                            {rec.type}
-                                          </span>
-                                          <div className="flex items-center gap-1.5">
-                                            {rec.price && (
-                                              <span className="text-xs font-bold text-[var(--whisk-azure)] tabular-nums">
-                                                {rec.price}
-                                              </span>
-                                            )}
-                                            <button
-                                              type="button"
-                                              onClick={() =>
-                                                onSavePlace({
-                                                  name: rec.name,
-                                                  type: rec.type,
-                                                  destination: itinerary.destination,
-                                                  description: rec.description,
-                                                  price: rec.price,
-                                                  availability: rec.availability,
-                                                  affiliateUrl: rec.affiliateUrl,
-                                                })
-                                              }
-                                              className={`p-1.5 rounded-lg cursor-pointer ${
-                                                isSaved
-                                                  ? 'bg-emerald-100 text-emerald-700'
-                                                  : 'bg-white text-slate-400 hover:text-[var(--whisk-fuchsia)]'
-                                              }`}
-                                              title={isSaved ? 'Saved' : 'Save booking'}
-                                            >
-                                              {isSaved ? <Check className="w-3.5 h-3.5" /> : <Heart className="w-3.5 h-3.5" />}
-                                            </button>
-                                          </div>
-                                        </div>
-                                        <div className="font-black text-sm text-[var(--whisk-navy)] leading-snug">
-                                          {rec.name}
-                                        </div>
-                                        {rec.type === 'flight' && rec.departureAirport && (
-                                          <div className="text-[11px] font-semibold text-slate-500 mt-0.5">
-                                            Departing from {rec.departureAirport}
-                                          </div>
-                                        )}
-                                        {rec.availability && (
-                                          <div className="text-[11px] font-semibold text-amber-700 mt-1">
-                                            {rec.availability}
-                                          </div>
-                                        )}
-                                      </div>
-
-                                      {rec.type === 'flight' && (
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            if (rec.departureAirport) setFlightOriginContext(rec.departureAirport);
-                                            setIsDuffelModalOpen(true);
-                                          }}
-                                          className="w-full bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100 py-2.5 px-3 rounded-xl font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-                                        >
-                                          <Armchair className="w-3.5 h-3.5 text-sky-600" /> Live Seats & Cabin Pricing (Duffel API)
-                                        </button>
-                                      )}
-
-                                      <a
-                                        href={rec.affiliateUrl}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="w-full vibrant-gradient text-white py-2.5 px-3 rounded-xl font-bold text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 hover:opacity-95 transition-opacity"
-                                      >
-                                        Book {rec.type === 'flight' ? 'Flight' : 'Partner'} <ExternalLink className="w-3.5 h-3.5" />
-                                      </a>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            ) : (
-                              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-                                <span className="font-semibold text-slate-600">
-                                  {dayBookings.length} partner booking{dayBookings.length === 1 ? '' : 's'} matched for Day {day.dayNumber} ({dayBookings.map((b) => b.type).join(', ')})
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={onUnlock}
-                                  className="vibrant-gradient text-white px-3.5 py-2 rounded-xl font-bold text-[11px] uppercase tracking-wider cursor-pointer"
-                                >
-                                  Unlock Bookings
-                                </button>
-                              </div>
-                            )}
-                         </div>
-                       )}
-
-                       {/* Day-to-Day Previous / Next Connector Footer */}
-                       {(prevDayNum !== null || nextDayNum !== null) && (
-                         <div className="pt-5 border-t border-slate-100 flex items-center justify-between gap-3">
-                            {prevDayNum !== null ? (
-                              <button
-                                type="button"
-                                onClick={() => jumpToDay(prevDayNum)}
-                                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[var(--whisk-navy)] cursor-pointer"
-                              >
-                                <ChevronRight className="w-4 h-4 rotate-180" />
-                                Previous: Day {prevDayNum}
-                              </button>
-                            ) : (
-                              <span />
-                            )}
-
-                            {nextDayNum !== null && (
-                              <button
-                                type="button"
-                                onClick={() => jumpToDay(nextDayNum)}
-                                className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--whisk-terracotta)] hover:underline cursor-pointer"
-                              >
-                                Next: Day {nextDayNum}
-                                <ChevronRight className="w-4 h-4" />
-                              </button>
-                            )}
-                         </div>
-                       )}
-                    </div>
-
-                    {isDayLocked && (
-                      <div className="absolute inset-0 flex items-center justify-center p-6 z-20">
-                         <div className="bg-white/95 backdrop-blur-md p-8 rounded-3xl text-center shadow-2xl border border-[#E05A47]/20 max-w-md">
-                            <LockKeyhole className="w-12 h-12 text-[var(--whisk-terracotta)] mx-auto mb-4" />
-                            <h4 className="text-2xl font-black text-[var(--whisk-navy)] mb-2 tracking-tight">Day {day.dayNumber} is in Full Passport</h4>
-                            <p className="text-sm text-slate-600 font-medium mb-6">Free previews show the first half of your itinerary. Unlock with Whisk Passport ($4.99 single trip, $9.99/mo, or $79.99/yr).</p>
-                            <button onClick={onUnlock} className="w-full vibrant-gradient text-white py-3.5 px-5 rounded-2xl font-bold uppercase tracking-wider text-xs shadow-md hover:opacity-95 transition-opacity cursor-pointer">
-                              Unlock with Whisk Passport
-                            </button>
-                         </div>
-                      </div>
-                    )}
-                 </div>
-              </div>
+                <ItineraryDayCard
+                  key={day.dayNumber}
+                  day={day}
+                  destination={itinerary.destination}
+                  dateLabel={formatTripDayDate(day.date)}
+                  dayBookings={dayBookings}
+                  isUnlocked={isUnlocked}
+                  isDayLocked={isDayLocked}
+                  isFocusedDay={selectedMapDay === day.dayNumber}
+                  isRainySwapped={swappedRainyDays.has(day.dayNumber)}
+                  savedPlaceNames={savedPlaceNames}
+                  buildActivityMapsUrl={buildActivityMapsUrl}
+                  onToggleRainySwap={handleToggleRainySwap}
+                  onFocusMapDay={(dayNum) => {
+                    setSelectedMapDay(dayNum);
+                    document
+                      .getElementById('whisk-interactive-map')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }}
+                  onSavePlace={onSavePlace}
+                  onUnlock={onUnlock}
+                  onOpenFlightSearch={(origin) => {
+                    if (origin) setFlightOriginContext(origin);
+                    setIsDuffelModalOpen(true);
+                  }}
+                />
               );
             })}
           </div>
-          
-          <div className="space-y-10">
-             <ActionSidebar
-               recommendations={itinerary.recommendations}
-               destination={itinerary.destination}
-               savedPlaceNames={savedPlaceNames}
-               onSavePlace={onSavePlace}
-               unlocked={isUnlocked}
-               onOpenPassport={onUnlock}
-               onOpenFlightSearch={() => setIsDuffelModalOpen(true)}
-             />
-          </div>
-       </div>
+        </div>
 
-       {/* Duffel Real-Time Flight Search & Seat Selection Modal */}
-       <DuffelFlightSearchModal
-         isOpen={isDuffelModalOpen}
-         onClose={() => setIsDuffelModalOpen(false)}
-         destination={itinerary.destination}
-         defaultOrigin={flightOriginContext || itinerary.departureAirport}
-         startDate={itinerary.startDate}
-       />
+        <ActionSidebar
+          recommendations={itinerary.recommendations}
+          destination={itinerary.destination}
+          savedPlaceNames={savedPlaceNames}
+          onSavePlace={onSavePlace}
+          unlocked={isUnlocked}
+          onOpenPassport={onUnlock}
+          onOpenFlightSearch={() => setIsDuffelModalOpen(true)}
+        />
+      </div>
 
-       {/* Aesthetic 9:16 Story Boarding Pass Exporter */}
-       <StoryExporterModal
-         isOpen={storyModalOpen}
-         onClose={() => setStoryModalOpen(false)}
-         itinerary={itinerary}
-         anchorStopIds={anchorStopIds}
-         onToggleAnchorStop={handleToggleAnchorStop}
-         walkMinutes={walkMinutes}
-       />
+      {/* Duffel Real-Time Flight Search & Seat Selection Modal */}
+      <DuffelFlightSearchModal
+        isOpen={isDuffelModalOpen}
+        onClose={() => setIsDuffelModalOpen(false)}
+        destination={itinerary.destination}
+        defaultOrigin={flightOriginContext || itinerary.departureAirport}
+        startDate={itinerary.startDate}
+      />
+
+      {/* Dynamic Interactive 9:16 Boarding Pass Exporter */}
+      <StoryExporterModal
+        isOpen={storyModalOpen}
+        onClose={() => setStoryModalOpen(false)}
+        itinerary={itinerary}
+        anchorStopIds={anchorStopIds}
+        onToggleAnchorStop={handleToggleAnchorStop}
+        walkMinutes={walkMinutes}
+        heroImageUrl={heroImageUrl}
+      />
     </div>
   );
 };

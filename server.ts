@@ -3011,6 +3011,44 @@ async function resolveVerifiedSpotPhoto(
   return undefined;
 }
 
+const destinationPhotoCache = new Map<string, { url: string | null; expiresAt: number }>();
+
+app.get('/api/destination-photo', async (req, res) => {
+  try {
+    const raw = typeof req.query.destination === 'string' ? req.query.destination.trim() : '';
+    if (!raw || raw.length > 120) {
+      return res.json({ imageUrl: null });
+    }
+    const cacheKey = raw.toLowerCase();
+    const cached = destinationPhotoCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+      return res.json({ imageUrl: cached.url });
+    }
+
+    const used = new Set<string>();
+    const cityOnly = raw.split(',')[0]?.trim() || raw;
+    let imageUrl =
+      (await searchWikipediaPhoto(`${raw} skyline landmark`, used)) ||
+      (await searchWikipediaPhoto(raw, used)) ||
+      (await searchWikimediaCommonsPhoto(`${cityOnly} city panorama`, used)) ||
+      (await searchWikipediaPhoto(cityOnly, used)) ||
+      null;
+
+    destinationPhotoCache.set(cacheKey, {
+      url: imageUrl,
+      expiresAt: Date.now() + 1000 * 60 * 60 * 12,
+    });
+    if (destinationPhotoCache.size > 300) {
+      const oldestKey = destinationPhotoCache.keys().next().value;
+      if (oldestKey) destinationPhotoCache.delete(oldestKey);
+    }
+
+    return res.json({ imageUrl });
+  } catch {
+    return res.json({ imageUrl: null });
+  }
+});
+
 // Curated Top-5 Google Maps Spot Discovery Endpoint (feeds Whisk's collective niche memory)
 app.post('/api/gemini/places', async (req, res) => {
   try {
