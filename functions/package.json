@@ -21,5 +21,9 @@
     "@types/nodemailer": "^8.0.2",
     "typescript": "^7.0.2"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "raw-body@>=0.0.1 <=3.0.2": "4.0.0",
+    "yargs@>=0.0.1 <=18.0.0": "18.1.0"
+  }
 }
