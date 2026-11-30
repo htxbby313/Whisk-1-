@@ -1,5 +1,6 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
+import helmet from 'helmet';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -43,6 +44,7 @@ const PORT =
     ? Number(process.env.PORT) || 3000
     : 3000;
 const app = express();
+app.use(helmet());
 
 // Trust the single reverse-proxy hop (Cloud Run / preview proxy) so rate limiting
 // resolves real client IPs accurately without allowing header spoofing.
