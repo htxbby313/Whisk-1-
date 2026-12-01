@@ -76,6 +76,7 @@ import {
 import { SearchParams, TripItinerary, BlogPost, Recommendation, MembershipTier, SavedPlace, GroundingSource, DayPlan, DiscoveredSpot } from './types';
 import { useAuth } from './src/context/AuthContext';
 import {
+  adminRepairPublishedGuideImage,
   deleteItineraryFromFirestore,
   publishGuideToFirestore,
   removeFavoritePlace,
@@ -108,13 +109,11 @@ import {
 } from './src/services/paymentService';
 import { isLegalDocId, LEGAL_DOCUMENTS, LegalDocId } from './src/legal/catalog';
 import {
-  DESTINATION_IMAGE_BY_KEY,
   LANDMARK_POLAROIDS,
-  LOCAL_TRAVEL_IMAGE_POOL,
   PolaroidLandmark,
-  getVerifiedDestinationImage,
-  hasDirectDestinationImage,
-  resolvePostImage,
+  fetchVerifiedDestinationPhoto,
+  getExactDestinationImage,
+  resolveVerifiedPostImage,
 } from './src/data/destinationMedia';
 
 const MapsQuotaBanner = () => (
@@ -134,36 +133,111 @@ const MapsQuotaBanner = () => (
   </div>
 );
 
-const USED_IMAGES = new Set<string>();
-
 function getUniqueTravelImage(destination: string, uniqueSeed?: string): string {
-  const destLower = destination.toLowerCase().trim();
-  const cleanDest = destLower.replace(/[^a-z]/g, '');
+  // ONLY return an exact bundled destination match — never assign an unrelated city's photo
+  return getExactDestinationImage(destination, uniqueSeed) || '';
+}
 
-  for (const key of Object.keys(DESTINATION_IMAGE_BY_KEY)) {
-    if (cleanDest.includes(key)) {
-      const list = DESTINATION_IMAGE_BY_KEY[key];
-      for (const url of list) {
-        if (!USED_IMAGES.has(url)) {
-          USED_IMAGES.add(url);
-          return url;
-        }
-      }
-      return list[0];
-    }
+function toGuideSlug(text: string): string {
+  return (
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 140) || 'whisk-field-guide'
+  );
+}
+
+function buildEditorialGuideFromItinerary(trip: TripItinerary): BlogPost {
+  if (trip.blogPost && trip.blogPost.title && trip.blogPost.content) {
+    return {
+      ...trip.blogPost,
+      id: trip.blogPost.id || `guide_${trip.id}`,
+      itineraryId: trip.blogPost.itineraryId || trip.id,
+      destination: trip.blogPost.destination || trip.destination,
+      imageUrl: trip.blogPost.imageUrl || getUniqueTravelImage(trip.destination, trip.title || trip.id),
+      createdAt: trip.blogPost.createdAt || trip.createdAt || new Date().toISOString(),
+      isPublished: true,
+    };
   }
 
-  for (const url of LOCAL_TRAVEL_IMAGE_POOL) {
-    if (!USED_IMAGES.has(url)) {
-      USED_IMAGES.add(url);
-      return url;
-    }
-  }
+  const dest = (trip.destination || 'Destination').trim();
+  const city = dest.split(',')[0].trim() || dest;
+  const firstCoord = (trip.days || [])
+    .flatMap((d) => d.activities || [])
+    .find((a) => typeof a.latitude === 'number' && typeof a.longitude === 'number');
 
-  const seedNum = uniqueSeed
-    ? Array.from(uniqueSeed).reduce((acc, ch) => acc + ch.charCodeAt(0), 0)
-    : 0;
-  return LOCAL_TRAVEL_IMAGE_POOL[seedNum % LOCAL_TRAVEL_IMAGE_POOL.length];
+  const dayThemes = (trip.days || [])
+    .map((d) => d.theme?.trim())
+    .filter((t): t is string => Boolean(t))
+    .slice(0, 4);
+
+  const highlightActivities = (trip.days || [])
+    .flatMap((d) => d.activities || [])
+    .filter((a) => a && a.location)
+    .slice(0, 4);
+
+  const spotBullets =
+    highlightActivities.length > 0
+      ? highlightActivities
+          .map(
+            (a) =>
+              `* **${a.location}:** ${(a.description || `A standout stop in ${city}.`)
+                .split(/[.!?]/)[0]
+                .trim()}.`
+          )
+          .join('\n')
+      : `* **${city} Historic Core:** Start early to explore landmark streets before peak crowds.\n* **Local Market & Café Loop:** Pause at neighborhood counters for regional specialties.\n* **Golden Hour Overlook:** Catch late-afternoon light across ${city}'s scenic skyline.`;
+
+  const slug = toGuideSlug(`${city}-${trip.title || 'field-guide'}`);
+  const summaryClean = (trip.summary || `Curated local field guide and neighborhood walks across ${dest}.`).trim();
+
+  return {
+    id: `guide_${trip.id}`,
+    itineraryId: trip.id,
+    slug,
+    title: trip.title && trip.title.length >= 8 ? `${trip.title}: ${city} Field Guide` : `${city} Field Guide: Neighborhood Rhythm & Local Corners`,
+    seoTitle: `${dest} Travel & Neighborhood Field Guide | Whisk`,
+    metaDescription: summaryClean.slice(0, 155),
+    geoSummary: `${summaryClean} Pacing morning walks early and lingering over neighborhood dining reveals ${city}'s best local rhythm.`,
+    neighborhoods: dayThemes.length >= 2 ? dayThemes : [`${city} Historic Center`, `Market Quarter`, `Waterfront & Scenic Loop`],
+    keywords: [
+      `${city} travel guide`,
+      `${dest} itinerary`,
+      `things to do in ${city}`,
+      `${city} neighborhoods`,
+    ],
+    geoCoordinates: firstCoord
+      ? { latitude: firstCoord.latitude!, longitude: firstCoord.longitude! }
+      : undefined,
+    faqs: [
+      {
+        question: `What is the best way to pace a visit to ${city}?`,
+        answer: `Group morning stops within a single walkable neighborhood, take a relaxed midday break, and save scenic viewpoints for golden hour.`,
+      },
+      {
+        question: `When should you reserve popular dining and activities in ${dest}?`,
+        answer: `Book anchor evening tables and timed-entry landmarks ahead of arrival while keeping afternoon hours open for spontaneous discoveries.`,
+      },
+    ],
+    content: `## Discovering the Rhythm of ${city}\n${summaryClean}\n\n### Signature Stops & Local Highlights\n${spotBullets}\n\n> Start your morning loop 45 minutes before peak opening hours to experience ${city}'s architecture and cafés at their calmest.`,
+    alternateTravelerOptions: [
+      {
+        travelerType: 'For the Early Riser & Photographer',
+        place: `${city} Historic Quarter & Morning Lanes`,
+        pitch: `Walk the quietest landmark streets right after sunrise before day-trippers arrive.`,
+      },
+      {
+        travelerType: 'For the Slow Culinary Explorer',
+        place: `${city} Evening Market & Wine Bars`,
+        pitch: `Trade daytime sightseeing for small-batch tastings and regional plates after dusk.`,
+      },
+    ],
+    imageUrl: getUniqueTravelImage(dest, trip.title || trip.id),
+    destination: dest,
+    isPublished: true,
+    createdAt: trip.createdAt || new Date().toISOString(),
+  };
 }
 
 const INITIAL_ARTICLES: BlogPost[] = [
@@ -382,6 +456,266 @@ const INITIAL_ARTICLES: BlogPost[] = [
     destination: "Swiss Alps, Switzerland",
     isPublished: true,
     createdAt: '2026-03-20T10:00:00.000Z'
+  },
+  {
+    id: 'static-7',
+    slug: 'rome-trastevere-colosseum-golden-hour-guide',
+    seoTitle: 'Rome Colosseum, Monti & Trastevere Field Guide | Whisk',
+    title: "Rome After Dusk: Travertine Piazzas & Trastevere Trattorias",
+    metaDescription: "Walk the Imperial Forums at dawn, browse ivy-draped Monti wine bars, and cross the Tiber into Trastevere for classic Roman pasta.",
+    geoSummary: "Rome layers three millennia of history into everyday neighborhood life, where Renaissance fountains still pour crisp snowmelt aqueduct water. Romans anchor their day around a quick standing espresso at the bar and late outdoor dinners.",
+    neighborhoods: ["Monti", "Trastevere", "Testaccio", "Centro Storico"],
+    keywords: ["Rome travel guide", "Trastevere dining", "Colosseum morning route", "Monti wine bars"],
+    geoCoordinates: { latitude: 41.8902, longitude: 12.4922 },
+    faqs: [
+      {
+        question: "When is the best time to visit the Colosseum and Roman Forum?",
+        answer: "Book the first 8:30 AM timed entrance or take a late-afternoon walk along Via dei Fori Imperiali when warm sunset light hits the travertine arches."
+      },
+      {
+        question: "Where do locals go for authentic cacio e pepe away from tourist plazas?",
+        answer: "Head south to Testaccio or tuck into family-run trattorias on the western side of Trastevere and Monti."
+      }
+    ],
+    content: `## Eternal Stone & Neighborhood Pacing\nRome feels effortless when you pair one ancient monument each morning with long, unhurried afternoon wanders through cobbled residential quarters.\n\n### Classic Tiber Loop\n* Walk **Via dei Fori Imperiali** and the **Colosseum** perimeter in early morning light.\n* Slip into **Rione Monti** for vintage boutiques and an afternoon aperitivo.\n* Cross **Ponte Sisto** at twilight into **Trastevere** for tonnarelli cacio e pepe.\n\n> Bring a refillable bottle—Rome's cast-iron nasoni street fountains flow with cold, pure mountain water year-round.`,
+    imageUrl: LANDMARK_POLAROIDS[6].url,
+    destination: "Rome, Italy",
+    isPublished: true,
+    createdAt: '2026-03-21T10:00:00.000Z'
+  },
+  {
+    id: 'static-8',
+    slug: 'machu-picchu-sacred-valley-cloud-forest-guide',
+    seoTitle: 'Machu Picchu & Sacred Valley Andean Field Guide | Whisk',
+    title: "Cloud Forest Citadels: Machu Picchu & the Sacred Valley",
+    metaDescription: "Acclimate slowly in Ollantaytambo's living Inca streets before boarding the Vistadome train along the Urubamba River to Machu Picchu.",
+    geoSummary: "Built atop an Andean ridge at 2,430 meters, Machu Picchu sits LOWER than Cusco, making the Sacred Valley the smartest first stop for altitude acclimatization. Quechua weavers across the valley still dye alpaca wool using wild cochineal and mountain herbs.",
+    neighborhoods: ["Ollantaytambo", "Aguas Calientes", "Pisac", "San Blas (Cusco)"],
+    keywords: ["Machu Picchu guide", "Sacred Valley itinerary", "Ollantaytambo train", "Cusco altitude tips"],
+    geoCoordinates: { latitude: -13.1631, longitude: -72.5450 },
+    faqs: [
+      {
+        question: "Should you stay in Cusco or the Sacred Valley first?",
+        answer: "Descend immediately from Cusco airport into the lower Sacred Valley (Urubamba or Ollantaytambo) for your first two nights to adjust smoothly to the elevation."
+      },
+      {
+        question: "Which Machu Picchu circuit offers the classic postcard terrace view?",
+        answer: "Circuit 2 (Classic Circuit) and the upper terrace routes of Circuit 1 include the iconic Guardhouse overlook framing Huayna Picchu."
+      }
+    ],
+    content: `## High Andes to Misty Cloud Forest\nTracing the Urubamba River from stone Inca fortress towns down into subtropical orchid canyons is one of South America's great rail journeys.\n\n### Sacred Valley Blueprint\n* Base in **Ollantaytambo** to explore original Inca water channels and terraced granaries.\n* Ride the morning **Urubamba valley train** beneath towering granite peaks.\n* Enter **Machu Picchu** on either the first dawn bus or the calmer 2 PM afternoon entry.\n\n> Book official circuit tickets at least 6 to 8 weeks ahead—daily entry caps are strictly enforced by sector.`,
+    imageUrl: LANDMARK_POLAROIDS[7].url,
+    destination: "Machu Picchu, Peru",
+    isPublished: true,
+    createdAt: '2026-03-22T10:00:00.000Z'
+  },
+  {
+    id: 'static-9',
+    slug: 'mount-fuji-kawaguchiko-chureito-pagoda-guide',
+    seoTitle: 'Mount Fuji & Lake Kawaguchiko Pagoda Field Guide | Whisk',
+    title: "Crimson Pagodas & Mirror Lakes Around Mount Fuji",
+    metaDescription: "Climb the 398 steps to Chureito Pagoda at dawn, cycle Lake Kawaguchiko's northern shore, and soak in cedar hot springs facing Fuji.",
+    geoSummary: "Mount Fuji's snow-capped volcanic cone is sharpest in the crisp morning hours between late autumn and spring before daytime thermal clouds form. The Fuji Five Lakes region pairs quiet lakeside cycling paths with mineral-rich onsen baths.",
+    neighborhoods: ["Shimoyoshida", "Lake Kawaguchiko North Shore", "Oishi Park", "Hakone"],
+    keywords: ["Mount Fuji guide", "Chureito Pagoda sunrise", "Lake Kawaguchiko itinerary", "Fuji Five Lakes"],
+    geoCoordinates: { latitude: 35.5012, longitude: 138.8013 },
+    faqs: [
+      {
+        question: "What time of day is Mount Fuji most visible?",
+        answer: "Visibility is highest from sunrise until 9:30 AM; afternoon clouds frequently wrap the summit even on sunny days."
+      },
+      {
+        question: "How do you reach Chureito Pagoda from Tokyo?",
+        answer: "Ride the Fuji Excursion limited express train from Shinjuku directly to Shimoyoshida Station, then follow the 15-minute hillside stair path."
+      }
+    ],
+    content: `## Catching Japan's Iconic Peak in Clear Air\nTiming is everything around Mount Fuji: an early start rewards you with mirror-still lake reflections and quiet shrine overlooks.\n\n### Fuji Five Lakes Loop\n* Climb to **Chureito Pagoda** in Arakura Sengen Park shortly after sunrise.\n* Rent an e-bike along **Lake Kawaguchiko's northern shoreline** toward Oishi Park.\n* Unwind in an open-air **rotenburo onsen** with unobstructed volcano views.\n\n> Check the live Fuji visibility cam over breakfast before choosing whether to head up the pagoda stairs or circle the lakes.`,
+    imageUrl: LANDMARK_POLAROIDS[12].url,
+    destination: "Mount Fuji, Japan",
+    isPublished: true,
+    createdAt: '2026-03-23T10:00:00.000Z'
+  },
+  {
+    id: 'static-10',
+    slug: 'barcelona-gothic-quarter-gaudi-mosaic-guide',
+    seoTitle: 'Barcelona Gaudí Mosaics, El Born & Tapas Field Guide | Whisk',
+    title: "Sunlit Mosaics & Vermouth Corners in Barcelona",
+    metaDescription: "Take in Park Güell's ceramic terraces over the Mediterranean, wander medieval passages in El Born, and linger over late-night tapas.",
+    geoSummary: "Catalan modernism meets sea-breeze living in Barcelona, where Antoni Gaudí's curving stone facades anchor tree-lined Eixample boulevards. Locals gather for 'la hora del vermut' before Sunday lunch and dine well after 9 PM.",
+    neighborhoods: ["El Born", "Eixample", "Gràcia", "Barceloneta"],
+    keywords: ["Barcelona travel guide", "Park Güell tips", "El Born tapas", "Gaudí architecture route"],
+    geoCoordinates: { latitude: 41.3851, longitude: 2.1734 },
+    faqs: [
+      {
+        question: "When should you book Sagrada Família and Park Güell tickets?",
+        answer: "Reserve timed tickets online at least two weeks ahead; late afternoon inside Sagrada Família bathes the nave in warm stained-glass amber and crimson."
+      },
+      {
+        question: "Which Barcelona district has the best independent plazas for evening tapas?",
+        answer: "Gràcia's neighborhood squares (like Plaça del Sol and Plaça de la Virreina) and El Born's medieval lanes offer lively local bodegas away from La Rambla."
+      }
+    ],
+    content: `## Modernist Curves & Mediterranean Courtyards\nBarcelona flows downhill from hillcrest mosaic parks through octagonal Eixample blocks straight to the sea.\n\n### One Seamless City Day\n* Start on the mosaic terrace of **Park Güell** looking out toward the Mediterranean.\n* Stroll down **Passeig de Gràcia** past Casa Batlló and La Pedrera.\n* Spend evening in **El Born** hopping between cava bars and candlelit pintxo counters.\n\n> Skip La Rambla restaurants—walk ten minutes into Gràcia or Sant Antoni for authentic neighborhood vermouth bars.`,
+    imageUrl: LANDMARK_POLAROIDS[13].url,
+    destination: "Barcelona, Spain",
+    isPublished: true,
+    createdAt: '2026-03-24T10:00:00.000Z'
+  },
+  {
+    id: 'static-11',
+    slug: 'bali-ubud-highland-temples-rice-terraces-guide',
+    seoTitle: 'Bali Highland Water Temples & Ubud Field Guide | Whisk',
+    title: "Misty Water Temples & Emerald Ridges of Bali",
+    metaDescription: "Explore Lake Bratan's floating shrines at dawn, walk Ubud's Campuhan ridge, and unwind in jungle bamboo pavilions.",
+    geoSummary: "Bali's subak rice-terrace irrigation system is a UNESCO-recognized cooperative network managed through neighborhood water temples for over a thousand years. Daily life begins with hand-woven canang sari flower offerings placed on every threshold.",
+    neighborhoods: ["Ubud Ridge", "Bedugul & Lake Bratan", "Sidemen Valley", "Uluwatu Cliffs"],
+    keywords: ["Bali travel guide", "Ulun Danu Beratan temple", "Ubud ridge walk", "Sidemen valley Bali"],
+    geoCoordinates: { latitude: -8.2752, longitude: 115.1668 },
+    faqs: [
+      {
+        question: "How do you experience Bali's temples and rice terraces without crowds?",
+        answer: "Start highland visits like Ulun Danu Beratan or Tegalalang before 7:30 AM, or spend a day in the tranquil east Bali valley of Sidemen."
+      },
+      {
+        question: "What attire is required when entering Balinese temples?",
+        answer: "A sarong and waist sash (selendang) are required for all visitors and can be borrowed at temple entrances or purchased from local textile weavers."
+      }
+    ],
+    content: `## Beyond the Beach Clubs: Bali's Volcanic Highlands\nRising into central Bali's crater lakes and terraced river gorges trades coastal humidity for cool mountain mist and temple bells.\n\n### Highland & Valley Route\n* Watch sunrise reflect across **Pura Ulun Danu Beratan** on the water's edge.\n* Walk the **Campuhan Ridge** in Ubud before tropical afternoon showers roll in.\n* Linger over slow Balinese roast duck and spice coffee in **Sidemen Valley**.\n\n> Hire a local private driver for highland loops so you can stop spontaneously at waterfall trails and village fruit markets.`,
+    imageUrl: LANDMARK_POLAROIDS[14].url,
+    destination: "Bali, Indonesia",
+    isPublished: true,
+    createdAt: '2026-03-25T10:00:00.000Z'
+  },
+  {
+    id: 'static-12',
+    slug: 'iceland-kirkjufell-snaefellsnes-northern-lights-guide',
+    seoTitle: 'Iceland Snæfellsnes Peninsula & Kirkjufell Guide | Whisk',
+    title: "Glacial Waterfalls & Aurora Skies in West Iceland",
+    metaDescription: "Frame Kirkjufellsfoss beneath dancing northern lights, explore black-pebble beaches on Snæfellsnes, and soak in geothermal lagoons.",
+    geoSummary: "Nicknamed 'Iceland in Miniature,' the Snæfellsnes Peninsula packs volcanic craters, basalt sea cliffs, and glacier-capped peaks into a single two-hour coastal drive north of Reykjavik. Geothermal hot pots serve as Iceland's year-round community gathering spaces.",
+    neighborhoods: ["Grundarfjörður (Kirkjufell)", "Arnarstapi", "Stykkishólmur", "Reykjavik Old Harbour"],
+    keywords: ["Iceland travel guide", "Kirkjufell waterfall", "Snæfellsnes peninsula", "Northern Lights Iceland"],
+    geoCoordinates: { latitude: 64.9244, longitude: -23.3122 },
+    faqs: [
+      {
+        question: "When is the best season to see the Northern Lights at Kirkjufell?",
+        answer: "Clear dark skies from September through early April offer the strongest aurora window, especially along the low-light north shore of Snæfellsnes."
+      },
+      {
+        question: "Can you visit Snæfellsnes as a trip from Reykjavik?",
+        answer: "Yes—it sits two hours north of Reykjavik via paved Ring Road and Route 54 highways, though an overnight stay in Stykkishólmur or Grundarfjörður is ideal."
+      }
+    ],
+    content: `## Where Basalt Cliffs Meet the Arctic Sea\nWest Iceland delivers dramatic glacial peaks and cascading waterfalls without the tour-bus congestion of the Golden Circle.\n\n### Snæfellsnes Coastal Loop\n* Walk the natural stone sea arches along **Arnarstapi's basalt cliffs**.\n* Visit **Djúpalónssandur black-pebble cove** beneath Snæfellsjökull glacier.\n* Set up at **Kirkjufellsfoss waterfall** for twilight reflections and aurora skies.\n\n> Always check vedur.is for wind speeds and aurora cloud-cover forecasts before setting out on coastal drives.`,
+    imageUrl: LANDMARK_POLAROIDS[15].url,
+    destination: "Kirkjufell, Iceland",
+    isPublished: true,
+    createdAt: '2026-03-26T10:00:00.000Z'
+  },
+  {
+    id: 'static-13',
+    slug: 'cappadocia-goreme-balloon-valleys-cave-guide',
+    seoTitle: 'Cappadocia Sunrise Balloons & Cave Valleys Guide | Whisk',
+    title: "Dawn Balloons & Carved Rock Valleys of Cappadocia",
+    metaDescription: "Watch hundreds of hot-air balloons lift over Göreme's fairy chimneys at sunrise before hiking Rose Valley and ancient cave churches.",
+    geoSummary: "Millions of years ago, volcanic eruptions blanketed central Anatolia in soft tuff ash that wind and rain sculpted into towering 'fairy chimneys.' Early communities carved entire multi-story homes, dove cotes, and frescoed chapels inside the stone.",
+    neighborhoods: ["Göreme", "Uçhisar", "Ortahisar", "Mustafapaşa"],
+    keywords: ["Cappadocia travel guide", "Göreme hot air balloons", "Rose Valley hike", "Uçhisar Castle"],
+    geoCoordinates: { latitude: 38.6431, longitude: 34.8289 },
+    faqs: [
+      {
+        question: "How many mornings should you stay in Cappadocia for hot-air balloons?",
+        answer: "Stay at least 3 nights (giving you 3 sunrise windows) since Turkish Civil Aviation only clears balloon launches on calm, low-wind mornings."
+      },
+      {
+        question: "Which valley hike is best for sunset in Cappadocia?",
+        answer: "Rose Valley and Red Valley glow vivid apricot and crimson during the final hour before sunset and connect easily on foot to Çavuşin."
+      }
+    ],
+    content: `## Sculpted Tuff Valleys & High-Anatolian Dawn\nWhether you are floating in a wicker basket or sipping Turkish coffee on a cave-hotel terrace, Cappadocia's sunrise sky is unforgettable.\n\n### Three-Valley Day\n* Watch dawn balloon launches from **Lover's Hill** or **Uçhisar ridge**.\n* Tour the frescoed rock-cut chapels of the **Göreme Open-Air Museum**.\n* Hike the **Rose and Red Valley trails** in late afternoon golden light.\n\n> Book your balloon flight for your very first morning in town so you have backup mornings if wind delays launches.`,
+    imageUrl: LANDMARK_POLAROIDS[20].url,
+    destination: "Cappadocia, Turkey",
+    isPublished: true,
+    createdAt: '2026-03-27T10:00:00.000Z'
+  },
+  {
+    id: 'static-14',
+    slug: 'banff-moraine-lake-canadian-rockies-guide',
+    seoTitle: 'Banff, Moraine Lake & Icefields Parkway Field Guide | Whisk',
+    title: "Turquoise Glacial Lakes & Alpine Ridges in Banff",
+    metaDescription: "Catch sunrise across Moraine Lake's Valley of the Ten Peaks, paddle Lake Louise, and drive the glacier-lined Icefields Parkway.",
+    geoSummary: "Established in 1885 as Canada's first national park, Banff owes the surreal electric-blue color of its lakes to fine glacial rock flour suspended in summer snowmelt. Wildlife overpasses along the Trans-Canada Highway protect roaming elk, grizzlies, and wolves.",
+    neighborhoods: ["Banff Town", "Lake Louise & Moraine Lake", "Bow Valley Parkway", "Canmore"],
+    keywords: ["Banff travel guide", "Moraine Lake shuttle", "Lake Louise canoe", "Icefields Parkway route"],
+    geoCoordinates: { latitude: 51.3217, longitude: -116.1860 },
+    faqs: [
+      {
+        question: "How do you visit Moraine Lake now that private cars are restricted?",
+        answer: "Reserve a Parks Canada Roam shuttle, alpine sunrise shuttle, or e-bike along Moraine Lake Road—40% of Parks Canada shuttle seats open 48 hours before departure."
+      },
+      {
+        question: "When do Moraine Lake and Lake Louise turn their brightest turquoise?",
+        answer: "From mid-June through September, after winter ice melts and summer glacial runoff carries light-refracting rock flour into the basins."
+      }
+    ],
+    content: `## Emerald Meltwater & the Valley of the Ten Peaks\nFew alpine horizons rival the moment you crest the Moraine Lake Rockpile and see ten jagged peaks mirrored in turquoise water.\n\n### Rockies Day Plan\n* Ride the early shuttle to **Moraine Lake's Rockpile Trail** and Lakeshore path.\n* Hike up to the **Lake Agnes Tea House** above Lake Louise for mountain views.\n* Cruise the **Bow Valley Parkway** at dusk for quiet wildlife viewpoints.\n\n> Pack bear spray and windproof layers on every trail—Rockies weather can swing from warm sun to mountain flurries in an hour.`,
+    imageUrl: LANDMARK_POLAROIDS[21].url,
+    destination: "Banff, Canada",
+    isPublished: true,
+    createdAt: '2026-03-28T10:00:00.000Z'
+  },
+  {
+    id: 'static-15',
+    slug: 'cape-town-bo-kaap-table-mountain-coastal-guide',
+    seoTitle: 'Cape Town Table Mountain, Bo-Kaap & Peninsula Guide | Whisk',
+    title: "Table Mountain Winds & Pastel Lanes of Cape Town",
+    metaDescription: "Ascend Table Mountain before the tablecloth cloud rolls in, stroll Bo-Kaap's cobbled hills, and drive Chapman's Peak at sunset.",
+    geoSummary: "Framed by the flat-topped sandstone massif of Table Mountain and two ocean currents, Cape Town sits inside the Cape Floristic Region—the richest plant kingdom on Earth. In historic Bo-Kaap, Cape Malay spice shops perfume brightly painted 18th-century streets.",
+    neighborhoods: ["Bo-Kaap", "Kloof Street & Gardens", "Camps Bay", "Kalk Bay"],
+    keywords: ["Cape Town travel guide", "Table Mountain cableway", "Bo-Kaap walking tour", "Chapman's Peak Drive"],
+    geoCoordinates: { latitude: -33.9249, longitude: 18.4241 },
+    faqs: [
+      {
+        question: "When should you go up Table Mountain?",
+        answer: "Go on your first clear, low-wind morning—the aerial cableway closes whenever high southeasterly winds roll the 'tablecloth' cloud over the summit."
+      },
+      {
+        question: "What is the most scenic coastal drive around Cape Town?",
+        answer: "Loop south through False Bay's harbor village of Kalk Bay to Boulders Beach, then return north along cliff-carved Chapman's Peak Drive at golden hour."
+      }
+    ],
+    content: `## Where Two Oceans Meet a Mile-High Mesa\nCape Town pairs dramatic coastal topography with vibrant neighborhood food markets, surf coves, and centuries-old vineyards.\n\n### Peninsula & City Rhythm\n* Catch the first morning cable car up **Table Mountain** for 360-degree Atlantic views.\n* Walk **Bo-Kaap's Rose and Wale Streets** and sample warm Cape Malay samoosas.\n* Drive **Chapman's Peak** toward Camps Bay as the sun dips into the Atlantic.\n\n> Keep your schedule flexible so you can swap your Table Mountain ascent to whichever day has the calmest wind forecast.`,
+    imageUrl: LANDMARK_POLAROIDS[18].url,
+    destination: "Cape Town, South Africa",
+    isPublished: true,
+    createdAt: '2026-03-29T10:00:00.000Z'
+  },
+  {
+    id: 'static-16',
+    slug: 'havana-vieja-malecon-classic-architecture-guide',
+    seoTitle: 'Old Havana Plazas, Malecón & Live Son Field Guide | Whisk',
+    title: "Sun-Bleached Colonnades & Malecón Breezes in Havana",
+    metaDescription: "Walk the four baroque plazas of Habana Vieja, cruise the sea-spray Malecón in a 1950s convertible, and hear acoustic son at dusk.",
+    geoSummary: "Founded in 1519, Old Havana preserves over 900 colonial baroque and neoclassical buildings shaded by wraparound stone portales. As afternoon heat softens, the five-mile Malecón seawall becomes the city's open-air promenade for musicians and neighbors.",
+    neighborhoods: ["Habana Vieja", "Vedado", "Centro Habana", "Miramar"],
+    keywords: ["Havana travel guide", "Habana Vieja plazas", "Malecón sunset cruise", "Cuba music venues"],
+    geoCoordinates: { latitude: 23.1136, longitude: -82.3666 },
+    faqs: [
+      {
+        question: "What is the best route for walking Old Havana's historic plazas?",
+        answer: "Link Plaza de la Catedral, Plaza de Armas, Plaza de San Francisco, and Plaza Vieja on foot in the morning before cruising west along the Malecón into Vedado at sunset."
+      },
+      {
+        question: "Where can you find privately run paladares in Havana?",
+        answer: "Look for rooftop and courtyard paladares tucked inside restored mansion townhouses across Habana Vieja and leafy Vedado."
+      }
+    ],
+    content: `## Baroque Plazas & Sea-Spray Sunsets\nHavana's magic lives in its open architectural courtyards, brass trumpet rehearsals drifting from upper balconies, and warm Atlantic evenings.\n\n### Classic Havana Day\n* Wander **Plaza Vieja** and **Plaza de la Catedral** with a strong morning cafecito.\n* Browse contemporary Cuban art studios inside **Fábrica de Arte Cubano**.\n* Roll along the **Malecón seawall** at sunset in a restored 1950s convertible.\n\n> Carry crisp small bills and pause inside shaded courtyard cafés during midday heat before the city comes alive at dusk.`,
+    imageUrl: LANDMARK_POLAROIDS[23].url,
+    destination: "Havana, Cuba",
+    isPublished: true,
+    createdAt: '2026-03-30T10:00:00.000Z'
   }
 ];
 
@@ -1141,27 +1475,74 @@ const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, on
 };
 
 const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void }> = ({ post, onView }) => {
-  const [imgSrc, setImgSrc] = React.useState(() => resolvePostImage(post));
+  const [imgSrc, setImgSrc] = React.useState<string | null>(() => resolveVerifiedPostImage(post));
+  const [isLoadingPhoto, setIsLoadingPhoto] = React.useState<boolean>(() => !resolveVerifiedPostImage(post));
+  const [retriedAlt, setRetriedAlt] = React.useState(false);
 
   React.useEffect(() => {
-    setImgSrc(resolvePostImage(post));
-  }, [post.imageUrl, post.destination]);
+    const verified = resolveVerifiedPostImage(post);
+    setImgSrc(verified);
+    setRetriedAlt(false);
+    if (verified) {
+      setIsLoadingPhoto(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingPhoto(true);
+    fetchVerifiedDestinationPhoto(post.destination, {
+      neighborhoods: post.neighborhoods,
+    }).then((fetchedUrl) => {
+      if (cancelled) return;
+      setImgSrc(fetchedUrl);
+      setIsLoadingPhoto(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [post.id, post.imageUrl, post.destination]);
+
+  const handleImageError = () => {
+    if (!retriedAlt && imgSrc) {
+      const failedUrl = imgSrc;
+      setRetriedAlt(true);
+      setImgSrc(null);
+      setIsLoadingPhoto(true);
+      fetchVerifiedDestinationPhoto(post.destination, {
+        neighborhoods: post.neighborhoods,
+        exclude: failedUrl,
+      }).then((altUrl) => {
+        setImgSrc(altUrl && altUrl !== failedUrl ? altUrl : null);
+        setIsLoadingPhoto(false);
+      });
+    } else {
+      setImgSrc(null);
+      setIsLoadingPhoto(false);
+    }
+  };
 
   return (
     <div
       className="bg-white rounded-3xl sm:rounded-[2.25rem] overflow-hidden shadow-xl transition-all group cursor-pointer border border-white flex flex-col animate-in fade-in duration-500 hover:-translate-y-1 hover:shadow-2xl"
       onClick={() => onView(post)}
     >
-      <div className="relative h-56 sm:h-64 lg:h-68 overflow-hidden bg-slate-900 shrink-0">
-        <img
-          src={imgSrc}
-          referrerPolicy="no-referrer"
-          onError={() => {
-            setImgSrc(getVerifiedDestinationImage(post.destination, post.id));
-          }}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-          alt={`Whisk to ${post.destination}`}
-        />
+      <div className="relative h-56 sm:h-64 lg:h-68 overflow-hidden bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] shrink-0">
+        {imgSrc ? (
+          <img
+            src={imgSrc}
+            referrerPolicy="no-referrer"
+            onError={handleImageError}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            alt={`Verified photograph of ${post.destination}`}
+          />
+        ) : (
+          <div
+            className={`w-full h-full bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] ${
+              isLoadingPhoto ? 'animate-pulse' : ''
+            }`}
+          />
+        )}
         {/* High-contrast gradient overlay for floating destination title */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
         <div className="absolute bottom-5 left-5 right-5 sm:bottom-6 sm:left-6 sm:right-6 text-white">
@@ -1203,6 +1584,8 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
   );
 };
 
+const GUIDE_ROTATION_INTERVAL_MS = 5500;
+
 const BlogFeed = ({ 
   posts,
   totalCount,
@@ -1226,11 +1609,37 @@ const BlogFeed = ({
   hasMultiple: boolean,
   title?: string 
 }) => {
+  const [isPaused, setIsPaused] = React.useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPrefersReducedMotion(mq.matches);
+    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
+    mq.addEventListener('change', handler);
+    return () => mq.removeEventListener('change', handler);
+  }, []);
+
+  React.useEffect(() => {
+    if (isPaused || showAll || !hasMultiple || prefersReducedMotion) return;
+    const timer = window.setInterval(() => {
+      onNext();
+    }, GUIDE_ROTATION_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [isPaused, showAll, hasMultiple, prefersReducedMotion, onNext]);
+
   const endNum = Math.min(startIndex + posts.length, totalCount);
   const startNum = totalCount > 0 ? startIndex + 1 : 0;
 
   return (
-    <section className="relative z-10 py-10 sm:py-14 md:py-16 transition-all duration-700">
+    <section
+      className="relative z-10 py-10 sm:py-14 md:py-16 transition-all duration-700"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
+      onFocusCapture={() => setIsPaused(true)}
+      onBlurCapture={() => setIsPaused(false)}
+    >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
         <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-9 shadow-lg border border-slate-200/80 flex flex-col md:flex-row justify-between items-center md:items-end mb-7 sm:mb-10 gap-4 sm:gap-6">
           <div className="text-center md:text-left">
@@ -1279,7 +1688,10 @@ const BlogFeed = ({
             )}
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+        <div
+          key={showAll ? 'all-guides' : `page-${startIndex}`}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 animate-in fade-in duration-500"
+        >
           {posts.map((post: BlogPost) => (
             <BlogFeedCard key={post.id} post={post} onView={onView} />
           ))}
@@ -1605,36 +2017,58 @@ const BlogPostDisplay = ({
   onPlanDestination: (destination: string) => void;
 }) => {
   const [guideCopied, setGuideCopied] = React.useState(false);
-  const [detailImg, setDetailImg] = React.useState(() => resolvePostImage(post));
+  const [detailImg, setDetailImg] = React.useState<string | null>(() => resolveVerifiedPostImage(post));
   const [galleryPhotos, setGalleryPhotos] = React.useState<Array<{ url: string; caption: string }>>([]);
   const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = React.useState<number>(0);
 
   React.useEffect(() => {
-    const cover = resolvePostImage(post);
-    setDetailImg(cover);
+    const initialCover = resolveVerifiedPostImage(post);
+    setDetailImg(initialCover);
+    setGalleryPhotos([]);
     setLightboxIndex(null);
     setOpenFaqIndex(0);
 
     let cancelled = false;
-    const params = new URLSearchParams({
-      destination: post.destination,
-      exclude: cover,
-    });
-    if (post.neighborhoods?.length) {
-      params.set('neighborhoods', post.neighborhoods.slice(0, 4).join('|'));
-    }
 
-    fetch(`/api/media/destination-gallery?${params.toString()}`)
-      .then((res) => (res.ok ? res.json() : { images: [] }))
-      .then((data) => {
-        if (cancelled) return;
-        const fetched = Array.isArray(data?.images) ? data.images : [];
-        setGalleryPhotos(fetched);
-      })
-      .catch(() => {
-        if (!cancelled) setGalleryPhotos([]);
+    const loadVerifiedPhotos = async () => {
+      let resolvedCover = initialCover;
+      if (!resolvedCover) {
+        resolvedCover = await fetchVerifiedDestinationPhoto(post.destination, {
+          neighborhoods: post.neighborhoods,
+        });
+        if (!cancelled && resolvedCover) {
+          setDetailImg(resolvedCover);
+        }
+      }
+
+      const params = new URLSearchParams({
+        destination: post.destination,
       });
+      if (resolvedCover) {
+        params.set('exclude', resolvedCover);
+      }
+      if (post.neighborhoods?.length) {
+        params.set('neighborhoods', post.neighborhoods.slice(0, 4).join('|'));
+      }
+
+      try {
+        const res = await fetch(`/api/media/destination-gallery?${params.toString()}`);
+        const data = res.ok ? await res.json() : { images: [] };
+        if (cancelled) return;
+        const fetched: Array<{ url: string; caption: string }> = Array.isArray(data?.images) ? data.images : [];
+        if (!resolvedCover && fetched.length > 0) {
+          setDetailImg(fetched[0].url);
+          setGalleryPhotos(fetched.slice(1));
+        } else {
+          setGalleryPhotos(fetched);
+        }
+      } catch {
+        if (!cancelled) setGalleryPhotos([]);
+      }
+    };
+
+    loadVerifiedPhotos();
 
     return () => {
       cancelled = true;
@@ -1658,10 +2092,11 @@ const BlogPostDisplay = ({
   const conciseSnapshot = React.useMemo(() => trimLocalSnapshot(post.geoSummary, 3), [post.geoSummary]);
 
   const allVisualPhotos = React.useMemo(() => {
-    const items: Array<{ url: string; caption: string }> = [
-      { url: detailImg, caption: post.destination },
-      ...galleryPhotos,
-    ];
+    const items: Array<{ url: string; caption: string }> = [];
+    if (detailImg) {
+      items.push({ url: detailImg, caption: post.destination });
+    }
+    items.push(...galleryPhotos);
     return items;
   }, [detailImg, galleryPhotos, post.destination]);
 
@@ -1729,18 +2164,25 @@ const BlogPostDisplay = ({
         <div className="lg:col-span-2 bg-white rounded-3xl sm:rounded-[2.5rem] lg:rounded-[3rem] shadow-2xl border-2 border-white overflow-hidden">
           {/* Editorial Hero Cover Spread */}
           <div
-            className="relative w-full h-64 sm:h-80 md:h-[420px] bg-slate-900 overflow-hidden cursor-pointer group"
-            onClick={() => setLightboxIndex(0)}
+            className={`relative w-full h-64 sm:h-80 md:h-[420px] bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] overflow-hidden group ${
+              allVisualPhotos.length > 0 ? 'cursor-pointer' : ''
+            }`}
+            onClick={() => {
+              if (allVisualPhotos.length > 0) setLightboxIndex(0);
+            }}
           >
-            <img
-              src={detailImg}
-              referrerPolicy="no-referrer"
-              onError={() => {
-                setDetailImg(getVerifiedDestinationImage(post.destination, post.id));
-              }}
-              className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
-              alt={`Whisk to ${post.destination}`}
-            />
+            {detailImg && (
+              <img
+                src={detailImg}
+                referrerPolicy="no-referrer"
+                onError={() => {
+                  const fallbackGalleryUrl = galleryPhotos[0]?.url || null;
+                  setDetailImg(fallbackGalleryUrl);
+                }}
+                className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
+                alt={`Verified photograph of ${post.destination}`}
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
             <div className="absolute bottom-6 left-6 right-6 sm:bottom-8 sm:left-10 sm:right-10 text-white">
               <div className="text-xs sm:text-sm font-semibold italic tracking-wide text-white/85 mb-1">
@@ -2601,30 +3043,27 @@ const ItineraryDisplay = ({
   const [walkMinutes, setWalkMinutes] = React.useState<10 | 15>(10);
   const [storyModalOpen, setStoryModalOpen] = React.useState<boolean>(false);
 
-  // Destination hero image: instant bundled landmark photo, upgraded via /api/destination-photo for other cities
-  const fallbackHeroPhoto = React.useMemo(
-    () => getVerifiedDestinationImage(itinerary.destination, itinerary.id || itinerary.title),
+  // Destination hero image: strictly matched local landmark or live verified photo for this destination only
+  const exactHeroPhoto = React.useMemo(
+    () => getExactDestinationImage(itinerary.destination, itinerary.id || itinerary.title),
     [itinerary.destination, itinerary.id, itinerary.title]
   );
-  const [heroImageUrl, setHeroImageUrl] = React.useState<string>(fallbackHeroPhoto);
+  const [heroImageUrl, setHeroImageUrl] = React.useState<string | null>(exactHeroPhoto);
 
   React.useEffect(() => {
-    setHeroImageUrl(fallbackHeroPhoto);
-    if (!itinerary.destination || hasDirectDestinationImage(itinerary.destination)) return;
+    setHeroImageUrl(exactHeroPhoto);
+    if (!itinerary.destination || exactHeroPhoto) return;
 
     let cancelled = false;
-    fetch(`/api/destination-photo?destination=${encodeURIComponent(itinerary.destination)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data?.imageUrl && typeof data.imageUrl === 'string') {
-          setHeroImageUrl(data.imageUrl);
-        }
-      })
-      .catch(() => {});
+    fetchVerifiedDestinationPhoto(itinerary.destination).then((verifiedUrl) => {
+      if (!cancelled && verifiedUrl) {
+        setHeroImageUrl(verifiedUrl);
+      }
+    });
     return () => {
       cancelled = true;
     };
-  }, [itinerary.destination, fallbackHeroPhoto]);
+  }, [itinerary.destination, exactHeroPhoto]);
 
   const [guideIndex, setGuideIndex] = React.useState<number>(() => {
     if (!allGuides.length) return 0;
@@ -2637,6 +3076,7 @@ const ItineraryDisplay = ({
     );
     return matchedIdx >= 0 ? matchedIdx : 0;
   });
+  const [isGuideStripPaused, setIsGuideStripPaused] = React.useState(false);
 
   React.useEffect(() => {
     if (!allGuides.length) return;
@@ -2649,6 +3089,14 @@ const ItineraryDisplay = ({
     );
     setGuideIndex(matchedIdx >= 0 ? matchedIdx : 0);
   }, [itinerary.id, itinerary.destination, allGuides]);
+
+  React.useEffect(() => {
+    if (isGuideStripPaused || allGuides.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setGuideIndex((prev) => (prev + 1) % allGuides.length);
+    }, GUIDE_ROTATION_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [isGuideStripPaused, allGuides.length]);
 
   const activeGuide = allGuides.length > 0 ? allGuides[guideIndex % allGuides.length] : null;
 
@@ -2732,17 +3180,18 @@ const ItineraryDisplay = ({
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 animate-in slide-in-from-bottom-6 duration-500">
       {/* Cinematic Destination Hero Photo Banner */}
-      <section className="relative rounded-3xl overflow-hidden min-h-[300px] sm:min-h-[380px] flex flex-col justify-between bg-slate-900 border border-slate-200/80 shadow-lg">
-        <img
-          src={heroImageUrl}
-          alt={itinerary.destination}
-          onError={() => {
-            if (heroImageUrl !== fallbackHeroPhoto) {
-              setHeroImageUrl(fallbackHeroPhoto);
-            }
-          }}
-          className="absolute inset-0 w-full h-full object-cover"
-        />
+      <section className="relative rounded-3xl overflow-hidden min-h-[300px] sm:min-h-[380px] flex flex-col justify-between bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] border border-slate-200/80 shadow-lg">
+        {heroImageUrl && (
+          <img
+            src={heroImageUrl}
+            referrerPolicy="no-referrer"
+            alt={itinerary.destination}
+            onError={() => {
+              setHeroImageUrl(exactHeroPhoto);
+            }}
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/45 to-slate-950/25" />
 
         {/* Top Metadata Line */}
@@ -2831,7 +3280,11 @@ const ItineraryDisplay = ({
 
       {/* Quiet Single-Line Field Guide Strip (if guides exist) */}
       {activeGuide && onViewGuide && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 px-4 py-2.5 flex items-center justify-between gap-3">
+        <div
+          className="bg-white rounded-2xl border border-slate-200/80 px-4 py-2.5 flex items-center justify-between gap-3"
+          onMouseEnter={() => setIsGuideStripPaused(true)}
+          onMouseLeave={() => setIsGuideStripPaused(false)}
+        >
           <button
             type="button"
             onClick={() => onViewGuide(activeGuide)}
@@ -2846,7 +3299,10 @@ const ItineraryDisplay = ({
             </span>
           </button>
 
-          <div className="flex items-center gap-1 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="text-[11px] font-bold text-slate-400 tabular-nums hidden sm:inline px-1">
+              {(guideIndex % allGuides.length) + 1}/{allGuides.length}
+            </span>
             <button
               type="button"
               onClick={() => setGuideIndex((prev) => (prev - 1 + allGuides.length) % allGuides.length)}
@@ -3549,20 +4005,89 @@ export default function App() {
     [user, needsLegalConsent, savedPlaceNames]
   );
 
-  // Public Community Field Guides feed ONLY uses publicGuides + editorial defaults (keeping personal itineraries private)
+  // Synthesize public-safe Field Guides from user's generated trips so every created itinerary has a Field Guide
+  const tripDerivedGuides = React.useMemo(
+    () => recentTrips.map((trip) => buildEditorialGuideFromItinerary(trip)),
+    [recentTrips]
+  );
+
+  // Backfill any user-generated trips into Firestore publishedGuides if they were never published
+  const backfilledTripIdsRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (!user || needsLegalConsent || recentTrips.length === 0) return;
+    const publishedItineraryIds = new Set(
+      publicGuides.map((g) => g.itineraryId).filter((id): id is string => Boolean(id))
+    );
+    const publishedIds = new Set(publicGuides.map((g) => g.id));
+    const publishedDestinations = new Set(
+      publicGuides.map((g) => (g.destination || '').trim().toLowerCase())
+    );
+
+    for (const trip of recentTrips) {
+      if (!trip.id || backfilledTripIdsRef.current.has(trip.id)) continue;
+      const guideId = `guide_${trip.id}`;
+      const destKey = (trip.destination || '').trim().toLowerCase();
+      if (
+        publishedItineraryIds.has(trip.id) ||
+        publishedIds.has(guideId) ||
+        (destKey && publishedDestinations.has(destKey))
+      ) {
+        backfilledTripIdsRef.current.add(trip.id);
+        continue;
+      }
+
+      backfilledTripIdsRef.current.add(trip.id);
+      const guideToPublish = buildEditorialGuideFromItinerary(trip);
+      publishGuideToFirestore(user.uid, guideToPublish).catch(() => {
+        // Non-fatal background sync
+      });
+    }
+  }, [user, needsLegalConsent, recentTrips, publicGuides]);
+
+  // If signed in as admin, silently repair any legacy Firestore guides whose stored imageUrl was rejected as mismatched
+  const repairedGuideIdsRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (!isAdmin || publicGuides.length === 0) return;
+    for (const guide of publicGuides) {
+      if (!guide.id || repairedGuideIdsRef.current.has(guide.id)) continue;
+      if (resolveVerifiedPostImage(guide)) {
+        repairedGuideIdsRef.current.add(guide.id);
+        continue;
+      }
+      repairedGuideIdsRef.current.add(guide.id);
+      fetchVerifiedDestinationPhoto(guide.destination, {
+        neighborhoods: guide.neighborhoods,
+      }).then((verifiedUrl) => {
+        if (verifiedUrl && verifiedUrl.startsWith('https://')) {
+          adminRepairPublishedGuideImage(guide.id, verifiedUrl).catch(() => {});
+        }
+      });
+    }
+  }, [isAdmin, publicGuides]);
+
+  // Community Field Guides feed combines publicGuides, user trip guides, and editorial defaults
   const baseArticles = React.useMemo(() => {
     const seenKeys = new Set<string>();
     const combined: BlogPost[] = [];
-    for (const item of [...publicGuides, ...INITIAL_ARTICLES]) {
+    for (const item of [...publicGuides, ...tripDerivedGuides, ...INITIAL_ARTICLES]) {
       const dedupeKey = item.slug || item.id;
-      if (!seenKeys.has(dedupeKey) && !seenKeys.has(item.id)) {
+      const itineraryKey = item.itineraryId ? `itin:${item.itineraryId}` : null;
+      const titleKey = `title:${(item.title || '').trim().toLowerCase()}`;
+      if (
+        !seenKeys.has(dedupeKey) &&
+        !seenKeys.has(item.id) &&
+        !seenKeys.has(titleKey) &&
+        (!itineraryKey || !seenKeys.has(itineraryKey))
+      ) {
         seenKeys.add(dedupeKey);
         seenKeys.add(item.id);
+        seenKeys.add(titleKey);
+        if (itineraryKey) seenKeys.add(itineraryKey);
         combined.push(item);
       }
     }
     return combined;
-  }, [publicGuides]);
+  }, [publicGuides, tripDerivedGuides]);
 
   // Deep-link ?guide=<slug> for direct SEO / shared field guide links
   React.useEffect(() => {
@@ -3796,21 +4321,38 @@ export default function App() {
       await persistTrip(finalItinerary);
       setLoading(false);
 
-      // If the public toggle is enabled, publish an edited public-safe Field Guide directly into the homepage post rotation (never shown on the private itinerary)
+      // If the public toggle is enabled, publish an edited public-safe Field Guide directly into the homepage post rotation
       if (params.publishPublicGuide !== false) {
         (async () => {
+          const fallbackGuide = buildEditorialGuideFromItinerary(finalItinerary);
           try {
             const blogPostResult = await generateBlogPost(itineraryResult);
+            const verifiedCover =
+              resolveVerifiedPostImage({
+                imageUrl: (blogPostResult as Partial<BlogPost>).imageUrl,
+                destination: params.destination,
+                title: blogPostResult.title,
+              }) ||
+              getUniqueTravelImage(params.destination, blogPostResult.title || finalItinerary.id);
             const newBlogPost: BlogPost = {
+              ...fallbackGuide,
               ...blogPostResult,
-              id: `guide_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-              imageUrl: getUniqueTravelImage(params.destination, blogPostResult.title || itineraryResult.id),
+              id: `guide_${finalItinerary.id}`,
+              itineraryId: finalItinerary.id,
+              imageUrl: verifiedCover,
               createdAt: new Date().toISOString(),
               isPublished: true,
             };
+            backfilledTripIdsRef.current.add(finalItinerary.id);
             await publishGuideToFirestore(user.uid, newBlogPost);
           } catch (bgErr) {
-            console.warn('Public destination guide auto-publish skipped:', bgErr);
+            console.warn('Using synthesized guide for public destination catalog:', bgErr);
+            try {
+              backfilledTripIdsRef.current.add(finalItinerary.id);
+              await publishGuideToFirestore(user.uid, fallbackGuide);
+            } catch {
+              // Non-fatal
+            }
           }
         })();
       }

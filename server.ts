@@ -2841,12 +2841,32 @@ function isSafeExternalHttpsUrl(rawUrl: string): boolean {
   }
 }
 
+function cleanWikimediaUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.hostname.endsWith('wikimedia.org') ||
+      parsed.hostname.endsWith('wikipedia.org')
+    ) {
+      parsed.search = '';
+      return parsed.toString();
+    }
+  } catch {
+    // Keep original if parsing fails
+  }
+  return rawUrl;
+}
+
 function isUsablePhotoUrl(url: string): boolean {
   if (!isSafeExternalHttpsUrl(url)) return false;
-  const lower = url.toLowerCase();
+  const lower = decodeURIComponent(url).toLowerCase();
   if (
     lower.endsWith('.svg') ||
     lower.includes('.svg?') ||
+    lower.includes('.svg/') ||
+    lower.endsWith('.tif') ||
+    lower.endsWith('.tiff') ||
+    lower.endsWith('.pdf') ||
     lower.endsWith('.ico') ||
     lower.includes('favicon') ||
     lower.includes('logo') ||
@@ -2855,16 +2875,76 @@ function isUsablePhotoUrl(url: string): boolean {
     lower.includes('placeholder') ||
     lower.includes('blank.gif') ||
     lower.includes('flag_of_') ||
+    lower.includes('flag ') ||
     lower.includes('coat_of_arms') ||
     lower.includes('locator_map') ||
+    lower.includes('location_map') ||
+    lower.includes('district_map') ||
+    lower.includes('relief_map') ||
     lower.includes('_map.') ||
+    lower.includes('_map_') ||
+    lower.includes('karte') ||
+    lower.includes('carte_') ||
     lower.includes('emblem') ||
     lower.includes('seal_of_') ||
-    lower.includes('diagram')
+    lower.includes('diagram') ||
+    lower.includes('signature') ||
+    lower.includes('portrait') ||
+    lower.includes('headshot') ||
+    lower.includes('census') ||
+    lower.includes('blueprint') ||
+    lower.includes('commons-logo')
   ) {
     return false;
   }
   return true;
+}
+
+const DESTINATION_TOKEN_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'from', 'near', 'around', 'city', 'town', 'region',
+  'area', 'state', 'province', 'district', 'county', 'island', 'islands', 'coast',
+  'beach', 'beaches', 'valley', 'mountain', 'mountains', 'national', 'park', 'lake',
+  'river', 'bay', 'harbor', 'harbour', 'north', 'south', 'east', 'west', 'central',
+  'upper', 'lower', 'new', 'old', 'saint', 'san', 'santa', 'los', 'las', 'del', 'de',
+  'la', 'le', 'les', 'el', 'al', 'of', 'in', 'on', 'at', 'by', 'to', 'usa', 'uk',
+  'united', 'states', 'kingdom', 'republic', 'historic', 'center', 'centre', 'quarter',
+  'market', 'artisan', 'scenic', 'loop', 'waterfront', 'streets', 'architecture',
+]);
+
+function extractDestinationRequiredTokens(destination: string, extra?: string): string[] {
+  const primaryPart = (destination || '').split(',')[0] || '';
+  const combined = `${primaryPart} ${extra || ''}`.toLowerCase();
+  const normalized = combined
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  const tokens = normalized
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 3 && !DESTINATION_TOKEN_STOPWORDS.has(t));
+
+  if (tokens.length > 0) {
+    return Array.from(new Set(tokens));
+  }
+
+  // Fallback to all words >= 3 chars from full destination if primary segment was only stopwords
+  return Array.from(
+    new Set(
+      (destination || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .split(/[^a-z0-9]+/)
+        .filter((t) => t.length >= 3)
+    )
+  );
+}
+
+function textMatchesRequiredTokens(text: string, requiredTokens?: string[]): boolean {
+  if (!requiredTokens || requiredTokens.length === 0) return true;
+  const hay = (text || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return requiredTokens.some((token) => hay.includes(token));
 }
 
 async function fetchWebsiteOgImage(websiteUrl?: string): Promise<string | undefined> {
@@ -2901,28 +2981,41 @@ async function fetchWebsiteOgImage(websiteUrl?: string): Promise<string | undefi
   return undefined;
 }
 
-async function searchWikipediaPhoto(searchQuery: string, usedUrls: Set<string>): Promise<string | undefined> {
-  if (!searchQuery.trim()) return undefined;
+async function fetchExactWikipediaPagePhoto(
+  pageTitle: string,
+  usedUrls: Set<string>,
+  requiredTokens?: string[]
+): Promise<string | undefined> {
+  const cleanTitle = pageTitle.trim();
+  if (!cleanTitle) return undefined;
   try {
-    const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
-      searchQuery
-    )}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=1280&format=json&origin=*`;
+    const url = `https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(
+      cleanTitle
+    )}&redirects=1&prop=pageimages|extracts&exintro=1&exchars=180&explaintext=1&piprop=thumbnail&pithumbsize=1280&format=json&origin=*`;
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(2800),
       headers: { 'User-Agent': 'WhiskTravel/1.0 (+https://whisk.travel)' },
     });
     if (!response.ok) return undefined;
     const data: any = await response.json();
     const pages = Object.values(data?.query?.pages || {}) as any[];
-    pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
     for (const page of pages) {
-      const thumb = page?.thumbnail?.source;
+      if (!page || page.missing !== undefined) continue;
+      const extract = String(page.extract || '').toLowerCase();
+      if (extract.includes('may refer to:') || extract.includes('can refer to:')) continue;
+      const titleText = String(page.title || '');
+      if (requiredTokens && requiredTokens.length > 0 && !textMatchesRequiredTokens(`${titleText} ${extract}`, requiredTokens)) {
+        continue;
+      }
+      const rawThumb = page?.thumbnail?.source;
       const width = page?.thumbnail?.width || 0;
       const height = page?.thumbnail?.height || 0;
+      if (typeof rawThumb !== 'string') continue;
+      const thumb = cleanWikimediaUrl(rawThumb);
       if (
-        typeof thumb === 'string' &&
         width >= 500 &&
-        height >= 300 &&
+        height >= 280 &&
+        width / Math.max(1, height) >= 0.85 &&
         isUsablePhotoUrl(thumb) &&
         !usedUrls.has(thumb)
       ) {
@@ -2935,14 +3028,18 @@ async function searchWikipediaPhoto(searchQuery: string, usedUrls: Set<string>):
   return undefined;
 }
 
-async function searchWikimediaCommonsPhoto(searchQuery: string, usedUrls: Set<string>): Promise<string | undefined> {
+async function searchWikipediaPhoto(
+  searchQuery: string,
+  usedUrls: Set<string>,
+  requiredTokens?: string[]
+): Promise<string | undefined> {
   if (!searchQuery.trim()) return undefined;
   try {
-    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-      `${searchQuery} filetype:bitmap`
-    )}&gsrlimit=8&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json&origin=*`;
+    const url = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+      searchQuery
+    )}&gsrlimit=8&prop=pageimages|extracts&exintro=1&exchars=160&explaintext=1&piprop=thumbnail&pithumbsize=1280&format=json&origin=*`;
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(2800),
       headers: { 'User-Agent': 'WhiskTravel/1.0 (+https://whisk.travel)' },
     });
     if (!response.ok) return undefined;
@@ -2950,16 +3047,74 @@ async function searchWikimediaCommonsPhoto(searchQuery: string, usedUrls: Set<st
     const pages = Object.values(data?.query?.pages || {}) as any[];
     pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
     for (const page of pages) {
+      const titleText = String(page?.title || '');
+      const extractText = String(page?.extract || '');
+      if (extractText.toLowerCase().includes('may refer to:')) continue;
+      if (requiredTokens && requiredTokens.length > 0) {
+        // Strictly verify the Wikipedia page title relates to this specific destination/neighborhood
+        if (!textMatchesRequiredTokens(titleText, requiredTokens)) {
+          continue;
+        }
+      }
+      const rawThumb = page?.thumbnail?.source;
+      const width = page?.thumbnail?.width || 0;
+      const height = page?.thumbnail?.height || 0;
+      if (typeof rawThumb !== 'string') continue;
+      const thumb = cleanWikimediaUrl(rawThumb);
+      if (
+        width >= 500 &&
+        height >= 280 &&
+        width / Math.max(1, height) >= 0.85 &&
+        isUsablePhotoUrl(thumb) &&
+        !usedUrls.has(thumb)
+      ) {
+        return thumb;
+      }
+    }
+  } catch {
+    // Non-fatal
+  }
+  return undefined;
+}
+
+async function searchWikimediaCommonsPhoto(
+  searchQuery: string,
+  usedUrls: Set<string>,
+  requiredTokens?: string[]
+): Promise<string | undefined> {
+  if (!searchQuery.trim()) return undefined;
+  try {
+    const url = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+      `${searchQuery} filetype:bitmap`
+    )}&gsrlimit=10&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json&origin=*`;
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(2800),
+      headers: { 'User-Agent': 'WhiskTravel/1.0 (+https://whisk.travel)' },
+    });
+    if (!response.ok) return undefined;
+    const data: any = await response.json();
+    const pages = Object.values(data?.query?.pages || {}) as any[];
+    pages.sort((a, b) => (a.index ?? 99) - (b.index ?? 99));
+    for (const page of pages) {
+      const fileTitle = String(page?.title || '');
       const info = page?.imageinfo?.[0];
-      const thumb = info?.thumburl || info?.url;
+      const rawThumb = info?.thumburl || info?.url;
       const mime = String(info?.mime || '');
       const width = info?.thumbwidth || info?.width || 0;
       const height = info?.thumbheight || info?.height || 0;
+      if (typeof rawThumb !== 'string') continue;
+      const thumb = cleanWikimediaUrl(rawThumb);
+      if (requiredTokens && requiredTokens.length > 0) {
+        // Strictly verify the Wikimedia Commons filename/title references the destination
+        if (!textMatchesRequiredTokens(`${fileTitle} ${decodeURIComponent(thumb)}`, requiredTokens)) {
+          continue;
+        }
+      }
       if (
-        typeof thumb === 'string' &&
         (mime === 'image/jpeg' || mime === 'image/webp' || mime === 'image/png') &&
         width >= 600 &&
-        height >= 350 &&
+        height >= 320 &&
+        width / Math.max(1, height) >= 0.85 &&
         isUsablePhotoUrl(thumb) &&
         !usedUrls.has(thumb)
       ) {
@@ -3015,26 +3170,87 @@ async function resolveVerifiedSpotPhoto(
 
 const destinationPhotoCache = new Map<string, { url: string | null; expiresAt: number }>();
 
+async function resolveVerifiedDestinationPhoto(
+  destination: string,
+  neighborhoods: string[] = [],
+  excludeUrl?: string
+): Promise<string | null> {
+  const raw = destination.trim();
+  if (!raw || raw.length > 140) return null;
+
+  const used = new Set<string>(excludeUrl ? [excludeUrl, cleanWikimediaUrl(excludeUrl)] : []);
+  const requiredTokens = extractDestinationRequiredTokens(raw);
+  const commaParts = raw.split(',').map((p) => p.trim()).filter(Boolean);
+  const primarySegment = commaParts[0] || raw;
+  const countryOrRegion = commaParts.slice(1).join(', ');
+  const subRegions = primarySegment
+    .split(/\s*(?:&|\/|\band\b)\s*/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 3);
+
+  // 1. Exact Wikipedia article lead image (human-curated & verified for that exact destination)
+  const exactTitles = Array.from(
+    new Set(
+      [
+        raw,
+        ...subRegions.map((sr) => (countryOrRegion ? `${sr}, ${countryOrRegion}` : sr)),
+        ...subRegions,
+        primarySegment,
+      ].filter(Boolean)
+    )
+  );
+
+  for (const title of exactTitles) {
+    const exactImg = await fetchExactWikipediaPagePhoto(title, used, requiredTokens);
+    if (exactImg) return exactImg;
+  }
+
+  // 2. Token-verified Wikipedia search (page title MUST match destination tokens)
+  const searchCandidates = Array.from(
+    new Set(
+      [
+        raw,
+        ...subRegions.map((sr) => (countryOrRegion ? `${sr} ${countryOrRegion}` : sr)),
+        ...neighborhoods.slice(0, 2).map((n) => `${n} ${subRegions[0] || primarySegment}`),
+      ].filter(Boolean)
+    )
+  );
+
+  for (const q of searchCandidates) {
+    const wikiImg = await searchWikipediaPhoto(q, used, requiredTokens);
+    if (wikiImg) return wikiImg;
+  }
+
+  // 3. Token-verified Wikimedia Commons photo (filename MUST reference this destination)
+  for (const sr of subRegions.length > 0 ? subRegions : [primarySegment]) {
+    const commonsImg =
+      (await searchWikimediaCommonsPhoto(`${sr} ${countryOrRegion} landscape`.trim(), used, requiredTokens)) ||
+      (await searchWikimediaCommonsPhoto(sr, used, requiredTokens));
+    if (commonsImg) return commonsImg;
+  }
+
+  return null;
+}
+
 app.get('/api/destination-photo', async (req, res) => {
   try {
     const raw = typeof req.query.destination === 'string' ? req.query.destination.trim() : '';
-    if (!raw || raw.length > 120) {
-      return res.json({ imageUrl: null });
+    const neighborhoodsRaw = typeof req.query.neighborhoods === 'string' ? req.query.neighborhoods.trim().slice(0, 240) : '';
+    const excludeUrl = typeof req.query.exclude === 'string' ? req.query.exclude.trim() : '';
+    if (!raw || raw.length > 140) {
+      return res.json({ imageUrl: null, verified: false });
     }
-    const cacheKey = raw.toLowerCase();
+    const neighborhoods = neighborhoodsRaw
+      ? neighborhoodsRaw.split('|').map((s) => s.trim()).filter(Boolean).slice(0, 3)
+      : [];
+
+    const cacheKey = `${raw.toLowerCase()}::${neighborhoods.join('|').toLowerCase()}::${excludeUrl}`;
     const cached = destinationPhotoCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
-      return res.json({ imageUrl: cached.url });
+      return res.json({ imageUrl: cached.url, verified: Boolean(cached.url) });
     }
 
-    const used = new Set<string>();
-    const cityOnly = raw.split(',')[0]?.trim() || raw;
-    let imageUrl =
-      (await searchWikipediaPhoto(`${raw} skyline landmark`, used)) ||
-      (await searchWikipediaPhoto(raw, used)) ||
-      (await searchWikimediaCommonsPhoto(`${cityOnly} city panorama`, used)) ||
-      (await searchWikipediaPhoto(cityOnly, used)) ||
-      null;
+    const imageUrl = await resolveVerifiedDestinationPhoto(raw, neighborhoods, excludeUrl);
 
     destinationPhotoCache.set(cacheKey, {
       url: imageUrl,
@@ -3045,9 +3261,9 @@ app.get('/api/destination-photo', async (req, res) => {
       if (oldestKey) destinationPhotoCache.delete(oldestKey);
     }
 
-    return res.json({ imageUrl });
+    return res.json({ imageUrl, verified: Boolean(imageUrl) });
   } catch {
-    return res.json({ imageUrl: null });
+    return res.json({ imageUrl: null, verified: false });
   }
 });
 
@@ -3303,7 +3519,7 @@ const destinationGalleryCache = new Map<string, { images: Array<{ url: string; c
 
 app.get('/api/media/destination-gallery', async (req, res) => {
   try {
-    const destination = typeof req.query.destination === 'string' ? req.query.destination.trim().slice(0, 120) : '';
+    const destination = typeof req.query.destination === 'string' ? req.query.destination.trim().slice(0, 140) : '';
     const neighborhoodsRaw = typeof req.query.neighborhoods === 'string' ? req.query.neighborhoods.trim().slice(0, 260) : '';
     const excludeUrl = typeof req.query.exclude === 'string' ? req.query.exclude.trim() : '';
 
@@ -3311,11 +3527,12 @@ app.get('/api/media/destination-gallery', async (req, res) => {
       return res.json({ images: [] });
     }
 
+    const cleanExclude = excludeUrl ? cleanWikimediaUrl(excludeUrl) : '';
     const cacheKey = `${destination.toLowerCase()}::${neighborhoodsRaw.toLowerCase()}`;
     const cached = destinationGalleryCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return res.json({
-        images: cached.images.filter((img) => img.url !== excludeUrl),
+        images: cached.images.filter((img) => img.url !== excludeUrl && img.url !== cleanExclude),
       });
     }
 
@@ -3323,23 +3540,60 @@ app.get('/api/media/destination-gallery', async (req, res) => {
       ? neighborhoodsRaw.split('|').map((s) => s.trim()).filter(Boolean).slice(0, 4)
       : [];
 
-    const city = destination.split(',')[0].trim();
-    const searchCandidates: Array<{ query: string; caption: string }> = [
-      ...neighborhoods.map((n) => ({ query: `${n} ${city}`, caption: `${n}, ${city}` })),
-      { query: `${destination} architecture street`, caption: `${city} Streets & Architecture` },
-      { query: `${destination} food market culture`, caption: `Local Life in ${city}` },
-      { query: `${destination} landscape sunset`, caption: `${destination}` },
-      { query: `${city} coastline mountains heritage`, caption: `Around ${city}` },
-    ];
+    const commaParts = destination.split(',').map((p) => p.trim()).filter(Boolean);
+    const primarySegment = commaParts[0] || destination;
+    const countryOrRegion = commaParts.slice(1).join(', ');
+    const subRegions = primarySegment
+      .split(/\s*(?:&|\/|\band\b)\s*/i)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 3);
+    const city = subRegions[0] || primarySegment;
+    const destRequiredTokens = extractDestinationRequiredTokens(destination);
 
-    const usedUrls = new Set<string>(excludeUrl ? [excludeUrl] : []);
+    const usedUrls = new Set<string>();
+    if (excludeUrl) usedUrls.add(excludeUrl);
+    if (cleanExclude) usedUrls.add(cleanExclude);
     const images: Array<{ url: string; caption: string }> = [];
 
-    for (const candidate of searchCandidates) {
+    // 1. Try verified exact Wikipedia pages for each named neighborhood or sub-region in this blog
+    for (const n of neighborhoods) {
       if (images.length >= 5) break;
+      const nTokens = extractDestinationRequiredTokens(`${n}, ${destination}`, n);
       const photo =
-        (await searchWikipediaPhoto(candidate.query, usedUrls)) ||
-        (await searchWikimediaCommonsPhoto(candidate.query, usedUrls));
+        (await fetchExactWikipediaPagePhoto(`${n}, ${city}`, usedUrls, nTokens)) ||
+        (await fetchExactWikipediaPagePhoto(n, usedUrls, nTokens)) ||
+        (await searchWikipediaPhoto(`${n} ${city}`, usedUrls, nTokens)) ||
+        (await searchWikimediaCommonsPhoto(`${n} ${city}`, usedUrls, nTokens));
+      if (photo && !usedUrls.has(photo)) {
+        usedUrls.add(photo);
+        images.push({ url: photo, caption: `${n}, ${city}` });
+      }
+    }
+
+    // 2. Try verified exact Wikipedia pages for secondary sub-regions (e.g. Central Otago)
+    for (const sr of subRegions) {
+      if (images.length >= 5) break;
+      const srTokens = extractDestinationRequiredTokens(sr);
+      const photo =
+        (await fetchExactWikipediaPagePhoto(countryOrRegion ? `${sr}, ${countryOrRegion}` : sr, usedUrls, srTokens)) ||
+        (await fetchExactWikipediaPagePhoto(sr, usedUrls, srTokens));
+      if (photo && !usedUrls.has(photo)) {
+        usedUrls.add(photo);
+        images.push({ url: photo, caption: sr });
+      }
+    }
+
+    // 3. Fill remaining gallery slots ONLY with strictly token-verified Commons photos of this exact destination
+    const verifiedCommonsQueries: Array<{ query: string; caption: string }> = [
+      { query: `${city} ${countryOrRegion} architecture`.trim(), caption: `${city} Streets & Architecture` },
+      { query: `${city} ${countryOrRegion} sunset view`.trim(), caption: `${city} Views` },
+      { query: `${city} ${countryOrRegion} landscape`.trim(), caption: `${destination}` },
+      { query: `${city} panorama`.trim(), caption: `Around ${city}` },
+    ];
+
+    for (const candidate of verifiedCommonsQueries) {
+      if (images.length >= 5) break;
+      const photo = await searchWikimediaCommonsPhoto(candidate.query, usedUrls, destRequiredTokens);
       if (photo && !usedUrls.has(photo)) {
         usedUrls.add(photo);
         images.push({ url: photo, caption: candidate.caption });
@@ -3360,33 +3614,98 @@ app.get('/api/media/destination-gallery', async (req, res) => {
 
 // Generate Public Editorial Destination Guide (edited search intel + 1-3 suggested spots, keeping all itinerary data & methodology private)
 app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
+  const payload = req.body || {};
+  if (!payload.destination) {
+    return res.status(400).json({ error: 'Destination is required' });
+  }
+
+  const destName = String(payload.destination).trim();
+  const cityOnly = destName.split(',')[0].trim() || destName;
+  const spotItems: Array<{ name: string; type: string }> = Array.isArray(payload.spotHints)
+    ? payload.spotHints
+        .filter((s: any) => s && typeof s.name === 'string' && s.name.trim())
+        .slice(0, 4)
+        .map((s: any) => ({ name: String(s.name).trim(), type: String(s.type || 'spot').trim() }))
+    : [];
+
+  const searchIntelNotes = Array.isArray(payload.searchIntel)
+    ? payload.searchIntel
+        .slice(0, 6)
+        .map((s: any) => (s?.title ? `${s.title}${s.snippet ? ` — ${s.snippet}` : ''}` : ''))
+        .filter(Boolean)
+        .join(' | ')
+    : '';
+
+  const spotHints = spotItems.map((s) => `${s.name} (${s.type})`).join(', ');
+
+  const geoCoordinates =
+    payload.geoCoordinates &&
+    typeof payload.geoCoordinates.latitude === 'number' &&
+    typeof payload.geoCoordinates.longitude === 'number'
+      ? payload.geoCoordinates
+      : extractCentroidCoordinates(payload);
+
+  const buildFallbackGuide = () => {
+    const fallbackSlug = toSeoSlug(`${cityOnly}-local-field-guide`);
+    generatedGuideSlugs.add(fallbackSlug);
+    const bulletLines =
+      spotItems.length > 0
+        ? spotItems.map((s) => `* **${s.name}:** A signature ${cityOnly} ${s.type} stop worth pacing into your route.`).join('\n')
+        : `* **Historic Core & Market Lanes:** Start early before mid-day crowds arrive.\n* **Neighborhood Café Stops:** Pause at independent corner counters for local specialties.\n* **Golden Hour Vistas:** Catch late-afternoon light along ${cityOnly}'s scenic overlooks.`;
+
+    return {
+      title: `${cityOnly} Field Guide: Neighborhood Rhythm & Local Corners`,
+      seoTitle: `${destName} Travel & Neighborhood Field Guide | Whisk`,
+      slug: fallbackSlug,
+      metaDescription: `Explore ${destName} with curated neighborhood walks, local dining corners, and practical timing tips from Whisk.`,
+      geoSummary: `${destName} rewards travelers who balance iconic landmarks with unhurried neighborhood streets and market rituals. Pacing mornings early and lingering over evening dining reveals the destination's best local rhythm.`,
+      content: `## Discovering the Rhythm of ${cityOnly}\nEvery visit to ${destName} comes alive when you step half a block off the main avenue and move at a neighborhood pace.\n\n### Highlights & Local Stops\n${bulletLines}\n\n> Start your morning walk 45 minutes before peak opening hours to experience ${cityOnly}'s architecture and cafés at their calmest.`,
+      keywords: [
+        `${cityOnly} travel guide`,
+        `${destName} itinerary`,
+        `best neighborhoods in ${cityOnly}`,
+        `${cityOnly} local tips`,
+        `things to do in ${cityOnly}`,
+      ],
+      neighborhoods: [
+        `${cityOnly} Historic Center`,
+        `Old Town & Market District`,
+        `Artisan Quarter`,
+      ],
+      faqs: [
+        {
+          question: `What is the best way to pace a visit to ${cityOnly}?`,
+          answer: `Cluster morning stops within a single walkable district, break for a relaxed lunch, and save scenic viewpoints for golden hour.`,
+        },
+        {
+          question: `When should you book popular dining and tours in ${destName}?`,
+          answer: `Reserve anchor evening tables and timed-entry tickets ahead of arrival while leaving mid-afternoon hours flexible for spontaneous exploration.`,
+        },
+      ],
+      alternateTravelerOptions: [
+        {
+          travelerType: 'For the Early Riser & Photographer',
+          place: `${cityOnly} Historic Waterfront & Old Quarter`,
+          pitch: `Walk the quietest landmark lanes right after sunrise before day-trippers arrive.`,
+        },
+        {
+          travelerType: 'For the Slow Culinary Explorer',
+          place: `${cityOnly} Evening Market & Wine Bars`,
+          pitch: `Trade daytime sightseeing for small-batch tastings and regional plates after dusk.`,
+        },
+      ],
+      geoCoordinates,
+      itineraryId: `editorial_${Date.now()}`,
+      destination: destName,
+    };
+  };
+
   try {
-    const payload = req.body || {};
-    if (!payload.destination) {
-      return res.status(400).json({ error: 'Destination is required' });
-    }
-
-    const searchIntelNotes = Array.isArray(payload.searchIntel)
-      ? payload.searchIntel
-          .slice(0, 6)
-          .map((s: any) => (s?.title ? `${s.title}${s.snippet ? ` — ${s.snippet}` : ''}` : ''))
-          .filter(Boolean)
-          .join(' | ')
-      : '';
-
-    const spotHints = Array.isArray(payload.spotHints)
-      ? payload.spotHints
-          .slice(0, 3)
-          .map((s: any) => (s?.name ? `${s.name} (${s.type || 'spot'})` : ''))
-          .filter(Boolean)
-          .join(', ')
-      : '';
-
-    const prompt = `Write a crisp, magazine-style public destination Field Guide for ${payload.destination} designed for visual, scannable reading (zero walls of text).
+    const prompt = `Write a crisp, magazine-style public destination Field Guide for ${destName} designed for visual, scannable reading (zero walls of text).
 
     Public Research Notes:
-    - Destination: ${payload.destination}
-    - Public Research Context: ${searchIntelNotes || payload.destination}
+    - Destination: ${destName}
+    - Public Research Context: ${searchIntelNotes || destName}
     - Optional Spot Ideas: ${spotHints || 'Use 1-3 authentic local places to eat, visit, or see'}
 
     Strict Privacy & Editorial Rules:
@@ -3394,13 +3713,13 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
     2. Voice: Understated, warm, Condé Nast Traveler editorial tone — zero corporate filler, zero hype, zero walls of text.
     3. SEO & GEO Metadata:
        - "seoTitle": Compelling search headline (45–60 characters).
-       - "metaDescription": 115–155 character editorial hook inviting readers to discover ${payload.destination}.
+       - "metaDescription": 115–155 character editorial hook inviting readers to discover ${destName}.
        - "slug": Lowercase hyphenated URL slug including destination.
        - "keywords": 5–7 natural destination travel phrases.
-       - "geoSummary" (Local Snapshot): STRICTLY 2 to 3 short, fascinating sentences (max 55 words total!) sharing genuine facts about ${payload.destination}'s local culture, people, culinary heritage, language, or daily rhythm. Never write a long paragraph.
-       - "neighborhoods": 3–5 distinct neighborhoods or districts in ${payload.destination}.
+       - "geoSummary" (Local Snapshot): STRICTLY 2 to 3 short, fascinating sentences (max 55 words total!) sharing genuine facts about ${destName}'s local culture, people, culinary heritage, language, or daily rhythm. Never write a long paragraph.
+       - "neighborhoods": 3–5 distinct neighborhoods or districts in ${destName}.
        - "faqs": 3 practical traveler Q&As with crisp 1–2 sentence answers.
-       - "alternateTravelerOptions": Exactly 2 real-world options in ${payload.destination} for a DIFFERENT kind of traveler than the guide's main mood (each with "travelerType", "place", and 1 concise sentence "pitch" max 18 words).
+       - "alternateTravelerOptions": Exactly 2 real-world options in ${destName} for a DIFFERENT kind of traveler than the guide's main mood (each with "travelerType", "place", and 1 concise sentence "pitch" max 18 words).
     4. Content Markdown (CONCISE & DYNAMIC — NO WALLS OF TEXT):
        - Use 2 to 3 short ## sections.
        - Under each ## heading: write ONLY 1–2 short sentences (max 35 words) followed by 2–3 crisp, scannable bullet points (* **Place/Moment:** brief sensory takeaway).
@@ -3414,7 +3733,6 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
       allowUngroundedFallbackOn429: true,
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        tools: [{ googleSearch: {} }],
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -3472,27 +3790,40 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
       },
     });
 
+    const fallback = buildFallbackGuide();
     const parsed = parseModelJson(response.text, {} as any);
-    const finalSlug = toSeoSlug(parsed.slug || parsed.title || payload.destination);
+    const mergedNeighborhoods = Array.isArray(parsed?.neighborhoods)
+      ? parsed.neighborhoods.filter((n: any) => typeof n === 'string')
+      : fallback.neighborhoods;
+    const verifiedPhoto = await resolveVerifiedDestinationPhoto(destName, mergedNeighborhoods);
+
+    if (!parsed || typeof parsed.title !== 'string' || !parsed.title.trim()) {
+      return res.json({
+        ...fallback,
+        ...(verifiedPhoto ? { imageUrl: verifiedPhoto } : {}),
+      });
+    }
+
+    const finalSlug = toSeoSlug(parsed.slug || parsed.title || destName);
     generatedGuideSlugs.add(finalSlug);
-    const geoCoordinates =
-      payload.geoCoordinates &&
-      typeof payload.geoCoordinates.latitude === 'number' &&
-      typeof payload.geoCoordinates.longitude === 'number'
-        ? payload.geoCoordinates
-        : extractCentroidCoordinates(payload);
 
     res.json({
+      ...fallback,
       ...parsed,
+      ...(verifiedPhoto ? { imageUrl: verifiedPhoto } : {}),
       slug: finalSlug,
       geoCoordinates,
       itineraryId: `editorial_${Date.now()}`,
-      destination: payload.destination,
+      destination: destName,
     });
   } catch (error: any) {
     const parsedErr = parseGeminiApiError(error);
-    console.error('Error generating blog post:', parsedErr.message);
-    res.status(parsedErr.status).json({ error: parsedErr.message, code: parsedErr.status });
+    console.warn('Using synthesized editorial Field Guide fallback:', parsedErr.message);
+    const verifiedPhoto = await resolveVerifiedDestinationPhoto(destName, []);
+    res.json({
+      ...buildFallbackGuide(),
+      ...(verifiedPhoto ? { imageUrl: verifiedPhoto } : {}),
+    });
   }
 });
 

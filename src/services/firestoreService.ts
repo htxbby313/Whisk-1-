@@ -26,7 +26,11 @@ import {
   TripItinerary,
   UserRole,
 } from '../../types';
-import { resolvePostImage } from '../data/destinationMedia';
+import {
+  fetchVerifiedDestinationPhoto,
+  resolvePostImage,
+  resolveVerifiedPostImage,
+} from '../data/destinationMedia';
 
 // --- Defensive Payload Helpers ---
 const safeStr = (val: unknown, maxLen: number, fallback = ''): string => {
@@ -740,17 +744,44 @@ export async function publishGuideToFirestore(
           }
         : undefined;
 
+    const safeDestination = safeStr(post.destination, 150, 'Destination');
+    const safeMeta = safeStr(
+      post.metaDescription,
+      320,
+      `Local travel guide and neighborhood picks for ${safeDestination}.`
+    );
+    const safeContent = safeStr(
+      post.content,
+      20000,
+      `## Exploring ${safeDestination}\n${safeMeta}`
+    );
+
+    let verifiedImageUrl = resolveVerifiedPostImage({
+      ...post,
+      destination: safeDestination,
+    });
+    if (!verifiedImageUrl) {
+      verifiedImageUrl = await fetchVerifiedDestinationPhoto(safeDestination, {
+        neighborhoods: cleanNeighborhoods,
+      });
+    }
+    const storedImageUrl = safeStr(
+      verifiedImageUrl || 'https://whisk.travel/verified-pending',
+      500,
+      'https://whisk.travel/verified-pending'
+    );
+
     const payload = stripUndefined({
       ownerId: uid,
       itineraryId,
       slug: post.slug ? safeStr(post.slug, 180) : undefined,
-      title: safeStr(post.title, 200, `Explore ${post.destination}`),
+      title: safeStr(post.title, 200, `Explore ${safeDestination}`),
       seoTitle: post.seoTitle ? safeStr(post.seoTitle, 120) : undefined,
-      metaDescription: safeStr(post.metaDescription, 320, `Local travel guide for ${post.destination}`),
+      metaDescription: safeMeta,
       geoSummary: post.geoSummary ? safeStr(post.geoSummary, 1200) : undefined,
-      content: safeStr(post.content, 20000, post.metaDescription),
-      destination: safeStr(post.destination, 150, 'Destination'),
-      imageUrl: safeStr(resolvePostImage(post), 500, resolvePostImage(post)),
+      content: safeContent,
+      destination: safeDestination,
+      imageUrl: storedImageUrl,
       keywords: cleanKeywords,
       neighborhoods: cleanNeighborhoods,
       faqs: cleanFaqs,
@@ -763,6 +794,24 @@ export async function publishGuideToFirestore(
     await setDoc(doc(db, 'publishedGuides', guideId), payload);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function adminRepairPublishedGuideImage(
+  guideId: string,
+  verifiedImageUrl: string
+): Promise<void> {
+  const safeId = sanitizeId(guideId);
+  const cleanUrl = safeStr(verifiedImageUrl, 500, '');
+  if (!cleanUrl || !cleanUrl.startsWith('https://')) return;
+  const path = `publishedGuides/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'publishedGuides', safeId), {
+      imageUrl: cleanUrl,
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-fatal background repair
   }
 }
 

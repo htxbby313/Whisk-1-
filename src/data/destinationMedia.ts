@@ -272,65 +272,62 @@ export const LANDMARK_POLAROIDS: PolaroidLandmark[] = [
   },
 ];
 
+// Strict city/landmark-specific keys ONLY — never broad country keys that could assign
+// e.g. Taj Mahal to Goa or Eiffel Tower to Nice.
 export const DESTINATION_IMAGE_BY_KEY: Record<string, string[]> = {
   paris: [parisImg],
-  france: [parisImg],
+  eiffel: [parisImg],
   tokyo: [tokyoImg],
-  japan: [tokyoImg, fujiImg],
+  asakusa: [tokyoImg],
+  shibuya: [tokyoImg],
+  mountfuji: [fujiImg],
+  mtfuji: [fujiImg],
   fuji: [fujiImg],
-  kyoto: [fujiImg],
+  kawaguchiko: [fujiImg],
+  chureito: [fujiImg],
   amalfi: [amalfiImg],
   positano: [amalfiImg],
-  italy: [amalfiImg, romeImg, veniceImg],
+  ravello: [amalfiImg],
   rome: [romeImg],
+  colosseum: [romeImg],
   venice: [veniceImg],
   santorini: [santoriniImg],
-  greece: [santoriniImg],
+  oia: [santoriniImg],
   marrakech: [marrakechImg],
-  morocco: [marrakechImg],
-  swiss: [swissAlpsImg],
-  alps: [swissAlpsImg],
+  marrakesh: [marrakechImg],
   zermatt: [swissAlpsImg],
-  switzerland: [swissAlpsImg],
-  machu: [machuPicchuImg],
-  peru: [machuPicchuImg],
-  cusco: [machuPicchuImg],
-  taj: [tajMahalImg],
+  matterhorn: [swissAlpsImg],
+  swissalps: [swissAlpsImg],
+  machupicchu: [machuPicchuImg],
+  tajmahal: [tajMahalImg],
   agra: [tajMahalImg],
-  india: [tajMahalImg],
   petra: [petraImg],
-  jordan: [petraImg],
-  rio: [rioImg],
-  brazil: [rioImg],
+  riodejaneiro: [rioImg],
+  sugarloaf: [rioImg],
   giza: [gizaImg],
-  cairo: [gizaImg],
-  egypt: [gizaImg],
+  pyramids: [gizaImg],
   barcelona: [barcelonaImg],
-  spain: [barcelonaImg],
   bali: [baliImg],
-  indonesia: [baliImg],
-  iceland: [icelandImg],
-  reykjavik: [icelandImg],
+  ubud: [baliImg],
+  ulundanu: [baliImg],
+  kirkjufell: [icelandImg],
+  snaefellsnes: [icelandImg],
   newyork: [nycImg],
   nyc: [nycImg],
+  manhattan: [nycImg],
   brooklyn: [nycImg],
   capetown: [capeTownImg],
-  southafrica: [capeTownImg],
+  bokaap: [capeTownImg],
   sydney: [sydneyImg],
-  australia: [sydneyImg],
   cappadocia: [cappadociaImg],
-  turkey: [cappadociaImg],
+  goreme: [cappadociaImg],
   banff: [banffImg],
-  canada: [banffImg],
+  morainelake: [banffImg],
+  lakelouise: [banffImg],
   borabora: [boraBoraImg],
-  tahiti: [boraBoraImg],
-  polynesia: [boraBoraImg],
   havana: [havanaImg],
-  cuba: [havanaImg],
   serengeti: [serengetiImg],
-  tanzania: [serengetiImg],
   lofoten: [lofotenImg],
-  norway: [lofotenImg],
 };
 
 export const LOCAL_TRAVEL_IMAGE_POOL = [
@@ -377,32 +374,106 @@ function hashSeed(input: string): number {
   return hash >>> 0;
 }
 
+/**
+ * Returns a bundled high-res landmark photo ONLY when the destination strictly matches
+ * that exact city or landmark. Never falls back to an unrelated destination.
+ */
+export function getExactDestinationImage(
+  destination?: string,
+  seed?: string
+): string | null {
+  const dest = (destination || '').trim();
+  if (!dest) return null;
+
+  // Match against the normalized full destination and primary location segment (before comma)
+  const cleanDest = dest.toLowerCase().replace(/[^a-z]/g, '');
+  const words = new Set(
+    dest
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter(Boolean)
+  );
+  const seedKey = `${dest.toLowerCase()}|${(seed || '').trim()}`;
+
+  for (const key of SORTED_DESTINATION_KEYS) {
+    // Short keys (<= 4 chars like nyc, oia, agra, giza, bali, rome, ubud, fuji) require exact word match
+    const matched = key.length <= 4 ? words.has(key) : cleanDest.includes(key);
+    if (matched) {
+      const matches = DESTINATION_IMAGE_BY_KEY[key];
+      if (matches && matches.length > 0) {
+        return matches[hashSeed(seedKey) % matches.length];
+      }
+    }
+  }
+
+  return null;
+}
+
 export function hasDirectDestinationImage(destination?: string): boolean {
-  const cleanDest = (destination || '').trim().toLowerCase().replace(/[^a-z]/g, '');
-  if (!cleanDest) return false;
-  return SORTED_DESTINATION_KEYS.some((key) => cleanDest.includes(key));
+  return getExactDestinationImage(destination) !== null;
 }
 
 export function getVerifiedDestinationImage(
   destination?: string,
   seed?: string
 ): string {
-  const dest = (destination || '').trim();
-  const cleanDest = dest.toLowerCase().replace(/[^a-z]/g, '');
-  const seedKey = `${dest.toLowerCase()}|${(seed || '').trim()}`;
+  const exact = getExactDestinationImage(destination, seed);
+  if (exact) return exact;
+  const seedKey = `${(destination || '').toLowerCase()}|${(seed || '').trim()}`;
+  return LOCAL_TRAVEL_IMAGE_POOL[hashSeed(seedKey || 'whisk') % LOCAL_TRAVEL_IMAGE_POOL.length];
+}
 
-  if (cleanDest) {
-    for (const key of SORTED_DESTINATION_KEYS) {
-      if (cleanDest.includes(key)) {
-        const matches = DESTINATION_IMAGE_BY_KEY[key];
-        if (matches && matches.length > 0) {
-          return matches[hashSeed(seedKey) % matches.length];
-        }
+/**
+ * Returns a photo URL ONLY if it is genuinely verified for this specific post's destination.
+ * Rejects stale Vite dev/build asset paths, mismatched local landmark photos (e.g. Paris photo
+ * stored on a Queenstown post or Taj Mahal on Goa), and generic fallback pool images.
+ * Returns null when the component should fetch a verified photo via /api/destination-photo.
+ */
+export function resolveVerifiedPostImage(post: {
+  imageUrl?: string;
+  destination?: string;
+  id?: string;
+  title?: string;
+}): string | null {
+  const exactLocal = getExactDestinationImage(post.destination, post.id || post.title);
+  const raw = typeof post.imageUrl === 'string' ? post.imageUrl.trim() : '';
+
+  if (raw && raw !== '/' && raw !== '#') {
+    // If it's a bundled local image, ONLY accept it if it actually belongs to this destination
+    if (LOCAL_TRAVEL_IMAGE_SET.has(raw)) {
+      if (exactLocal && exactLocal === raw) {
+        return raw;
       }
+      // Mismatched bundled photo — ignore it and prefer exact match or live verified fetch
+      return exactLocal;
+    }
+
+    // Stale Vite build hash or dev asset path stored in Firestore
+    if (raw.startsWith('/assets/') || raw.startsWith('/src/assets/')) {
+      return exactLocal;
+    }
+
+    if (raw.startsWith('data:image/')) {
+      return raw;
+    }
+
+    try {
+      const parsed = new URL(raw);
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        if (
+          parsed.hostname.includes('source.unsplash.com') ||
+          parsed.pathname.includes('verified-pending')
+        ) {
+          return exactLocal;
+        }
+        return raw;
+      }
+    } catch {
+      // Invalid URL
     }
   }
 
-  return LOCAL_TRAVEL_IMAGE_POOL[hashSeed(seedKey || 'whisk') % LOCAL_TRAVEL_IMAGE_POOL.length];
+  return exactLocal;
 }
 
 export function resolvePostImage(post: {
@@ -411,43 +482,52 @@ export function resolvePostImage(post: {
   id?: string;
   title?: string;
 }): string {
-  const raw = typeof post.imageUrl === 'string' ? post.imageUrl.trim() : '';
-  const fallback = () =>
-    getVerifiedDestinationImage(post.destination, post.id || post.title);
-
-  if (!raw || raw === '/' || raw === '#') {
-    return fallback();
-  }
-
-  if (LOCAL_TRAVEL_IMAGE_SET.has(raw)) {
-    return raw;
-  }
-
-  if (raw.startsWith('/assets/') || raw.startsWith('/src/assets/')) {
-    // Stale Vite build hash or dev asset path stored in Firestore — resolve to current bundled image
-    return fallback();
-  }
-
-  if (raw.startsWith('data:image/')) {
-    return raw;
-  }
-
-  if (raw.startsWith('/')) {
-    return raw;
-  }
-
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      if (parsed.hostname.includes('source.unsplash.com')) {
-        return fallback();
-      }
-      return raw;
-    }
-  } catch {
-    // Invalid URL — fall back to verified local destination image
-  }
-
-  return fallback();
+  return resolveVerifiedPostImage(post) || '';
 }
+
+const verifiedPhotoPromiseCache = new Map<string, Promise<string | null>>();
+
+export function fetchVerifiedDestinationPhoto(
+  destination?: string,
+  options?: { neighborhoods?: string[]; exclude?: string }
+): Promise<string | null> {
+  const cleanDest = (destination || '').trim();
+  if (!cleanDest) return Promise.resolve(null);
+
+  const exactLocal = getExactDestinationImage(cleanDest);
+  if (exactLocal && exactLocal !== options?.exclude) {
+    return Promise.resolve(exactLocal);
+  }
+
+  const neighborhoodsPart = (options?.neighborhoods || [])
+    .slice(0, 3)
+    .map((n) => n.trim())
+    .filter(Boolean)
+    .join('|');
+  const excludePart = (options?.exclude || '').trim();
+  const cacheKey = `${cleanDest.toLowerCase()}::${neighborhoodsPart.toLowerCase()}::${excludePart}`;
+
+  const existing = verifiedPhotoPromiseCache.get(cacheKey);
+  if (existing) return existing;
+
+  const params = new URLSearchParams({ destination: cleanDest });
+  if (neighborhoodsPart) params.set('neighborhoods', neighborhoodsPart);
+  if (excludePart) params.set('exclude', excludePart);
+
+  const req = fetch(`/api/destination-photo?${params.toString()}`)
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      const url = typeof data?.imageUrl === 'string' && data.imageUrl.trim() ? data.imageUrl.trim() : null;
+      return url;
+    })
+    .catch(() => null);
+
+  verifiedPhotoPromiseCache.set(cacheKey, req);
+  if (verifiedPhotoPromiseCache.size > 200) {
+    const oldestKey = verifiedPhotoPromiseCache.keys().next().value;
+    if (oldestKey) verifiedPhotoPromiseCache.delete(oldestKey);
+  }
+  return req;
+}
+
 
