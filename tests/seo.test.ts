@@ -33,10 +33,23 @@ test('robots.txt points at the whisk.travel sitemap', () => {
 test('sitemap lists home, six legal pages and each guide once, all on whisk.travel, no lastmod', () => {
   const xml = buildSitemapXml(['sydney-australia-field-guide', 'sydney-australia-field-guide', ''], SITE);
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  assert.equal(locs.length, 8);
-  assert.ok(locs.every((l) => l.startsWith('https://whisk.travel/')));
-  assert.ok(locs.includes('https://whisk.travel/legal/privacy'));
-  assert.ok(locs.includes('https://whisk.travel/?guide=sydney-australia-field-guide'));
+  assert.deepEqual(
+    locs.map((l) => new URL(l).host),
+    Array(8).fill('whisk.travel')
+  );
+  assert.deepEqual(
+    locs.map((l) => new URL(l).pathname + new URL(l).search),
+    [
+      '/',
+      '/legal/terms',
+      '/legal/privacy',
+      '/legal/cookies',
+      '/legal/ugc',
+      '/legal/refunds',
+      '/legal/disclaimer',
+      '/?guide=sydney-australia-field-guide',
+    ]
+  );
   assert.ok(!xml.includes('lastmod'));
   assert.ok(!xml.includes('run.app'));
 });
