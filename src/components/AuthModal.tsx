@@ -19,6 +19,7 @@ interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenLegalDoc: (docId: LegalDocId) => void;
+  initialMode?: 'signin' | 'signup';
   title?: string;
   subtitle?: string;
 }
@@ -57,6 +58,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   onOpenLegalDoc,
+  initialMode = 'signin',
   title,
   subtitle,
 }) => {
@@ -73,7 +75,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     sendResetPassword,
   } = useAuth();
 
-  const [mode, setMode] = React.useState<AuthMode>('signin');
+  const [mode, setMode] = React.useState<AuthMode>(initialMode);
   const [method, setMethod] = React.useState<CredentialMethod>('email');
 
   const [email, setEmail] = React.useState('');
@@ -88,6 +90,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const [localError, setLocalError] = React.useState<string | null>(null);
   const [resetSentTo, setResetSentTo] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!isOpen) return;
+    setMode(initialMode);
+  }, [isOpen, initialMode]);
 
   React.useEffect(() => {
     if (!isOpen) return;

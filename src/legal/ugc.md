@@ -1,14 +1,14 @@
 # Whisk User‑Generated Content Policy
 
 **Effective Date:** November 17, 2026  
-**Entity:** Whisk, Inc.  
+**Entity:** Coleman & Co. Holdings LLC, operator of Whisk  
 **Contact:** privacy@whisk.travel  
 
 This User‑Generated Content ("UGC") Policy governs all text, prompts, itinerary edits, saved favorite notes, travel-style tags, journal entries, and custom route modifications ("User Content") created, saved, or published by users on **Whisk**.
 
 ## 1. Ownership & License Grant
 - **Your Ownership:** You retain full ownership of any original User Content you create or edit within your Whisk profile and saved itineraries.
-- **License to Whisk:** By creating, saving, or publishing User Content (including generated local travel guides), you grant **Whisk, Inc.** a worldwide, non-exclusive, royalty-free, sublicensable license to host, store, index, display, and format such content strictly as necessary to operate, personalize, and improve the Service (including displaying publicly shared non-PII travel guides).
+- **License to Whisk:** By creating, saving, or publishing User Content (including generated local travel guides), you grant **Coleman & Co. Holdings LLC** a worldwide, non-exclusive, royalty-free, sublicensable license to host, store, index, display, and format such content strictly as necessary to operate, personalize, and improve the Service (including displaying publicly shared non-PII travel guides).
 - **AI-Generated Previews:** AI outputs produced in response to your prompts may resemble suggestions generated for other travelers visiting the same destination; no exclusivity is claimed over public landmark facts or routes.
 
 ## 2. Content Standards & Prohibited Material
@@ -30,6 +30,6 @@ This Policy is governed by **California** and U.S. federal law (including 17 U.S
 ---
 
 **Signed:**  
-**Whisk, Inc.**  
-Trust & Safety Office  
+**Coleman & Co. Holdings LLC, operator of Whisk**  
+privacy@whisk.travel  
 Date: November 17, 2026

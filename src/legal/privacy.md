@@ -1,10 +1,10 @@
 # Whisk Privacy Policy
 
 **Effective Date:** November 17, 2026  
-**Controller:** Whisk, Inc. ("Whisk," "we," "us," or "our")  
+**Controller:** Coleman & Co. Holdings LLC, operator of Whisk ("Whisk," "we," "us," or "our")  
 **Privacy & DPO Contact:** privacy@whisk.travel  
 
-This Privacy Policy explains how **Whisk, Inc.**, a U.S.-based company organized under the laws of California, collects, stores, uses, shares, and protects personal data worldwide when you use Whisk.
+This Privacy Policy explains how Coleman & Co. Holdings LLC, operator of Whisk, collects, stores, uses, shares, and protects personal data when you use Whisk.
 
 ## 1. Personal Data We Collect
 
@@ -59,6 +59,6 @@ This Policy is governed by **California** and U.S. federal law, subject to manda
 ---
 
 **Signed:**  
-**Whisk, Inc.**  
-Privacy Office  
+**Coleman & Co. Holdings LLC, operator of Whisk**  
+privacy@whisk.travel  
 Date: November 17, 2026

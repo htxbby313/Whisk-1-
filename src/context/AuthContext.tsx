@@ -90,6 +90,10 @@ function formatAuthError(err: any, providerContext?: 'google' | 'apple' | 'email
       return 'Sign-in request was cancelled. Please try again.';
     case 'auth/popup-blocked':
       return 'Pop-up was blocked by your browser. Please allow pop-ups for this site and try again.';
+    case 'auth/unauthorized-domain': {
+      const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+      return `Sign-in is not yet authorized for ${host}. Add ${host} under Firebase Console > Authentication > Settings > Authorized domains.`;
+    }
     case 'auth/operation-not-allowed':
       if (providerContext === 'apple') {
         return 'Apple Sign-In is not enabled in Firebase Authentication yet. Enable Apple under Authentication > Sign-in method, or use Google, Email, or Username.';

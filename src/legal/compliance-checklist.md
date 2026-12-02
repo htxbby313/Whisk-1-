@@ -1,7 +1,7 @@
 # Whisk Launch & Legal Compliance Checklist
 
 **Effective Date:** November 17, 2026  
-**Entity:** Whisk, Inc.  
+**Entity:** Coleman & Co. Holdings LLC, operator of Whisk  
 **Compliance Contact:** privacy@whisk.travel  
 
 Internal operational checklist for production deployments on **Firebase Hosting** and **Google AI Studio**.

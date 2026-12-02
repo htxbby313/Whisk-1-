@@ -8,12 +8,12 @@ const LOCAL_NOTES = [
     text: 'Built by travelers tired of sponsored top-ten lists and airport-hotel recommendations—we look for the quiet places that define a neighborhood.',
   },
   {
-    label: 'Thoughtful Vetting',
-    text: 'Every stop is checked against current local knowledge and real maps data. When a place loses its magic, it leaves our list.',
+    label: 'Travel ideas, with clear limits',
+    text: 'Whisk uses AI to help shape travel ideas and routes. Recommendations can be incomplete or out of date. Confirm opening hours, prices, accessibility, and availability with the venue or official operator before you book.',
   },
   {
     label: 'Word of Mouth',
-    text: 'Travelers turn to Whisk for late-night trattorias in Rome, ridge trails in the Alps, and honest tips you would only hear from a friend who lives there.',
+    text: 'Travelers turn to Whisk for neighborhood walking routes, day-by-day pacing ideas, and practical starting points to confirm before heading out.',
   },
 ];
 

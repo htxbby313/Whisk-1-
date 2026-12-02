@@ -1,7 +1,7 @@
 # Whisk Terms of Service
 
 **Effective Date:** November 17, 2026  
-**Entity:** Whisk, Inc. ("Whisk," "we," "us," or "our")  
+**Entity:** Coleman & Co. Holdings LLC, operator of Whisk ("Whisk," "we," "us," or "our")  
 **Contact:** privacy@whisk.travel  
 
 Welcome to **Whisk**, a consumer-facing travel-planning web and mobile application hosted on Firebase (Authentication, Firestore, Hosting) and deployed via Google AI Studio. By creating a profile, browsing, or using Whisk (collectively, the "Service"), you agree to be bound by these Terms of Service ("Terms"). If you do not agree, do not use the Service.
@@ -30,7 +30,7 @@ You agree not to:
 - Violate any applicable local, state, national, or international law or regulation;
 - Scrape, reverse-engineer, bypass access controls, or disrupt Firebase Hosting, Firestore databases, authentication endpoints, or AI generation APIs;
 - Upload or generate abusive, infringing, defamatory, or unlawful content in saved notes or itineraries (see our **User-Generated Content Policy**);
-- Impersonate any person or misrepresent your affiliation with Whisk, Inc.; or
+- Impersonate any person or misrepresent your affiliation with Coleman & Co. Holdings LLC or Whisk; or
 - Attempt to use demo or testing credentials to access, exfiltrate, or modify live customer production data.
 
 ## 5. Admin Demo Access Disclosure
@@ -39,7 +39,7 @@ You agree not to:
 - **No Production Admin Rights:** Entering a demo passcode does **not** grant full administrative, write, or privileged system rights over live production customer data or underlying Firebase/Google Cloud infrastructure. Production administration requires isolated IAM credentials and hardware-backed multi-factor authentication.
 
 ## 6. Intellectual Property
-- All software, design systems, trademarks, logos, and curated layouts of Whisk belong to **Whisk, Inc.** or its licensors.
+- All software, design systems, trademarks, logos, and curated layouts of Whisk belong to **Coleman & Co. Holdings LLC** or its licensors.
 - Subject to your compliance with these Terms, we grant you a limited, non-exclusive, non-transferable, revocable license to access and use the Service for personal, non-commercial travel planning.
 
 ## 7. Security Measures
@@ -64,6 +64,6 @@ For legal notices, CCPA/GDPR inquiries, or marketing opt-outs, contact **privacy
 ---
 
 **Signed:**  
-**Whisk, Inc.**  
-Authorized Representative  
+**Coleman & Co. Holdings LLC, operator of Whisk**  
+privacy@whisk.travel  
 Date: November 17, 2026

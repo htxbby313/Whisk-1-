@@ -56,7 +56,8 @@ const PLANS: Array<{
   name: string;
   price: string;
   cadence: string;
-  badge?: string;
+  billingDisclosure: string;
+  ctaLabel: string;
   accent: string;
   tierMatch?: MembershipTier;
   features: string[];
@@ -66,12 +67,14 @@ const PLANS: Array<{
     key: 'Single',
     name: 'Single Trip',
     price: '$4.99',
-    cadence: 'one-time unlock',
+    cadence: 'once',
+    billingDisclosure: 'One-time payment. No subscription.',
+    ctaLabel: 'Unlock this trip — $4.99 once',
     accent: 'saffron-gradient',
     icon: <MapPin className="w-5 h-5" />,
     features: [
-      'Unlock every day of 1 full itinerary',
-      'Reveal vetted hotels, dining & local guides',
+      'Unlock every day of one itinerary. No subscription.',
+      'Full day-by-day route, local picks & map pins for 1 trip',
       'Commuter Hub transit & airport transfer links',
     ],
   },
@@ -80,28 +83,31 @@ const PLANS: Array<{
     name: 'Monthly Passport',
     price: '$9.99',
     cadence: 'per month',
+    billingDisclosure: 'Monthly Passport — $9.99/month, renews automatically until canceled.',
+    ctaLabel: 'Choose Monthly — $9.99/mo',
     accent: 'cyan-gradient',
     tierMatch: 'Explorer',
     icon: <Compass className="w-5 h-5" />,
     features: [
       'Unlimited multi-day itineraries & saved routes',
-      'All partner hotel, restaurant & tour picks',
-      'Cancel anytime in one click from billing portal',
+      'Full access to all days, maps & partner booking links',
+      'Canceling stops future renewals; active access continues through your paid period',
     ],
   },
   {
     key: 'Annual',
     name: 'Annual Passport',
     price: '$79.99',
-    cadence: 'per year · save 33%',
-    badge: 'Best Value',
+    cadence: 'per year',
+    billingDisclosure: 'Annual Passport — $79.99/year, renews automatically until canceled.',
+    ctaLabel: 'Choose Annual — $79.99/yr',
     accent: 'vibrant-gradient',
     tierMatch: 'Cartographer',
     icon: <Crown className="w-5 h-5" />,
     features: [
       'Full year of unlimited itineraries & local guides',
       'Instant unlock on every day, map & booking link',
-      'Priority packing toolkit & seasonal hunting/niche tips',
+      'Canceling stops future renewals; active access continues through your paid year',
     ],
   },
 ];
@@ -586,11 +592,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
               return (
                 <div
                   key={plan.key}
-                  className={`rounded-3xl p-6 sm:p-7 flex flex-col border transition-all bg-slate-50/90 ${
-                    plan.badge
-                      ? 'border-[#E05A47]/50 ring-2 ring-[#E05A47]/15 bg-white shadow-md'
-                      : 'border-slate-200/90'
-                  }`}
+                  className="rounded-3xl p-6 sm:p-7 flex flex-col border transition-all bg-slate-50/90 border-slate-200/90"
                 >
                   <div className="flex items-center justify-between mb-5">
                     <div className={`${plan.accent} text-white p-3 rounded-2xl shadow-md`}>
@@ -598,18 +600,19 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                     </div>
                     {isCurrentTier ? (
                       <span className="text-xs font-bold text-emerald-700">Current Plan</span>
-                    ) : plan.badge ? (
-                      <span className="text-xs font-bold text-[#059669]">{plan.badge}</span>
                     ) : null}
                   </div>
 
                   <h3 className="text-xl font-black text-[var(--whisk-navy)] mb-1">{plan.name}</h3>
-                  <div className="flex items-baseline gap-2 mb-5">
+                  <div className="flex items-baseline gap-2 mb-2">
                     <span className="text-3xl font-black text-[var(--whisk-terracotta)] tabular-nums">
                       {plan.price}
                     </span>
                     <span className="text-xs font-semibold text-slate-500">{plan.cadence}</span>
                   </div>
+                  <p className="text-xs font-semibold text-slate-600 mb-5 leading-relaxed">
+                    {plan.billingDisclosure}
+                  </p>
 
                   <ul className="space-y-2.5 mb-7 flex-1">
                     {plan.features.map((feat, i) => (
@@ -624,7 +627,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                     type="button"
                     disabled={submittingPlan !== null || isCurrentTier}
                     onClick={() => handleCheckout(plan.key)}
-                    className={`w-full py-3.5 px-4 rounded-2xl font-bold text-xs uppercase tracking-wider text-white ${plan.accent} shadow-md hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-55 flex items-center justify-center gap-2`}
+                    className={`w-full py-3.5 px-4 rounded-2xl font-bold text-xs tracking-wide text-white ${plan.accent} shadow-md hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-55 flex items-center justify-center gap-2`}
                   >
                     {submittingPlan === plan.key ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
@@ -637,7 +640,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                         : submittingPlan === plan.key
                         ? 'Loading Checkout...'
                         : user
-                        ? `Pay ${plan.price} · ${plan.name}`
+                        ? plan.ctaLabel
                         : `Sign In to Choose ${plan.name}`}
                     </span>
                   </button>
@@ -647,38 +650,51 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
           </div>
         )}
 
-        <div className="mt-7 pt-5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
-          <div className="flex items-center gap-2">
-            <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-            <span>Major cards, Apple Pay &amp; Google Pay accepted via Stripe · Cancel anytime</span>
+        <div className="mt-7 pt-5 border-t border-slate-100 space-y-2.5 text-xs text-slate-500 font-medium">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2">
+              <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <span>
+                Major cards, Apple Pay &amp; Google Pay accepted via Stripe · Whisk is operated by Coleman &amp; Co. Holdings LLC.
+              </span>
+            </div>
+            <div className="text-left sm:text-right shrink-0">
+              <button
+                type="button"
+                onClick={() => onOpenLegalDoc('terms')}
+                className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
+              >
+                Terms
+              </button>
+              {' · '}
+              <button
+                type="button"
+                onClick={() => onOpenLegalDoc('refunds')}
+                className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
+              >
+                Refund &amp; Cancellation Policy
+              </button>
+              {' · '}
+              <button
+                type="button"
+                onClick={() => onOpenLegalDoc('privacy')}
+                className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
+              >
+                Privacy Policy
+              </button>
+            </div>
           </div>
-          <div className="text-center sm:text-right">
-            Protected by our{' '}
-            <button
-              type="button"
-              onClick={() => onOpenLegalDoc('terms')}
-              className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
-            >
-              Terms
-            </button>
-            ,{' '}
+          <p className="text-[11px] text-slate-500 leading-relaxed">
+            Single Trip ($4.99) is a one-time payment with no subscription. Monthly ($9.99/month) and Annual ($79.99/year) Passports renew automatically until canceled; canceling stops future renewals. See our{' '}
             <button
               type="button"
               onClick={() => onOpenLegalDoc('refunds')}
-              className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
+              className="underline font-semibold text-slate-700 hover:text-[var(--whisk-terracotta)] cursor-pointer"
             >
-              Refund Policy
+              Refund &amp; Cancellation Policy
             </button>{' '}
-            &amp;{' '}
-            <button
-              type="button"
-              onClick={() => onOpenLegalDoc('privacy')}
-              className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
-            >
-              Privacy Policy
-            </button>
-            .
-          </div>
+            for details.
+          </p>
         </div>
       </div>
     </div>

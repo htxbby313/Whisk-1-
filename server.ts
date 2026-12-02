@@ -44,7 +44,84 @@ const PORT =
     ? Number(process.env.PORT) || 3000
     : 3000;
 const app = express();
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        objectSrc: ["'none'"],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          "'unsafe-eval'",
+          'https://cdn.tailwindcss.com',
+          'https://maps.googleapis.com',
+          'https://maps.gstatic.com',
+          'https://apis.google.com',
+          'https://www.gstatic.com',
+          'https://*.firebaseapp.com',
+          'https://js.stripe.com',
+          'https://checkout.stripe.com',
+          'https://www.google.com',
+          'https://www.recaptcha.net',
+        ],
+        scriptSrcAttr: ["'unsafe-inline'"],
+        styleSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          'https://fonts.googleapis.com',
+          'https://maps.googleapis.com',
+        ],
+        fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        mediaSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        connectSrc: [
+          "'self'",
+          'ws:',
+          'wss:',
+          'https://*.googleapis.com',
+          'https://*.gstatic.com',
+          'https://*.firebaseio.com',
+          'https://*.firebaseapp.com',
+          'https://*.cloudfunctions.net',
+          'https://firebaseinstallations.googleapis.com',
+          'https://firebaselogging-pa.googleapis.com',
+          'https://*.stripe.com',
+          'https://m.stripe.network',
+          'https://www.google.com',
+        ],
+        frameSrc: [
+          "'self'",
+          'https://*.firebaseapp.com',
+          'https://accounts.google.com',
+          'https://appleid.apple.com',
+          'https://js.stripe.com',
+          'https://hooks.stripe.com',
+          'https://checkout.stripe.com',
+          'https://*.stripe.com',
+          'https://m.stripe.network',
+          'https://www.google.com',
+        ],
+        workerSrc: ["'self'", 'blob:'],
+        frameAncestors: [
+          "'self'",
+          'https://aistudio.google.com',
+          'https://*.google.com',
+          'https://*.googleusercontent.com',
+          'https://whisk.travel',
+          'https://www.whisk.travel',
+        ],
+        upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
+      },
+    },
+    frameguard: false,
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
 
 // Trust the single reverse-proxy hop (Cloud Run / preview proxy) so rate limiting
 // resolves real client IPs accurately without allowing header spoofing.
@@ -87,17 +164,17 @@ const PASSPORT_PLANS: Record<
   Single: {
     key: 'Single',
     name: 'Whisk Single Trip Unlock',
-    description: 'One-time full unlock for one multi-day Whisk itinerary, local bookings, and Commuter Hub.',
+    description: 'One-time payment. Unlock every day of one itinerary. No subscription. Operated by Coleman & Co. Holdings LLC.',
     priceCents: 499,
     priceLabel: '$4.99',
-    cadence: 'one-time unlock',
+    cadence: 'once',
     mode: 'payment',
     envPriceKey: 'STRIPE_PRICE_SINGLE',
   },
   Monthly: {
     key: 'Monthly',
     name: 'Whisk Monthly Passport',
-    description: 'Unlimited multi-day itineraries, vetted local bookings, and Commuter Hub access billed monthly.',
+    description: 'Unlimited multi-day itineraries and route toolkit. Renews automatically at $9.99/month until canceled. Operated by Coleman & Co. Holdings LLC.',
     priceCents: 999,
     priceLabel: '$9.99',
     cadence: 'per month',
@@ -109,10 +186,10 @@ const PASSPORT_PLANS: Record<
   Annual: {
     key: 'Annual',
     name: 'Whisk Annual Passport',
-    description: 'Full year of unlimited itineraries, instant unlocks, and route toolkit — save 33%.',
+    description: 'Full year of unlimited itineraries and route toolkit. Renews automatically at $79.99/year until canceled. Operated by Coleman & Co. Holdings LLC.',
     priceCents: 7999,
     priceLabel: '$79.99',
-    cadence: 'per year · save 33%',
+    cadence: 'per year',
     mode: 'subscription',
     interval: 'year',
     tier: 'Cartographer',
@@ -423,9 +500,10 @@ app.use(express.json({ limit: '25mb' }));
 // Apply rate limiting across all API and authentication endpoints
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 120,
+  max: 400,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path === '/health',
   message: { error: 'Too many requests, please try again later.' },
 });
 
@@ -958,13 +1036,14 @@ app.post('/api/auth/resolve-username', authLimiter, async (req, res) => {
 // --- Public Legal Document Endpoints & Consent Audit API ---
 const LEGAL_VERSION = '2026-11-17';
 const LEGAL_EFFECTIVE_DATE = 'November 17, 2026';
+const LEGAL_OPERATOR = 'Coleman & Co. Holdings LLC, operator of Whisk';
 const PUBLIC_LEGAL_DOCS = [
-  { id: 'terms', title: 'Terms of Service', file: 'terms.md', publicPath: '/legal/terms', apiPath: '/api/legal/terms' },
-  { id: 'privacy', title: 'Privacy Policy', file: 'privacy.md', publicPath: '/legal/privacy', apiPath: '/api/legal/privacy' },
-  { id: 'cookies', title: 'Cookie Policy', file: 'cookies.md', publicPath: '/legal/cookies', apiPath: '/api/legal/cookies' },
-  { id: 'ugc', title: 'User-Generated Content Policy', file: 'ugc.md', publicPath: '/legal/ugc', apiPath: '/api/legal/ugc' },
-  { id: 'refunds', title: 'Refund & Cancellation Policy', file: 'refunds.md', publicPath: '/legal/refunds', apiPath: '/api/legal/refunds' },
-  { id: 'disclaimer', title: 'Disclaimer & Limitation of Liability', file: 'disclaimer.md', publicPath: '/legal/disclaimer', apiPath: '/api/legal/disclaimer' },
+  { id: 'terms', title: 'Terms of Service', file: 'terms.md', publicPath: '/legal/terms', apiPath: '/api/legal/terms', description: 'Terms of Service for Whisk, operated by Coleman & Co. Holdings LLC.' },
+  { id: 'privacy', title: 'Privacy Policy', file: 'privacy.md', publicPath: '/legal/privacy', apiPath: '/api/legal/privacy', description: 'How Coleman & Co. Holdings LLC, operator of Whisk, collects, stores, uses, and protects personal data.' },
+  { id: 'cookies', title: 'Cookie Policy & Privacy Choices', file: 'cookies.md', publicPath: '/legal/cookies', apiPath: '/api/legal/cookies', description: 'How Whisk uses essential storage, optional analytics, and Global Privacy Control (GPC) preferences.' },
+  { id: 'ugc', title: 'User-Generated Content Policy', file: 'ugc.md', publicPath: '/legal/ugc', apiPath: '/api/legal/ugc', description: 'Ownership, content standards, and moderation rules for user-created notes and guides on Whisk.' },
+  { id: 'refunds', title: 'Refund & Cancellation Policy', file: 'refunds.md', publicPath: '/legal/refunds', apiPath: '/api/legal/refunds', description: 'One-time Single Trip unlocks, automatic-renewal Passport subscriptions, cancellation, and refund eligibility.' },
+  { id: 'disclaimer', title: 'Disclaimer & Limitation of Liability', file: 'disclaimer.md', publicPath: '/legal/disclaimer', apiPath: '/api/legal/disclaimer', description: 'Travel planning disclaimers, AI accuracy limits, and limitation of liability for Whisk.' },
 ] as const;
 
 function readPublicLegalMarkdown(fileName: string): string | null {
@@ -984,6 +1063,7 @@ app.get('/api/legal', (_req, res) => {
   res.json({
     version: LEGAL_VERSION,
     effectiveDate: LEGAL_EFFECTIVE_DATE,
+    operator: LEGAL_OPERATOR,
     contactEmail: 'privacy@whisk.travel',
     documents: PUBLIC_LEGAL_DOCS.map(({ id, title, publicPath, apiPath }) => ({
       id,
@@ -1140,6 +1220,7 @@ app.get('/api/legal/:docId', (req, res) => {
     title: entry.title,
     version: LEGAL_VERSION,
     effectiveDate: LEGAL_EFFECTIVE_DATE,
+    operator: LEGAL_OPERATOR,
     contactEmail: 'privacy@whisk.travel',
     publicPath: entry.publicPath,
     markdown,
@@ -3480,12 +3561,26 @@ STRICT RULES:
 });
 
 const generatedGuideSlugs = new Set<string>([
+  'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape',
+  'queenstown-central-otago-new-zealand-guide',
+  'sydney-australia-field-guide',
+  'goa-india-10-day-luxury-travel-field-guide',
   'paris-terracotta-bistros-eiffel-guide',
-  'tokyo-asakusa-espresso-night-guide',
-  'amalfi-coast-positano-cliffside-guide',
   'santorini-oia-caldera-sunset-guide',
-  'marrakech-medina-saffron-courtyard-guide',
   'swiss-alps-zermatt-matterhorn-guide',
+  'amalfi-coast-positano-cliffside-guide',
+  'marrakech-medina-saffron-courtyard-guide',
+  'tokyo-asakusa-espresso-night-guide',
+  'rome-trastevere-colosseum-golden-hour-guide',
+  'machu-picchu-sacred-valley-cloud-forest-guide',
+  'mount-fuji-kawaguchiko-chureito-pagoda-guide',
+  'barcelona-gothic-quarter-gaudi-mosaic-guide',
+  'bali-ubud-highland-temples-rice-terraces-guide',
+  'iceland-kirkjufell-snaefellsnes-northern-lights-guide',
+  'cappadocia-goreme-balloon-valleys-cave-guide',
+  'banff-moraine-lake-canadian-rockies-guide',
+  'cape-town-bo-kaap-table-mountain-coastal-guide',
+  'havana-vieja-malecon-classic-architecture-guide',
 ]);
 
 function extractCentroidCoordinates(itinerary: any): { latitude: number; longitude: number } | undefined {
@@ -5083,57 +5178,379 @@ server.on('upgrade', (request, socket, head) => {
   socket.destroy();
 });
 
-// Organic SEO Crawler Endpoints
+// Organic SEO Crawler Endpoints & Per-Route Canonical Metadata
 const PRODUCTION_DOMAIN = 'https://whisk.travel';
 
-app.get('/robots.txt', (req, res) => {
-  const baseUrl =
-    process.env.APP_URL ||
-    (process.env.NODE_ENV === 'production' ? PRODUCTION_DOMAIN : `${req.protocol}://${req.get('host')}`);
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`);
+interface GuideMetaEntry {
+  slug: string;
+  id?: string;
+  title: string;
+  description: string;
+  destination: string;
+}
+
+const KNOWN_GUIDE_META: Record<string, GuideMetaEntry> = {
+  'sydney-australia-field-guide': {
+    slug: 'sydney-australia-field-guide',
+    title: 'Sydney Field Guide: Neighborhoods, Dining & Walks | Whisk',
+    description:
+      'Explore Sydney neighborhoods from Circular Quay and The Rocks to Surry Hills, harbor ferries, coastal walks, and local dining picks on Whisk.',
+    destination: 'Sydney, Australia',
+  },
+  'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape': {
+    slug: 'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape',
+    title: 'Queenstown 6-Day Alpine & Adventure Field Guide | Whisk',
+    description:
+      'Plan a six-day Queenstown alpine escape with Lake Wakatipu walks, Remarkables overlooks, Arrowtown stops, and practical local timing tips.',
+    destination: 'Queenstown, New Zealand',
+  },
+  'queenstown-central-otago-new-zealand-guide': {
+    slug: 'queenstown-central-otago-new-zealand-guide',
+    title: 'Queenstown & Central Otago Field Guide | Whisk',
+    description:
+      'Discover Queenstown and Central Otago lakeside trails, Gibbston Valley vineyards, historic Arrowtown lanes, and local dining favorites.',
+    destination: 'Queenstown & Central Otago, New Zealand',
+  },
+  'goa-india-10-day-luxury-travel-field-guide': {
+    slug: 'goa-india-10-day-luxury-travel-field-guide',
+    title: 'Goa 10-Day Coastal & Heritage Field Guide | Whisk',
+    description:
+      'Discover North and South Goa beaches, Fontainhas Latin Quarter heritage walks, spice estates, and relaxed coastal dining spots.',
+    destination: 'Goa, India',
+  },
+  'paris-terracotta-bistros-eiffel-guide': {
+    slug: 'paris-terracotta-bistros-eiffel-guide',
+    title: 'Paris Field Guide: Left Bank Cafés & Walks | Whisk',
+    description:
+      'Golden café terraces, side-street patisseries, and timeless Left Bank walks at sunset across Saint-Germain and Rue Cler.',
+    destination: 'Paris, France',
+  },
+  'tokyo-asakusa-espresso-night-guide': {
+    slug: 'tokyo-asakusa-espresso-night-guide',
+    title: 'Tokyo Field Guide: Asakusa Lanterns & Coffee Bars | Whisk',
+    description:
+      'Wander glowing shrines in Asakusa at dusk before crossing the Sumida River into Kiyosumi-Shirakawa third-wave coffee bars.',
+    destination: 'Tokyo, Japan',
+  },
+  'amalfi-coast-positano-cliffside-guide': {
+    slug: 'amalfi-coast-positano-cliffside-guide',
+    title: 'Amalfi Coast Field Guide: Positano, Ferries & Ravello | Whisk',
+    description:
+      'Navigate Positano steps, Amalfi ferries, and Ravello clifftop gardens seamlessly without getting stuck in coastal highway traffic.',
+    destination: 'Amalfi Coast, Italy',
+  },
+  'santorini-oia-caldera-sunset-guide': {
+    slug: 'santorini-oia-caldera-sunset-guide',
+    title: 'Santorini Field Guide: Oia Rim Trail & Pyrgos | Whisk',
+    description:
+      'Walk the dramatic Oia-to-Fira rim trail, swim volcanic coves below Pyrgos, and find serene Aegean tavernas away from sunset bottlenecks.',
+    destination: 'Santorini, Greece',
+  },
+  'marrakech-medina-saffron-courtyard-guide': {
+    slug: 'marrakech-medina-saffron-courtyard-guide',
+    title: 'Marrakech Field Guide: Medina Riads & Artisan Souks | Whisk',
+    description:
+      'Cool emerald riad courtyards, artisan brass souks, Atlas rooftop mint tea, and calm morning walks inside the Marrakech Medina.',
+    destination: 'Marrakech, Morocco',
+  },
+  'swiss-alps-zermatt-matterhorn-guide': {
+    slug: 'swiss-alps-zermatt-matterhorn-guide',
+    title: 'Zermatt & Swiss Alps Field Guide | Whisk',
+    description:
+      'Car-free Zermatt village lanes, Gornergrat panoramic trains, mirror-still glacial lakes, and wood-fired alpine fondue chalets.',
+    destination: 'Zermatt, Switzerland',
+  },
+};
+
+let cachedFirestoreGuidesMeta: { items: GuideMetaEntry[]; expiresAt: number } | null = null;
+
+async function getPublishedGuidesMeta(): Promise<GuideMetaEntry[]> {
+  if (cachedFirestoreGuidesMeta && Date.now() < cachedFirestoreGuidesMeta.expiresAt) {
+    return cachedFirestoreGuidesMeta.items;
+  }
+  const items: GuideMetaEntry[] = [];
+  try {
+    const snap = await adminDb
+      .collection('publishedGuides')
+      .where('isPublished', '==', true)
+      .limit(100)
+      .get();
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() || {};
+      const slug = typeof data.slug === 'string' && data.slug.trim() ? data.slug.trim() : docSnap.id;
+      const dest = typeof data.destination === 'string' && data.destination.trim() ? data.destination.trim() : 'Destination';
+      const rawTitle = typeof data.seoTitle === 'string' && data.seoTitle.trim()
+        ? data.seoTitle.trim()
+        : typeof data.title === 'string' && data.title.trim()
+        ? `${data.title.trim()} | Whisk`
+        : `${dest} Field Guide | Whisk`;
+      let rawDesc = typeof data.metaDescription === 'string' ? data.metaDescription.trim() : '';
+      if (!rawDesc || /\bwit$/i.test(rawDesc) || (rawDesc.length >= 145 && !/[.!?…]$/.test(rawDesc))) {
+        rawDesc = KNOWN_GUIDE_META[slug]?.description || `Explore ${dest} neighborhoods, dining suggestions, and practical local travel notes on Whisk.`;
+      }
+      items.push({
+        slug,
+        id: docSnap.id,
+        title: rawTitle,
+        description: rawDesc,
+        destination: dest,
+      });
+    });
+  } catch {
+    // Graceful fallback when Firestore Admin is unavailable locally
+  }
+  cachedFirestoreGuidesMeta = { items, expiresAt: Date.now() + 5 * 60 * 1000 };
+  return items;
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+async function resolveRouteMetadata(req: express.Request): Promise<{
+  title: string;
+  description: string;
+  canonicalUrl: string;
+  ogType: 'website' | 'article';
+}> {
+  const pathname = (req.path || '/').replace(/\/+$/, '') || '/';
+
+  // 1. Legal document routes (/legal/:docId)
+  const legalMatch = pathname.match(/^\/legal\/([a-z-]+)$/i);
+  if (legalMatch) {
+    const docId = legalMatch[1].toLowerCase();
+    const legalDoc = PUBLIC_LEGAL_DOCS.find((d) => d.id === docId);
+    if (legalDoc) {
+      return {
+        title: `${legalDoc.title} | Whisk`,
+        description: legalDoc.description,
+        canonicalUrl: `${PRODUCTION_DOMAIN}${legalDoc.publicPath}`,
+        ogType: 'website',
+      };
+    }
+  }
+
+  // 2. Public sample preview route (/preview/sydney or /preview/:slug)
+  const previewMatch = pathname.match(/^\/preview(?:\/([a-z0-9-]+))?$/i);
+  if (previewMatch) {
+    const slug = (previewMatch[1] || 'sydney').toLowerCase();
+    return {
+      title: 'A Day in Sydney — Free Sample Itinerary | Whisk',
+      description:
+        'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.',
+      canonicalUrl: `${PRODUCTION_DOMAIN}/preview/${encodeURIComponent(slug)}`,
+      ogType: 'article',
+    };
+  }
+
+  // 3. Field guide query deep-links (/?guide=<slug>)
+  const guideParam = typeof req.query.guide === 'string' ? req.query.guide.trim() : '';
+  if (guideParam) {
+    const known = KNOWN_GUIDE_META[guideParam];
+    if (known) {
+      return {
+        title: known.title,
+        description: known.description,
+        canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(known.slug)}`,
+        ogType: 'article',
+      };
+    }
+    const firestoreGuides = await getPublishedGuidesMeta();
+    const matched = firestoreGuides.find((g) => g.slug === guideParam || g.id === guideParam);
+    if (matched) {
+      return {
+        title: matched.title,
+        description: matched.description,
+        canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(matched.slug)}`,
+        ogType: 'article',
+      };
+    }
+    const readable = guideParam
+      .replace(/^guide_[a-z0-9_]+$/i, 'Destination')
+      .replace(/-/g, ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    return {
+      title: `${readable} | Whisk`,
+      description: `Explore neighborhoods, dining ideas, and local walks with Whisk.`,
+      canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(guideParam)}`,
+      ogType: 'article',
+    };
+  }
+
+  return {
+    title: 'Whisk — Personalized Travel Itineraries & Local Guides',
+    description:
+      'Plan personalized day-by-day travel itineraries around your dates, budget, and pace, or explore free sample routes and local field guides with Whisk.',
+    canonicalUrl: `${PRODUCTION_DOMAIN}/`,
+    ogType: 'website',
+  };
+}
+
+function injectRouteMetadataHtml(
+  html: string,
+  meta: { title: string; description: string; canonicalUrl: string; ogType: 'website' | 'article' }
+): string {
+  const safeTitle = escapeHtmlAttr(meta.title);
+  const safeDesc = escapeHtmlAttr(meta.description);
+  const safeCanonical = escapeHtmlAttr(meta.canonicalUrl);
+  const safeOgType = escapeHtmlAttr(meta.ogType);
+
+  return html
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="description" content="${safeDesc}">`
+    )
+    .replace(
+      /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:type" content="${safeOgType}" />`
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:url" content="${safeCanonical}" />`
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:title" content="${safeTitle}" />`
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:description" content="${safeDesc}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="twitter:title" content="${safeTitle}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="twitter:description" content="${safeDesc}" />`
+    )
+    .replace(
+      /<link\s+id="whisk-canonical"\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+      `<link id="whisk-canonical" rel="canonical" href="${safeCanonical}" />`
+    );
+}
+
+app.get('/robots.txt', (_req, res) => {
+  res
+    .type('text/plain; charset=utf-8')
+    .send(`User-agent: *\nAllow: /\n\nSitemap: ${PRODUCTION_DOMAIN}/sitemap.xml\n`);
 });
 
-app.get('/sitemap.xml', (req, res) => {
-  const baseUrl =
-    process.env.APP_URL ||
-    (process.env.NODE_ENV === 'production' ? PRODUCTION_DOMAIN : `${req.protocol}://${req.get('host')}`);
-  const today = new Date().toISOString().split('T')[0];
+app.get('/sitemap.xml', async (_req, res) => {
+  const slugSet = new Set<string>(generatedGuideSlugs);
+  const firestoreGuides = await getPublishedGuidesMeta();
+  for (const g of firestoreGuides) {
+    if (g.slug && !g.slug.startsWith('guide_')) {
+      slugSet.add(g.slug);
+    }
+  }
+
   const urls = [
-    `  <url><loc>${baseUrl}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
+    `  <url><loc>${PRODUCTION_DOMAIN}/</loc></url>`,
+    `  <url><loc>${PRODUCTION_DOMAIN}/preview/sydney</loc></url>`,
     ...PUBLIC_LEGAL_DOCS.map(
-      (docEntry) =>
-        `  <url><loc>${baseUrl}${docEntry.publicPath}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>`
+      (docEntry) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}${docEntry.publicPath}`)}</loc></url>`
     ),
-    ...Array.from(generatedGuideSlugs).map(
-      (slug) =>
-        `  <url><loc>${baseUrl}/?guide=${encodeURIComponent(slug)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
+    ...Array.from(slugSet).map(
+      (slug) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(slug)}`)}</loc></url>`
     ),
   ].join('\n');
 
   res
-    .type('application/xml')
-    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`);
+    .type('application/xml; charset=utf-8')
+    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
 });
 
 // Mount Vite in dev, static files in production
 async function startServer() {
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
+
+    // Inject accurate per-route <head> metadata on HTML document navigations in dev too
+    app.use(async (req, res, next) => {
+      if (
+        req.method !== 'GET' ||
+        req.path.startsWith('/api/') ||
+        req.path.startsWith('/@') ||
+        req.path.startsWith('/src/') ||
+        req.path.startsWith('/node_modules/') ||
+        /\.[a-z0-9]{2,6}$/i.test(req.path)
+      ) {
+        return next();
+      }
+      const accept = String(req.headers.accept || '');
+      if (accept && !accept.includes('text/html') && !accept.includes('*/*')) {
+        return next();
+      }
+      try {
+        const rawTemplate = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+        const meta = await resolveRouteMetadata(req);
+        const withMeta = injectRouteMetadataHtml(transformed, meta);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withMeta);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.use((req, res, next) => {
+    const distIndexPath = path.join(distPath, 'index.html');
+    const cachedDistIndexHtml = fs.existsSync(distIndexPath)
+      ? fs.readFileSync(distIndexPath, 'utf-8')
+      : null;
+
+    app.use(express.static(distPath, { index: false }));
+    app.use(async (req, res, next) => {
       if (req.method !== 'GET' || req.path.startsWith('/api/')) {
         return next();
       }
-      res.sendFile(path.join(distPath, 'index.html'));
+      try {
+        const template = cachedDistIndexHtml || fs.readFileSync(distIndexPath, 'utf-8');
+        const meta = await resolveRouteMetadata(req);
+        const html = injectRouteMetadataHtml(template, meta);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(html);
+      } catch (err) {
+        next(err);
+      }
     });
   }
+
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      return next(err);
+    }
+    const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+    console.error('Unhandled Express error:', err?.message || err);
+    if (req.path.startsWith('/api/')) {
+      return res.status(status).json({ error: status >= 500 ? 'Internal server error.' : err?.message || 'Request error.' });
+    }
+    return res.status(status).send('Something went wrong. Please refresh the page.');
+  });
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Whisk server running on http://0.0.0.0:${PORT}`);

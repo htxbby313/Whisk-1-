@@ -88,6 +88,13 @@ import {
   unlockItineraryInFirestore,
 } from './src/services/firestoreService';
 import { ChatBot } from './src/components/ChatBot';
+import { SamplePreviewPage } from './src/components/SamplePreviewPage';
+import { resolveSampleItinerary } from './src/data/sampleItineraries';
+import {
+  cleanGuideSummaryText,
+  getVerificationDisplay,
+  trimAtWordBoundary,
+} from './src/utils/verificationLabels';
 import { PlacesExplorer } from './src/components/PlacesExplorer';
 import { WeatherForecast } from './src/components/WeatherForecast';
 import { ItineraryMap } from './src/components/ItineraryMap';
@@ -198,7 +205,7 @@ function buildEditorialGuideFromItinerary(trip: TripItinerary): BlogPost {
     slug,
     title: trip.title && trip.title.length >= 8 ? `${trip.title}: ${city} Field Guide` : `${city} Field Guide: Neighborhood Rhythm & Local Corners`,
     seoTitle: `${dest} Travel & Neighborhood Field Guide | Whisk`,
-    metaDescription: summaryClean.slice(0, 155),
+    metaDescription: trimAtWordBoundary(summaryClean, 160),
     geoSummary: `${summaryClean} Pacing morning walks early and lingering over neighborhood dining reveals ${city}'s best local rhythm.`,
     neighborhoods: dayThemes.length >= 2 ? dayThemes : [`${city} Historic Center`, `Market Quarter`, `Waterfront & Scenic Loop`],
     keywords: [
@@ -1522,10 +1529,23 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
     }
   };
 
+  const guideHref = `/?guide=${encodeURIComponent(post.slug || post.id)}`;
+  const cleanSummary = cleanGuideSummaryText(
+    post.metaDescription,
+    post.destination,
+    post.geoSummary
+  );
+
   return (
-    <div
-      className="bg-white rounded-3xl sm:rounded-[2.25rem] overflow-hidden shadow-xl transition-all group cursor-pointer border border-white flex flex-col animate-in fade-in duration-500 hover:-translate-y-1 hover:shadow-2xl"
-      onClick={() => onView(post)}
+    <a
+      href={guideHref}
+      className="bg-white rounded-3xl sm:rounded-[2.25rem] overflow-hidden shadow-xl transition-all group cursor-pointer border border-white flex flex-col animate-in fade-in duration-500 hover:-translate-y-1 hover:shadow-2xl text-left no-underline"
+      onClick={(e) => {
+        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+          e.preventDefault();
+          onView(post);
+        }
+      }}
     >
       <div className="relative h-56 sm:h-64 lg:h-68 overflow-hidden bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] shrink-0">
         {imgSrc ? (
@@ -1534,7 +1554,7 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
             referrerPolicy="no-referrer"
             onError={handleImageError}
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-            alt={`Verified photograph of ${post.destination}`}
+            alt={`Photograph of ${post.destination}`}
           />
         ) : (
           <div
@@ -1563,7 +1583,7 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
             {post.title}
           </h3>
           <p className="text-slate-600 font-normal text-xs sm:text-sm line-clamp-2 mb-5 leading-relaxed">
-            {post.metaDescription}
+            {cleanSummary}
           </p>
         </div>
         <div className="flex items-center justify-between pt-4 border-t border-slate-100">
@@ -1580,7 +1600,7 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
           </span>
         </div>
       </div>
-    </div>
+    </a>
   );
 };
 
@@ -1805,10 +1825,13 @@ const ActionSidebar = ({
             </span>
             <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           </a>
+          <div className="px-5 py-2.5 bg-slate-50/80 text-[11px] text-slate-500 font-medium leading-relaxed">
+            Some links may be affiliate links. If you book through them, Whisk may earn a commission.
+          </div>
           <a
             href="https://airalo.tp.st/kU2qA8i9"
             target="_blank"
-            rel="noopener noreferrer"
+            rel="sponsored noopener noreferrer"
             className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
           >
             <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
@@ -1820,7 +1843,7 @@ const ActionSidebar = ({
           <a
             href="https://prioritypass.tp.st/u5mG3P8m"
             target="_blank"
-            rel="noopener noreferrer"
+            rel="sponsored noopener noreferrer"
             className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
           >
             <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
@@ -2004,6 +2027,8 @@ const BlogPostDisplay = ({
   onSavePlace,
   onOpenPassport,
   onPlanDestination,
+  isAuthenticated = false,
+  onOpenSamplePreview,
 }: {
   post: BlogPost;
   allPosts?: BlogPost[];
@@ -2015,6 +2040,8 @@ const BlogPostDisplay = ({
   onSavePlace: any;
   onOpenPassport: () => void;
   onPlanDestination: (destination: string) => void;
+  isAuthenticated?: boolean;
+  onOpenSamplePreview?: (destination: string) => void;
 }) => {
   const [guideCopied, setGuideCopied] = React.useState(false);
   const [detailImg, setDetailImg] = React.useState<string | null>(() => resolveVerifiedPostImage(post));
@@ -2106,22 +2133,25 @@ const BlogPostDisplay = ({
   );
   const readMinutes = Math.max(2, Math.ceil(wordCount / 180));
   const destinationCity = post.destination.split(',')[0].trim();
-  const shareUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/?guide=${post.id || encodeURIComponent(post.destination)}`
-    : 'https://whisk.travel';
+  const canonicalGuideSlug = post.slug || post.id || encodeURIComponent(post.destination);
+  const shareUrl = `https://whisk.travel/?guide=${encodeURIComponent(canonicalGuideSlug)}`;
+  const cleanMetaSummary = cleanGuideSummaryText(
+    post.metaDescription,
+    post.destination,
+    post.geoSummary
+  );
+  const guideVerification = getVerificationDisplay({
+    status: post.verificationStatus,
+    verifiedAt: post.verifiedAt,
+    reviewedBy: post.reviewedBy,
+  });
 
   const whatsappText = `Checking out the ${destinationCity} guide on Whisk:\n${shareUrl}`;
   const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(whatsappText)}`;
   const smsUrl = `sms:?&body=${encodeURIComponent(whatsappText)}`;
 
   const handleCopyGuide = () => {
-    const cleanSummary = [
-      post.title,
-      `Destination: ${post.destination}`,
-      conciseSnapshot ? `\n${conciseSnapshot}\n` : '',
-      `Explore & personalize this route on Whisk: ${shareUrl}`
-    ].filter(Boolean).join('\n');
-    navigator.clipboard.writeText(cleanSummary);
+    navigator.clipboard.writeText(shareUrl);
     setGuideCopied(true);
     setTimeout(() => setGuideCopied(false), 2500);
   };
@@ -2224,8 +2254,19 @@ const BlogPostDisplay = ({
                 {post.title}
               </h1>
               <p className="text-sm sm:text-base text-slate-500 font-normal mt-3 leading-relaxed">
-                {post.metaDescription}
+                {cleanMetaSummary}
               </p>
+              <div className="mt-4 flex flex-wrap items-center gap-2 rounded-2xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg border text-[11px] font-bold uppercase tracking-wider ${guideVerification.badgeClasses}`}
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {guideVerification.label}
+                </span>
+                <span className="text-xs font-medium text-slate-600">
+                  {guideVerification.copy}
+                </span>
+              </div>
             </div>
 
             {/* Compact Share Row */}
@@ -2577,18 +2618,35 @@ const BlogPostDisplay = ({
                 Plan Your {destinationCity} Trip
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed font-medium">
-                Get a private day-by-day itinerary built around your dates, home airport, budget, and pace.
+                {isAuthenticated
+                  ? 'Get a private day-by-day itinerary built around your dates, home airport, budget, and pace.'
+                  : 'Preview a complete example day before signing up—no account or card needed.'}
               </p>
-              <button
-                type="button"
-                onClick={() => onPlanDestination(post.destination)}
-                className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
-              >
-                Plan {destinationCity} <ArrowRight className="w-4 h-4" />
-              </button>
+              {isAuthenticated || !onOpenSamplePreview ? (
+                <button
+                  type="button"
+                  onClick={() => onPlanDestination(post.destination)}
+                  className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
+                >
+                  Plan {destinationCity} <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <a
+                  href="/preview/sydney"
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                      e.preventDefault();
+                      onOpenSamplePreview(post.destination);
+                    }
+                  }}
+                  className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer no-underline"
+                >
+                  See a sample itinerary <ArrowRight className="w-4 h-4" />
+                </a>
+              )}
             </div>
 
-            {/* Traveler Essentials / High-Margin Passive Revenue Card */}
+            {/* Traveler Essentials / Partner Links Card */}
             <div className="bg-white rounded-[3rem] p-8 shadow-xl border-2 border-white space-y-4">
               <div className="flex items-center gap-3">
                 <div className="cyan-gradient p-2.5 rounded-xl text-white shadow-sm">
@@ -2599,11 +2657,14 @@ const BlogPostDisplay = ({
                   <p className="text-[11px] font-bold text-slate-400">Mobile Data & Airport Lounges</p>
                 </div>
               </div>
-              <div className="space-y-3 pt-2">
+              <p className="text-[11px] text-slate-500 font-medium leading-relaxed bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
+                Some links may be affiliate links. If you book through them, Whisk may earn a commission.
+              </p>
+              <div className="space-y-3 pt-1">
                 <a
                   href="https://airalo.tp.st/kU2qA8i9"
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="sponsored noopener noreferrer"
                   className="group block p-3.5 rounded-2xl bg-slate-50 hover:bg-sky-50 border border-slate-100 hover:border-sky-200 transition-all"
                 >
                   <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[var(--whisk-azure)] mb-1">
@@ -2617,7 +2678,7 @@ const BlogPostDisplay = ({
                 <a
                   href="https://prioritypass.tp.st/u5mG3P8m"
                   target="_blank"
-                  rel="noopener noreferrer"
+                  rel="sponsored noopener noreferrer"
                   className="group block p-3.5 rounded-2xl bg-slate-50 hover:bg-amber-50 border border-slate-100 hover:border-amber-200 transition-all"
                 >
                   <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-amber-700 mb-1">
@@ -2746,8 +2807,8 @@ const LegalFooter = ({
         )}
       </nav>
 
-      <div className="text-slate-400 text-[11px] sm:text-xs font-bold uppercase tracking-widest">
-        © 2026 Whisk, Inc. · Curated World Adventures · whisk.travel
+      <div className="text-slate-400 text-[11px] sm:text-xs font-bold tracking-wider">
+        © {new Date().getFullYear()} Coleman &amp; Co. Holdings LLC · Whisk · whisk.travel
       </div>
     </div>
   </footer>
@@ -3755,7 +3816,7 @@ const TripPlannerForm = ({
                 }`}
               >
                 {loading ? <Loader2 className="w-5 h-5 sm:w-6 sm:h-6 animate-spin" /> : <Compass className="w-5 h-5 sm:w-6 sm:h-6" />}
-                {loading ? 'Building your itinerary...' : 'Plan My Trip'}
+                {loading ? 'Building your itinerary...' : 'Build my free preview'}
               </button>
               {!hasValidDateRange && (
                 <p className="text-center text-xs font-semibold text-slate-500">
@@ -3833,11 +3894,13 @@ export default function App() {
   const [isMembershipModalOpen, setIsMembershipModalOpen] = React.useState(false);
   const [passportPromptReason, setPassportPromptReason] = React.useState<string | null>(null);
   const [isProfileGateOpen, setIsProfileGateOpen] = React.useState(false);
+  const [authModalInitialMode, setAuthModalInitialMode] = React.useState<'signin' | 'signup'>('signin');
   const [pendingPlannerAfterAuth, setPendingPlannerAfterAuth] = React.useState(false);
   const [singleTripUnlockedCredit, setSingleTripUnlockedCredit] = React.useState(false);
   const [bannerError, setBannerError] = React.useState<string | null>(null);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = React.useState(false);
   const [plannerPrefillDestination, setPlannerPrefillDestination] = React.useState<string>('');
+  const [retainedSampleDestination, setRetainedSampleDestination] = React.useState<string | null>(null);
   const [activeLegalDocId, setActiveLegalDocId] = React.useState<LegalDocId | null>(() => {
     if (typeof window === 'undefined') return null;
     const pathMatch = window.location.pathname.match(/^\/legal\/([a-z-]+)\/?$/i);
@@ -3856,8 +3919,9 @@ export default function App() {
 
   const openLegalDoc = React.useCallback((docId: LegalDocId) => {
     setActiveLegalDocId(docId);
-    if (typeof window !== 'undefined' && !window.location.search.includes('guide=')) {
+    if (typeof window !== 'undefined' && !window.location.search.includes('guide=') && !window.location.pathname.startsWith('/preview')) {
       window.history.replaceState(null, '', `/legal/${docId}`);
+      setCurrentPath(`/legal/${docId}`);
     }
   }, []);
 
@@ -3865,21 +3929,45 @@ export default function App() {
     setActiveLegalDocId(null);
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/legal/')) {
       window.history.replaceState(null, '', '/');
+      setCurrentPath('/');
     }
   }, []);
+
+  const previewMatch = currentPath.match(/^\/preview(?:\/([a-z0-9-]+))?\/?$/i);
+  const isPreviewRoute = Boolean(previewMatch);
+  const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
 
   React.useEffect(() => {
     if (user && !needsLegalConsent && pendingPlannerAfterAuth) {
       setIsProfileGateOpen(false);
       setPendingPlannerAfterAuth(false);
-      setShowForm(true);
+      if (!isPreviewRoute) {
+        setShowForm(true);
+      }
     }
-  }, [user, needsLegalConsent, pendingPlannerAfterAuth]);
+  }, [user, needsLegalConsent, pendingPlannerAfterAuth, isPreviewRoute]);
 
-  const openAuthModal = React.useCallback(() => {
+  const openAuthModal = React.useCallback((mode?: 'signin' | 'signup') => {
     clearAuthError();
+    setAuthModalInitialMode(mode === 'signup' ? 'signup' : 'signin');
     setIsProfileGateOpen(true);
   }, [clearAuthError]);
+
+  const handleOpenSamplePreview = React.useCallback(
+    (requestedDestination?: string) => {
+      if (typeof requestedDestination === 'string' && requestedDestination.trim()) {
+        setRetainedSampleDestination(requestedDestination.trim());
+        setPlannerPrefillDestination(requestedDestination.trim());
+      }
+      setViewingData(null);
+      setItinerary(null);
+      setShowForm(false);
+      setActiveTab('home');
+      navigateTo('/preview/sydney');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [navigateTo]
+  );
 
   const handleStartPlanning = (prefillDestination?: string) => {
     if (typeof prefillDestination === 'string') {
@@ -3887,7 +3975,7 @@ export default function App() {
     }
     if (!user) {
       setPendingPlannerAfterAuth(true);
-      openAuthModal();
+      openAuthModal('signup');
       return;
     }
     if (needsLegalConsent) {
@@ -3897,8 +3985,8 @@ export default function App() {
     setActiveTab('home');
     setItinerary(null);
     setViewingData(null);
-    if (typeof window !== 'undefined' && window.location.search.includes('guide=')) {
-      window.history.replaceState(null, '', window.location.pathname);
+    if (typeof window !== 'undefined' && (window.location.search.includes('guide=') || window.location.pathname.startsWith('/preview'))) {
+      navigateTo('/', true);
     }
     setShowForm(true);
   };
@@ -4103,9 +4191,10 @@ export default function App() {
     }
   }, [baseArticles, viewingData]);
 
-  // Dynamic SEO & GEO <head> metadata + JSON-LD structured data updater
+  // Dynamic <head> metadata + canonical URL + JSON-LD structured data updater
   React.useEffect(() => {
     if (typeof document === 'undefined') return;
+    const CANONICAL_ORIGIN = 'https://whisk.travel';
     const setMetaTag = (selector: string, content: string) => {
       const el = document.querySelector(selector);
       if (el) el.setAttribute('content', content);
@@ -4114,11 +4203,58 @@ export default function App() {
     const canonicalEl = document.querySelector('link[rel="canonical"]');
     const jsonLdEl = document.getElementById('whisk-jsonld');
 
+    // 1. Legal document routes (/legal/:docId)
+    if (activeLegalDocId) {
+      const legalTitleMap: Record<LegalDocId, string> = {
+        terms: 'Terms of Service | Whisk',
+        privacy: 'Privacy Policy | Whisk',
+        cookies: 'Cookie Policy & Privacy Choices | Whisk',
+        ugc: 'User-Generated Content Policy | Whisk',
+        refunds: 'Refund & Cancellation Policy | Whisk',
+        disclaimer: 'Disclaimer & Limitation of Liability | Whisk',
+      };
+      const legalMeta = LEGAL_DOCUMENTS.find((d) => d.id === activeLegalDocId);
+      const legalTitle = legalTitleMap[activeLegalDocId] || `${legalMeta?.title || 'Legal'} | Whisk`;
+      const legalDesc = legalMeta?.summary || 'Legal policy for Whisk, operated by Coleman & Co. Holdings LLC.';
+      const legalUrl = `${CANONICAL_ORIGIN}/legal/${activeLegalDocId}`;
+
+      document.title = legalTitle;
+      setMetaTag('meta[name="description"]', legalDesc);
+      setMetaTag('meta[property="og:type"]', 'website');
+      setMetaTag('meta[property="og:title"]', legalTitle);
+      setMetaTag('meta[property="og:description"]', legalDesc);
+      setMetaTag('meta[property="og:url"]', legalUrl);
+      setMetaTag('meta[name="twitter:title"]', legalTitle);
+      setMetaTag('meta[name="twitter:description"]', legalDesc);
+      if (canonicalEl) canonicalEl.setAttribute('href', legalUrl);
+      return;
+    }
+
+    // 2. Public no-signup sample preview route (/preview/sydney)
+    if (isPreviewRoute) {
+      const previewTitle = 'A Day in Sydney — Free Sample Itinerary | Whisk';
+      const previewDesc =
+        'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.';
+      const previewUrl = `${CANONICAL_ORIGIN}/preview/${encodeURIComponent(previewSlug)}`;
+
+      document.title = previewTitle;
+      setMetaTag('meta[name="description"]', previewDesc);
+      setMetaTag('meta[property="og:type"]', 'article');
+      setMetaTag('meta[property="og:title"]', previewTitle);
+      setMetaTag('meta[property="og:description"]', previewDesc);
+      setMetaTag('meta[property="og:url"]', previewUrl);
+      setMetaTag('meta[name="twitter:title"]', previewTitle);
+      setMetaTag('meta[name="twitter:description"]', previewDesc);
+      if (canonicalEl) canonicalEl.setAttribute('href', previewUrl);
+      return;
+    }
+
+    // 3. Field guide view (/?guide=<slug>)
     if (viewingData?.post) {
       const p = viewingData.post;
-      const guideTitle = p.seoTitle || `${p.title} | Whisk Field Guide`;
-      const guideDesc = p.metaDescription || p.geoSummary || `Curated travel guide for ${p.destination}.`;
-      const guideUrl = `${window.location.origin}/?guide=${encodeURIComponent(p.slug || p.id)}`;
+      const guideTitle = p.seoTitle || `${p.title} | Whisk`;
+      const guideDesc = cleanGuideSummaryText(p.metaDescription, p.destination, p.geoSummary);
+      const guideUrl = `${CANONICAL_ORIGIN}/?guide=${encodeURIComponent(p.slug || p.id)}`;
 
       document.title = guideTitle;
       setMetaTag('meta[name="description"]', guideDesc);
@@ -4139,7 +4275,7 @@ export default function App() {
             description: guideDesc,
             image: p.imageUrl,
             datePublished: p.createdAt,
-            author: { '@type': 'Organization', name: 'Whisk Travel' },
+            author: { '@type': 'Organization', name: 'Coleman & Co. Holdings LLC' },
             keywords: p.keywords?.join(', '),
             about: {
               '@type': 'Place',
@@ -4175,29 +4311,31 @@ export default function App() {
       return;
     }
 
-    const defaultTitle = 'Whisk — Curated Travel Routes & Local Field Guides';
+    // 4. Home default
+    const defaultTitle = 'Whisk — Personalized Travel Itineraries & Local Guides';
     const defaultDesc =
-      'Plan custom day-by-day travel itineraries backed by live Search & Google Maps and explore community-built SEO & GEO destination field guides.';
+      'Plan personalized day-by-day travel itineraries around your dates, budget, and pace, or explore free sample routes and local field guides with Whisk.';
     document.title = defaultTitle;
     setMetaTag('meta[name="description"]', defaultDesc);
     setMetaTag('meta[property="og:type"]', 'website');
     setMetaTag('meta[property="og:title"]', defaultTitle);
     setMetaTag('meta[property="og:description"]', defaultDesc);
-    setMetaTag('meta[property="og:url"]', `${window.location.origin}/`);
+    setMetaTag('meta[property="og:url"]', `${CANONICAL_ORIGIN}/`);
     setMetaTag('meta[name="twitter:title"]', defaultTitle);
     setMetaTag('meta[name="twitter:description"]', defaultDesc);
-    if (canonicalEl) canonicalEl.setAttribute('href', `${window.location.origin}/`);
+    if (canonicalEl) canonicalEl.setAttribute('href', `${CANONICAL_ORIGIN}/`);
     if (jsonLdEl) {
       jsonLdEl.textContent = JSON.stringify({
         '@context': 'https://schema.org',
         '@type': 'WebApplication',
         name: 'Whisk',
+        url: CANONICAL_ORIGIN,
         applicationCategory: 'TravelApplication',
         operatingSystem: 'Web',
         description: defaultDesc,
       });
     }
-  }, [viewingData]);
+  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug]);
 
   React.useEffect(() => {
     if (baseArticles.length > 0 && shuffledArticles.length === 0) {
@@ -4401,6 +4539,9 @@ export default function App() {
     setItinerary(null);
     setShowForm(false);
     handleCloseGuide();
+    if (isPreviewRoute) {
+      navigateTo('/');
+    }
     setActiveTab('home');
   };
 
@@ -4570,13 +4711,88 @@ export default function App() {
     );
   }
 
+  if (isPreviewRoute) {
+    const { sample } = resolveSampleItinerary(previewSlug);
+    return (
+      <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative whisk-ombre-bg transition-all duration-700">
+        {mapsQuotaExceeded && <MapsQuotaBanner />}
+        <div className="relative z-10 flex flex-col min-h-screen justify-between">
+          <div>
+            <Navbar
+              user={user}
+              username={username}
+              membershipTier={membershipTier}
+              isAdmin={isAdmin}
+              signingIn={signingIn}
+              onHome={handleReturnHome}
+              onMyTrips={() => {
+                if (user) {
+                  navigateTo('/');
+                  setActiveTab('my-trips');
+                  setItinerary(null);
+                } else {
+                  openAuthModal('signin');
+                }
+              }}
+              onOpenAdmin={handleOpenAdmin}
+              onSignIn={() => openAuthModal('signin')}
+              onLogOut={handleLogOut}
+              activeTab={'home'}
+              onUpgrade={handleUnlock}
+            />
+            <SamplePreviewPage
+              sample={sample}
+              retainedDestination={retainedSampleDestination}
+              isAuthenticated={Boolean(user)}
+              onBackHome={handleReturnHome}
+              onCreateFreeAccount={(dest) => {
+                setPlannerPrefillDestination(dest);
+                setPendingPlannerAfterAuth(false);
+                openAuthModal('signup');
+              }}
+              onSignInExisting={(dest) => {
+                setPlannerPrefillDestination(dest);
+                setPendingPlannerAfterAuth(false);
+                openAuthModal('signin');
+              }}
+              onStartPersonalizedPlanner={(dest) => {
+                handleStartPlanning(dest);
+              }}
+              onOpenLegalDoc={openLegalDoc}
+            />
+          </div>
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} compact />
+        </div>
+        <AuthModal
+          isOpen={isProfileGateOpen && !user}
+          initialMode={authModalInitialMode}
+          onOpenLegalDoc={openLegalDoc}
+          onClose={() => {
+            setIsProfileGateOpen(false);
+            setPendingPlannerAfterAuth(false);
+            clearAuthError();
+          }}
+        />
+        <LegalConsentModal
+          isOpen={Boolean(user && needsLegalConsent)}
+          onOpenLegalDoc={openLegalDoc}
+        />
+        <LegalModal
+          activeDocId={activeLegalDocId}
+          onSelectDoc={openLegalDoc}
+          onClose={closeLegalDoc}
+        />
+      </div>
+    );
+  }
+
   if (viewingData) {
     return (
        <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative whisk-ombre-bg transition-all duration-700">
          {mapsQuotaExceeded && <MapsQuotaBanner />}
          <div className="relative z-10 flex flex-col min-h-screen justify-between">
            <div>
-             <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); handleCloseGuide(); }} onOpenAdmin={handleOpenAdmin} onSignIn={openAuthModal} onLogOut={handleLogOut} activeTab={'home'} onUpgrade={handleUnlock} />
+             <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); handleCloseGuide(); }} onOpenAdmin={handleOpenAdmin} onSignIn={() => openAuthModal('signin')} onLogOut={handleLogOut} activeTab={'home'} onUpgrade={handleUnlock} />
              <BlogPostDisplay
                post={viewingData.post}
                allPosts={baseArticles}
@@ -4587,6 +4803,8 @@ export default function App() {
                savedPlaceNames={savedPlaceNames}
                onSavePlace={handleSaveOrTogglePlace}
                onOpenPassport={handleUnlock}
+               isAuthenticated={Boolean(user)}
+               onOpenSamplePreview={(dest) => handleOpenSamplePreview(dest)}
                onPlanDestination={(dest) => {
                  handleCloseGuide();
                  handleStartPlanning(dest || viewingData.post.destination);
@@ -4597,6 +4815,7 @@ export default function App() {
          </div>
          <AuthModal
            isOpen={isProfileGateOpen && !user}
+           initialMode={authModalInitialMode}
            onOpenLegalDoc={openLegalDoc}
            onClose={() => {
              setIsProfileGateOpen(false);
@@ -4620,7 +4839,7 @@ export default function App() {
            membershipTier={membershipTier}
            isAdmin={isAdmin}
            itineraryId={viewingData?.itinerary?.id || null}
-           onRequireAuth={openAuthModal}
+           onRequireAuth={() => openAuthModal('signin')}
            onOpenLegalDoc={openLegalDoc}
            promptReason={passportPromptReason}
          />
@@ -4711,13 +4930,41 @@ export default function App() {
                 Thoughtfully paced day-by-day trips built around your dates, your taste, and the places locals actually return to.
               </p>
 
-              <button
-                onClick={handleStartPlanning}
-                className="vibrant-gradient w-full text-white py-3.5 sm:py-4 px-5 sm:px-6 rounded-2xl text-xs sm:text-sm font-bold tracking-wide shadow-[var(--shadow-orange)] cursor-pointer hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 sm:gap-2.5 whitespace-normal sm:whitespace-nowrap text-center"
-              >
-                <Plane className="w-4 h-4 shrink-0" />
-                <span>{user ? 'Plan a Trip' : 'Start Free Preview'}</span>
-              </button>
+              {user ? (
+                <button
+                  onClick={() => handleStartPlanning()}
+                  className="vibrant-gradient w-full text-white py-3.5 sm:py-4 px-5 sm:px-6 rounded-2xl text-xs sm:text-sm font-bold tracking-wide shadow-[var(--shadow-orange)] cursor-pointer hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 sm:gap-2.5 whitespace-normal sm:whitespace-nowrap text-center"
+                >
+                  <Plane className="w-4 h-4 shrink-0" />
+                  <span>Plan a Trip</span>
+                </button>
+              ) : (
+                <div className="w-full space-y-2.5">
+                  <a
+                    href="/preview/sydney"
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                        e.preventDefault();
+                        handleOpenSamplePreview();
+                      }
+                    }}
+                    className="vibrant-gradient w-full text-white py-3.5 sm:py-4 px-5 sm:px-6 rounded-2xl text-xs sm:text-sm font-bold tracking-wide shadow-[var(--shadow-orange)] cursor-pointer hover:opacity-95 active:scale-[0.99] transition-all flex items-center justify-center gap-2 sm:gap-2.5 whitespace-normal sm:whitespace-nowrap text-center no-underline"
+                  >
+                    <Compass className="w-4 h-4 shrink-0" />
+                    <span>See a free sample itinerary</span>
+                  </a>
+                  <p className="text-[11px] sm:text-xs font-semibold text-slate-500">
+                    No account or card needed to view the sample.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal('signin')}
+                    className="text-xs font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-4 cursor-pointer"
+                  >
+                    Already have an account? Sign in
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </header>
@@ -4881,6 +5128,7 @@ export default function App() {
 
       <AuthModal
         isOpen={isProfileGateOpen && !user}
+        initialMode={authModalInitialMode}
         onOpenLegalDoc={openLegalDoc}
         onClose={() => {
           setIsProfileGateOpen(false);

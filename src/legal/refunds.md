@@ -1,7 +1,7 @@
 # Whisk Refund & Cancellation Policy
 
 **Effective Date:** November 17, 2026  
-**Entity:** Whisk, Inc.  
+**Entity:** Coleman & Co. Holdings LLC, operator of Whisk  
 **Contact:** privacy@whisk.travel  
 
 This Refund & Cancellation Policy applies to all paid **"Passport"** tier subscriptions and single-trip unlocks purchased through **Whisk** and processed by our third-party payment processor.
@@ -32,6 +32,6 @@ This Policy is governed by **California** law, without prejudice to mandatory lo
 ---
 
 **Signed:**  
-**Whisk, Inc.**  
-Billing & Operations  
+**Coleman & Co. Holdings LLC, operator of Whisk**  
+privacy@whisk.travel  
 Date: November 17, 2026
