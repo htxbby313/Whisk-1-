@@ -1,7 +1,7 @@
 # Whisk Cookie Policy
 
 **Effective Date:** November 17, 2026  
-**Entity:** Whisk, Inc.  
+**Entity:** Coleman & Co. Holdings LLC, operator of Whisk  
 **Contact:** privacy@whisk.travel  
 
 This Cookie Policy explains how **Whisk** uses cookies, local storage, and similar tracking technologies when you visit or use our web and mobile application hosted on Firebase Hosting.
@@ -29,6 +29,6 @@ This Cookie Policy is governed by **California** law, without limiting mandatory
 ---
 
 **Signed:**  
-**Whisk, Inc.**  
+**Coleman & Co. Holdings LLC, operator of Whisk**  
 Privacy Office  
 Date: November 17, 2026

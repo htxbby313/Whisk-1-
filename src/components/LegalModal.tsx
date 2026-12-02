@@ -274,7 +274,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 Whisk Legal Center
               </h2>
               <p className="text-xs font-semibold text-slate-500 truncate">
-                Effective {CURRENT_LEGAL_EFFECTIVE_DATE} · Whisk, Inc. (California, USA)
+                Effective {CURRENT_LEGAL_EFFECTIVE_DATE} · Whisk is operated by Coleman & Co. Holdings LLC
               </p>
             </div>
           </div>

@@ -33,6 +33,17 @@ import {
   getTripNotesForTrip,
   updatePackingItemStatus,
 } from './src/db/repository.ts';
+import {
+  applyRouteMetaToHtml,
+  buildRobotsTxt,
+  buildSitemapXml,
+  canonicalRedirectTarget,
+  guideKey,
+  resolveRouteMeta,
+  resolveSiteUrl,
+  type GuideSeoSource,
+} from './src/seo/routeMeta.ts';
+import { EDITORIAL_GUIDE_SEO } from './src/seo/editorialGuides.ts';
 
 dotenv.config();
 
@@ -49,6 +60,33 @@ app.use(helmet());
 // Trust the single reverse-proxy hop (Cloud Run / preview proxy) so rate limiting
 // resolves real client IPs accurately without allowing header spoofing.
 app.set('trust proxy', 1);
+
+// Public origin for canonicals, sitemap and alias redirects. Deliberately not APP_URL or the
+// request host: live robots.txt was advertising the Cloud Run URL's sitemap.
+const PUBLIC_SITE_URL = resolveSiteUrl(process.env.PUBLIC_SITE_URL);
+
+// Send www.whisk.travel (and, once verified, the *.run.app URL) to the canonical host with a 301,
+// keeping path and query. API calls and the /live socket are untouched.
+// Cloud Run alias redirect is opt-in (CANONICAL_REDIRECT_RUN_APP=true) until it is confirmed that
+// requests for whisk.travel don't reach the app with a *.run.app Host and no X-Forwarded-Host.
+const REDIRECT_RUN_APP = /^(1|true|yes|on)$/i.test(process.env.CANONICAL_REDIRECT_RUN_APP || '');
+if (process.env.NODE_ENV === 'production') {
+  app.use((req, res, next) => {
+    const target = canonicalRedirectTarget(
+      {
+        method: req.method,
+        path: req.path,
+        originalUrl: req.originalUrl,
+        host: req.get('host'),
+        forwardedHost: req.get('x-forwarded-host'),
+      },
+      PUBLIC_SITE_URL,
+      { redirectRunApp: REDIRECT_RUN_APP }
+    );
+    if (target) return res.redirect(301, target);
+    next();
+  });
+}
 
 // --- Stripe Payments & Subscription Store ---
 type PassportPlanKey = 'Single' | 'Monthly' | 'Annual';
@@ -3479,15 +3517,6 @@ STRICT RULES:
   }
 });
 
-const generatedGuideSlugs = new Set<string>([
-  'paris-terracotta-bistros-eiffel-guide',
-  'tokyo-asakusa-espresso-night-guide',
-  'amalfi-coast-positano-cliffside-guide',
-  'santorini-oia-caldera-sunset-guide',
-  'marrakech-medina-saffron-courtyard-guide',
-  'swiss-alps-zermatt-matterhorn-guide',
-]);
-
 function extractCentroidCoordinates(itinerary: any): { latitude: number; longitude: number } | undefined {
   const coords: Array<{ lat: number; lng: number }> = [];
   for (const day of itinerary?.days || []) {
@@ -3647,7 +3676,6 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
 
   const buildFallbackGuide = () => {
     const fallbackSlug = toSeoSlug(`${cityOnly}-local-field-guide`);
-    generatedGuideSlugs.add(fallbackSlug);
     const bulletLines =
       spotItems.length > 0
         ? spotItems.map((s) => `* **${s.name}:** A signature ${cityOnly} ${s.type} stop worth pacing into your route.`).join('\n')
@@ -3805,7 +3833,6 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
     }
 
     const finalSlug = toSeoSlug(parsed.slug || parsed.title || destName);
-    generatedGuideSlugs.add(finalSlug);
 
     res.json({
       ...fallback,
@@ -5084,36 +5111,79 @@ server.on('upgrade', (request, socket, head) => {
 });
 
 // Organic SEO Crawler Endpoints
-const PRODUCTION_DOMAIN = 'https://whisk.travel';
+// Public guides = built-in editorial guides + guides published to Firestore (isPublished == true).
+// Generated-but-unpublished guides and private trips never enter the sitemap.
+const PUBLISHED_GUIDES_TTL_MS = 10 * 60 * 1000;
+const PUBLISHED_GUIDES_RETRY_MS = 60 * 1000;
+let publishedGuidesCache: { guides: GuideSeoSource[]; expiresAt: number } | null = null;
 
-app.get('/robots.txt', (req, res) => {
-  const baseUrl =
-    process.env.APP_URL ||
-    (process.env.NODE_ENV === 'production' ? PRODUCTION_DOMAIN : `${req.protocol}://${req.get('host')}`);
-  res.type('text/plain').send(`User-agent: *\nAllow: /\nSitemap: ${baseUrl}/sitemap.xml\n`);
+async function loadPublishedGuides(): Promise<GuideSeoSource[]> {
+  if (publishedGuidesCache && publishedGuidesCache.expiresAt > Date.now()) {
+    return publishedGuidesCache.guides;
+  }
+  try {
+    const query = adminDb
+      .collection('publishedGuides')
+      .where('isPublished', '==', true)
+      .select('slug', 'title', 'seoTitle', 'metaDescription', 'geoSummary', 'destination')
+      .get();
+    // The query may still reject after the timeout wins; keep that from becoming an unhandled rejection.
+    query.catch(() => undefined);
+    const snap = await Promise.race([
+      query,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
+    ]);
+    const guides = snap.docs
+      .map((d) => {
+        const data = d.data() || {};
+        return {
+          id: d.id,
+          slug: typeof data.slug === 'string' ? data.slug : undefined,
+          title: typeof data.title === 'string' ? data.title : '',
+          seoTitle: typeof data.seoTitle === 'string' ? data.seoTitle : undefined,
+          metaDescription: typeof data.metaDescription === 'string' ? data.metaDescription : undefined,
+          geoSummary: typeof data.geoSummary === 'string' ? data.geoSummary : undefined,
+          destination: typeof data.destination === 'string' ? data.destination : undefined,
+        } as GuideSeoSource;
+      })
+      .filter((g) => g.title && guideKey(g));
+    publishedGuidesCache = { guides, expiresAt: Date.now() + PUBLISHED_GUIDES_TTL_MS };
+    return guides;
+  } catch (err: any) {
+    console.warn('Published guides unavailable for sitemap/meta; using editorial guides only:', err?.message || err);
+    const stale = publishedGuidesCache?.guides || [];
+    publishedGuidesCache = { guides: stale, expiresAt: Date.now() + PUBLISHED_GUIDES_RETRY_MS };
+    return stale;
+  }
+}
+
+async function loadPublicGuides(): Promise<GuideSeoSource[]> {
+  const published = await loadPublishedGuides();
+  return [...published, ...EDITORIAL_GUIDE_SEO];
+}
+
+function findGuideIn(guides: GuideSeoSource[]) {
+  return (key: string) => guides.find((g) => g.slug === key || g.id === key);
+}
+
+app.get('/robots.txt', (_req, res) => {
+  res.type('text/plain').send(buildRobotsTxt(PUBLIC_SITE_URL));
 });
 
-app.get('/sitemap.xml', (req, res) => {
-  const baseUrl =
-    process.env.APP_URL ||
-    (process.env.NODE_ENV === 'production' ? PRODUCTION_DOMAIN : `${req.protocol}://${req.get('host')}`);
-  const today = new Date().toISOString().split('T')[0];
-  const urls = [
-    `  <url><loc>${baseUrl}/</loc><lastmod>${today}</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>`,
-    ...PUBLIC_LEGAL_DOCS.map(
-      (docEntry) =>
-        `  <url><loc>${baseUrl}${docEntry.publicPath}</loc><lastmod>${today}</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>`
-    ),
-    ...Array.from(generatedGuideSlugs).map(
-      (slug) =>
-        `  <url><loc>${baseUrl}/?guide=${encodeURIComponent(slug)}</loc><lastmod>${today}</lastmod><changefreq>weekly</changefreq><priority>0.8</priority></url>`
-    ),
-  ].join('\n');
-
-  res
-    .type('application/xml')
-    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>`);
+app.get('/sitemap.xml', async (_req, res) => {
+  const guides = await loadPublicGuides();
+  res.type('application/xml').send(buildSitemapXml(guides.map(guideKey), PUBLIC_SITE_URL));
 });
+
+// First-response HTML carries the route's own title, description and canonical, so crawlers and
+// link previews that don't run JavaScript stop seeing the homepage's tags on guides and legal pages.
+async function renderIndexHtml(html: string, req: express.Request): Promise<string> {
+  const search = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  const needsGuides = req.path === '/' && new URLSearchParams(search).has('guide');
+  const guides = needsGuides ? await loadPublicGuides() : [];
+  const meta = resolveRouteMeta(req.path, search, findGuideIn(guides), PUBLIC_SITE_URL);
+  return meta ? applyRouteMetaToHtml(html, meta) : html;
+}
 
 // Mount Vite in dev, static files in production
 async function startServer() {
@@ -5126,12 +5196,18 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.use((req, res, next) => {
-      if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+    const indexHtml = fs.readFileSync(path.join(distPath, 'index.html'), 'utf-8');
+    // index: false so "/" (and "/?guide=...") goes through renderIndexHtml below.
+    app.use(express.static(distPath, { index: false }));
+    app.use(async (req, res, next) => {
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/')) {
         return next();
       }
-      res.sendFile(path.join(distPath, 'index.html'));
+      try {
+        res.type('html').send(await renderIndexHtml(indexHtml, req));
+      } catch (err) {
+        next(err);
+      }
     });
   }
 
