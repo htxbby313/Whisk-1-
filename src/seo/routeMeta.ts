@@ -146,6 +146,15 @@ export function applyRouteMetaToHtml(html: string, meta: RouteMeta): string {
   return out;
 }
 
+/**
+ * The built index.html hardcodes DEFAULT_SITE_URL (homepage canonical, og:url, JSON-LD url).
+ * Swap it for the configured origin so "/" and unmatched routes also follow PUBLIC_SITE_URL.
+ */
+export function applySiteUrlToHtml(html: string, siteUrl: string = DEFAULT_SITE_URL): string {
+  if (siteUrl === DEFAULT_SITE_URL) return html;
+  return html.split(DEFAULT_SITE_URL).join(siteUrl);
+}
+
 export function buildRobotsTxt(siteUrl: string = DEFAULT_SITE_URL): string {
   return `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
 }

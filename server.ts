@@ -33,7 +33,7 @@ import {
   getTripNotesForTrip,
   updatePackingItemStatus,
 } from './src/db/repository.ts';
-import {
+import { applySiteUrlToHtml,
   applyRouteMetaToHtml,
   buildRobotsTxt,
   buildSitemapXml,
@@ -5182,7 +5182,8 @@ async function renderIndexHtml(html: string, req: express.Request): Promise<stri
   const needsGuides = req.path === '/' && new URLSearchParams(search).has('guide');
   const guides = needsGuides ? await loadPublicGuides() : [];
   const meta = resolveRouteMeta(req.path, search, findGuideIn(guides), PUBLIC_SITE_URL);
-  return meta ? applyRouteMetaToHtml(html, meta) : html;
+  const sited = applySiteUrlToHtml(html, PUBLIC_SITE_URL);
+  return meta ? applyRouteMetaToHtml(sited, meta) : sited;
 }
 
 // Mount Vite in dev, static files in production

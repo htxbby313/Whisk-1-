@@ -6,6 +6,7 @@ import {
   buildSitemapXml,
   canonicalRedirectTarget,
   resolveRouteMeta,
+  applySiteUrlToHtml,
   resolveSiteUrl,
 } from '../src/seo/routeMeta.ts';
 import { EDITORIAL_GUIDE_SEO } from '../src/seo/editorialGuides.ts';
@@ -130,4 +131,12 @@ test('legacy ?guide=static-N links get the editorial guide head, with the slug a
   assert.match(meta!.title, /Paris/);
   const ids = EDITORIAL_GUIDE_SEO.map((g) => g.id);
   assert.equal(new Set(ids).size, ids.length);
+});
+
+test('homepage HTML follows a non-default PUBLIC_SITE_URL', () => {
+  const html = '<meta property="og:url" content="https://whisk.travel/" /><link rel="canonical" href="https://whisk.travel/" />';
+  assert.equal(applySiteUrlToHtml(html, 'https://whisk.travel'), html);
+  const out = applySiteUrlToHtml(html, 'https://staging.example.com');
+  assert.ok(!out.includes('whisk.travel'));
+  assert.equal((out.match(/https:\/\/staging\.example\.com\//g) || []).length, 2);
 });
