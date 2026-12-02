@@ -122,3 +122,12 @@ test('editorial guide slugs are unique', () => {
   const slugs = EDITORIAL_GUIDE_SEO.map((g) => g.slug);
   assert.equal(new Set(slugs).size, slugs.length);
 });
+
+test('legacy ?guide=static-N links get the editorial guide head, with the slug as canonical', () => {
+  const meta = resolveRouteMeta('/', '?guide=static-1', find);
+  assert.ok(meta);
+  assert.equal(meta!.canonical, 'https://whisk.travel/?guide=paris-terracotta-bistros-eiffel-guide');
+  assert.match(meta!.title, /Paris/);
+  const ids = EDITORIAL_GUIDE_SEO.map((g) => g.id);
+  assert.equal(new Set(ids).size, ids.length);
+});

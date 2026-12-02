@@ -109,7 +109,14 @@ import {
 } from './src/services/paymentService';
 import { isLegalDocId, LEGAL_DOCUMENTS, LegalDocId } from './src/legal/catalog';
 import { editorialGuideSeo } from './src/seo/editorialGuides';
-import { DEFAULT_SITE_URL, guideCanonicalUrl, legalRouteMeta } from './src/seo/routeMeta';
+import { DEFAULT_SITE_URL, guideCanonicalUrl, legalRouteMeta, resolveSiteUrl } from './src/seo/routeMeta';
+
+// Public origin for client-side canonicals: read once from the canonical the server rendered from
+// PUBLIC_SITE_URL (before any effect rewrites it), so client and server never disagree.
+const SITE_URL =
+  typeof document === 'undefined'
+    ? DEFAULT_SITE_URL
+    : resolveSiteUrl(document.getElementById('whisk-canonical')?.getAttribute('href'));
 import {
   LANDMARK_POLAROIDS,
   PolaroidLandmark,
@@ -244,7 +251,6 @@ function buildEditorialGuideFromItinerary(trip: TripItinerary): BlogPost {
 
 const INITIAL_ARTICLES: BlogPost[] = [
   {
-    id: 'static-1',
     ...editorialGuideSeo("paris-terracotta-bistros-eiffel-guide"),
     geoSummary: "Parisians treat neighborhood cafés as living rooms, always opening with a warm 'bonjour' before ordering. The Left Bank's market lanes still run on daily bakery and cheesemonger rituals rather than supermarket runs.",
     neighborhoods: ["Rue Cler (7th Arr.)", "Saint-Germain-des-Prés", "Le Marais", "Canal Saint-Martin"],
@@ -279,7 +285,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-10T10:00:00.000Z'
   },
   {
-    id: 'static-2',
     ...editorialGuideSeo("tokyo-asakusa-espresso-night-guide"),
     geoSummary: "In east Tokyo's shitamachi ('low city') districts, wooden temple workshops and third-generation knife makers sit steps from minimalist coffee roasters. Locals value quiet streets, cash-friendly neighborhood counters, and seasonal precision.",
     neighborhoods: ["Asakusa", "Kiyosumi-Shirakawa", "Yanaka", "Shimokitazawa"],
@@ -314,7 +319,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-12T10:00:00.000Z'
   },
   {
-    id: 'static-3',
     ...editorialGuideSeo("amalfi-coast-positano-cliffside-guide"),
     geoSummary: "Families along the Amalfi Coast have terraced these sheer limestone cliffs for centuries to grow fragrant Sfusato lemons by hand. Life slows to the Mediterranean passeggiata at dusk, when locals gather in hillside piazzas.",
     neighborhoods: ["Positano", "Ravello", "Amalfi Harbor", "Atrani"],
@@ -349,7 +353,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-14T10:00:00.000Z'
   },
   {
-    id: 'static-4',
     ...editorialGuideSeo("santorini-oia-caldera-sunset-guide"),
     geoSummary: "Shaped by a massive Bronze Age eruption, Santorini's whitewashed cave homes were originally carved into volcanic cliff rock to stay cool in summer. Local vintners still braid Assyrtiko grapevines into low baskets to shield them from Aegean winds.",
     neighborhoods: ["Imerovigli", "Oia", "Pyrgos Kallistis", "Ammoudi Bay"],
@@ -384,7 +387,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-16T10:00:00.000Z'
   },
   {
-    id: 'static-5',
     ...editorialGuideSeo("marrakech-medina-saffron-courtyard-guide"),
     geoSummary: "Known as the Ochre City for its sun-baked clay ramparts, Marrakech blends Amazigh mountain traditions with centuries-old courtyard architecture. Hospitality starts with freshly steeped sweet mint tea poured high to create a light foam.",
     neighborhoods: ["Mouassine", "Rahba Kedima", "Gueliz", "Kasbah"],
@@ -419,7 +421,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-18T10:00:00.000Z'
   },
   {
-    id: 'static-6',
     ...editorialGuideSeo("swiss-alps-zermatt-matterhorn-guide"),
     geoSummary: "Zermatt has remained strictly car-free since 1961, preserving the crisp alpine air and 500-year-old larchwood barns of its original Walser farming families. Locals speak a distinct Walliser German dialect and greet hikers along the mountain trails.",
     neighborhoods: ["Zermatt Hinterdorf", "Gornergrat Ridge", "Riffelsee", "Findeln"],
@@ -442,7 +443,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-20T10:00:00.000Z'
   },
   {
-    id: 'static-7',
     ...editorialGuideSeo("rome-trastevere-colosseum-golden-hour-guide"),
     geoSummary: "Rome layers three millennia of history into everyday neighborhood life, where Renaissance fountains still pour crisp snowmelt aqueduct water. Romans anchor their day around a quick standing espresso at the bar and late outdoor dinners.",
     neighborhoods: ["Monti", "Trastevere", "Testaccio", "Centro Storico"],
@@ -465,7 +465,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-21T10:00:00.000Z'
   },
   {
-    id: 'static-8',
     ...editorialGuideSeo("machu-picchu-sacred-valley-cloud-forest-guide"),
     geoSummary: "Built atop an Andean ridge at 2,430 meters, Machu Picchu sits LOWER than Cusco, making the Sacred Valley the smartest first stop for altitude acclimatization. Quechua weavers across the valley still dye alpaca wool using wild cochineal and mountain herbs.",
     neighborhoods: ["Ollantaytambo", "Aguas Calientes", "Pisac", "San Blas (Cusco)"],
@@ -488,7 +487,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-22T10:00:00.000Z'
   },
   {
-    id: 'static-9',
     ...editorialGuideSeo("mount-fuji-kawaguchiko-chureito-pagoda-guide"),
     geoSummary: "Mount Fuji's snow-capped volcanic cone is sharpest in the crisp morning hours between late autumn and spring before daytime thermal clouds form. The Fuji Five Lakes region pairs quiet lakeside cycling paths with mineral-rich onsen baths.",
     neighborhoods: ["Shimoyoshida", "Lake Kawaguchiko North Shore", "Oishi Park", "Hakone"],
@@ -511,7 +509,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-23T10:00:00.000Z'
   },
   {
-    id: 'static-10',
     ...editorialGuideSeo("barcelona-gothic-quarter-gaudi-mosaic-guide"),
     geoSummary: "Catalan modernism meets sea-breeze living in Barcelona, where Antoni Gaudí's curving stone facades anchor tree-lined Eixample boulevards. Locals gather for 'la hora del vermut' before Sunday lunch and dine well after 9 PM.",
     neighborhoods: ["El Born", "Eixample", "Gràcia", "Barceloneta"],
@@ -534,7 +531,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-24T10:00:00.000Z'
   },
   {
-    id: 'static-11',
     ...editorialGuideSeo("bali-ubud-highland-temples-rice-terraces-guide"),
     geoSummary: "Bali's subak rice-terrace irrigation system is a UNESCO-recognized cooperative network managed through neighborhood water temples for over a thousand years. Daily life begins with hand-woven canang sari flower offerings placed on every threshold.",
     neighborhoods: ["Ubud Ridge", "Bedugul & Lake Bratan", "Sidemen Valley", "Uluwatu Cliffs"],
@@ -557,7 +553,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-25T10:00:00.000Z'
   },
   {
-    id: 'static-12',
     ...editorialGuideSeo("iceland-kirkjufell-snaefellsnes-northern-lights-guide"),
     geoSummary: "Nicknamed 'Iceland in Miniature,' the Snæfellsnes Peninsula packs volcanic craters, basalt sea cliffs, and glacier-capped peaks into a single two-hour coastal drive north of Reykjavik. Geothermal hot pots serve as Iceland's year-round community gathering spaces.",
     neighborhoods: ["Grundarfjörður (Kirkjufell)", "Arnarstapi", "Stykkishólmur", "Reykjavik Old Harbour"],
@@ -580,7 +575,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-26T10:00:00.000Z'
   },
   {
-    id: 'static-13',
     ...editorialGuideSeo("cappadocia-goreme-balloon-valleys-cave-guide"),
     geoSummary: "Millions of years ago, volcanic eruptions blanketed central Anatolia in soft tuff ash that wind and rain sculpted into towering 'fairy chimneys.' Early communities carved entire multi-story homes, dove cotes, and frescoed chapels inside the stone.",
     neighborhoods: ["Göreme", "Uçhisar", "Ortahisar", "Mustafapaşa"],
@@ -603,7 +597,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-27T10:00:00.000Z'
   },
   {
-    id: 'static-14',
     ...editorialGuideSeo("banff-moraine-lake-canadian-rockies-guide"),
     geoSummary: "Established in 1885 as Canada's first national park, Banff owes the surreal electric-blue color of its lakes to fine glacial rock flour suspended in summer snowmelt. Wildlife overpasses along the Trans-Canada Highway protect roaming elk, grizzlies, and wolves.",
     neighborhoods: ["Banff Town", "Lake Louise & Moraine Lake", "Bow Valley Parkway", "Canmore"],
@@ -626,7 +619,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-28T10:00:00.000Z'
   },
   {
-    id: 'static-15',
     ...editorialGuideSeo("cape-town-bo-kaap-table-mountain-coastal-guide"),
     geoSummary: "Framed by the flat-topped sandstone massif of Table Mountain and two ocean currents, Cape Town sits inside the Cape Floristic Region—the richest plant kingdom on Earth. In historic Bo-Kaap, Cape Malay spice shops perfume brightly painted 18th-century streets.",
     neighborhoods: ["Bo-Kaap", "Kloof Street & Gardens", "Camps Bay", "Kalk Bay"],
@@ -649,7 +641,6 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-29T10:00:00.000Z'
   },
   {
-    id: 'static-16',
     ...editorialGuideSeo("havana-vieja-malecon-classic-architecture-guide"),
     geoSummary: "Founded in 1519, Old Havana preserves over 900 colonial baroque and neoclassical buildings shaded by wraparound stone portales. As afternoon heat softens, the five-mile Malecón seawall becomes the city's open-air promenade for musicians and neighbors.",
     neighborhoods: ["Habana Vieja", "Vedado", "Centro Habana", "Miramar"],
@@ -4072,8 +4063,8 @@ export default function App() {
       const p = viewingData.post;
       const guideTitle = p.seoTitle || `${p.title} | Whisk Field Guide`;
       const guideDesc = p.metaDescription || p.geoSummary || `Curated travel guide for ${p.destination}.`;
-      // Always the public whisk.travel origin, never the host the page was opened on (e.g. Cloud Run).
-      const guideUrl = guideCanonicalUrl(p.slug || p.id, DEFAULT_SITE_URL);
+      // Always the public origin (PUBLIC_SITE_URL), never the host the page was opened on (e.g. Cloud Run).
+      const guideUrl = guideCanonicalUrl(p.slug || p.id, SITE_URL);
 
       document.title = guideTitle;
       setMetaTag('meta[name="description"]', guideDesc);
@@ -4138,10 +4129,10 @@ export default function App() {
     setMetaTag('meta[property="og:type"]', 'website');
     setMetaTag('meta[property="og:title"]', defaultTitle);
     setMetaTag('meta[property="og:description"]', defaultDesc);
-    setMetaTag('meta[property="og:url"]', `${DEFAULT_SITE_URL}/`);
+    setMetaTag('meta[property="og:url"]', `${SITE_URL}/`);
     setMetaTag('meta[name="twitter:title"]', defaultTitle);
     setMetaTag('meta[name="twitter:description"]', defaultDesc);
-    if (canonicalEl) canonicalEl.setAttribute('href', `${DEFAULT_SITE_URL}/`);
+    if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_URL}/`);
     if (jsonLdEl) {
       jsonLdEl.textContent = JSON.stringify({
         '@context': 'https://schema.org',
@@ -4155,7 +4146,7 @@ export default function App() {
 
     // /legal/<doc> routes are their own pages: self-canonical, never the homepage.
     if (activeLegalDocId) {
-      const legal = legalRouteMeta(activeLegalDocId, DEFAULT_SITE_URL);
+      const legal = legalRouteMeta(activeLegalDocId, SITE_URL);
       document.title = legal.title;
       setMetaTag('meta[name="description"]', legal.description);
       setMetaTag('meta[property="og:title"]', legal.title);
