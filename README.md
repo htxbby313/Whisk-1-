@@ -122,7 +122,7 @@ Direct, transparent affiliate integrations with leading global travel providersâ
 * **Firebase Production Mirror:** [https://gen-lang-client-0363726503.web.app](https://gen-lang-client-0363726503.web.app)
 * **Terms of Service:** [https://whisk.travel/legal/terms](https://whisk.travel/legal/terms)
 * **Privacy Policy:** [https://whisk.travel/legal/privacy](https://whisk.travel/legal/privacy)
-* **Security & Vulnerability Disclosure:** [SECURITY.md](file:///c:/Users/colem/OneDrive/Documents/whisk%20(1)/SECURITY.md)
+* **Security & Vulnerability Disclosure:** [SECURITY.md](SECURITY.md)
 
 ---
 
