@@ -2,6 +2,7 @@ import * as React from 'react';
 import { AlertCircle, Loader2, ShieldCheck } from 'lucide-react';
 import { LegalDocId } from '../legal/catalog';
 import { useAuth } from '../context/AuthContext';
+import { NativeDialog } from './NativeDialog';
 
 interface LegalConsentModalProps {
   isOpen: boolean;
@@ -45,13 +46,14 @@ export const LegalConsentModal: React.FC<LegalConsentModalProps> = ({
   const displayError = localError || authError;
 
   return (
-    <div
-      className="fixed inset-0 z-[340] flex items-center justify-center p-4 sm:p-6 bg-[var(--whisk-navy)]/80 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="legal-consent-heading"
+    <NativeDialog
+      isOpen={Boolean(isOpen && user)}
+      closedBy="none"
+      ariaLabelledBy="legal-consent-heading"
+      backdropColor="rgba(15, 23, 42, 0.8)"
+      className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-3xl shadow-2xl animate-in fade-in duration-200"
     >
-      <div className="bg-white rounded-3xl w-full max-w-lg p-6 sm:p-8 shadow-2xl border border-white space-y-5 my-auto">
+      <div className="bg-white rounded-3xl w-full p-6 sm:p-8 border border-white space-y-5">
         <div className="text-center space-y-2">
           <div className="vibrant-gradient w-12 h-12 rounded-2xl mx-auto flex items-center justify-center text-white shadow-md">
             <ShieldCheck className="w-6 h-6" />
@@ -173,6 +175,6 @@ export const LegalConsentModal: React.FC<LegalConsentModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </NativeDialog>
   );
 };

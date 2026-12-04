@@ -14,8 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import { TripItinerary } from '../../types';
-import { buildStopId } from './ItineraryMap';
+import { buildStopId } from '../utils/stopId';
 import { getVerifiedDestinationImage } from '../data/destinationMedia';
+import { NativeDialog } from './NativeDialog';
 
 type PassThemeId = 'ivory' | 'obsidian' | 'terracotta';
 
@@ -1035,7 +1036,14 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
 
   if (screenshotMode) {
     return (
-      <div className="fixed inset-0 z-[120] bg-black/95 backdrop-blur-md flex flex-col items-center justify-center p-4 sm:p-6">
+      <NativeDialog
+        isOpen={isOpen}
+        onClose={() => setScreenshotMode(false)}
+        closedBy="any"
+        ariaLabel="Full-screen Boarding Pass screenshot preview"
+        backdropColor="rgba(0, 0, 0, 0.95)"
+        className="w-full max-w-[380px] flex flex-col items-center justify-center"
+      >
         {boardingPassInteractiveStage}
         <button
           type="button"
@@ -1044,25 +1052,26 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
         >
           <X className="w-4 h-4" /> Exit Preview
         </button>
-      </div>
+      </NativeDialog>
     );
   }
 
   return (
-    <div
-      className="fixed inset-0 z-[110] bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
-      onClick={onClose}
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      closedBy="any"
+      ariaLabelledBy="story-exporter-title"
+      backdropColor="rgba(2, 6, 23, 0.75)"
+      className="w-full max-w-4xl max-h-[92dvh] overflow-y-auto rounded-3xl shadow-2xl"
     >
-      <div
-        className="bg-white rounded-3xl shadow-2xl border border-slate-200/80 w-full max-w-4xl overflow-hidden my-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="bg-white rounded-3xl border border-slate-200/80 w-full overflow-hidden">
         {/* Top Modal Header */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Sparkles className="w-5 h-5 text-[var(--whisk-orange)] shrink-0" />
             <div>
-              <h3 className="text-base sm:text-lg font-black text-[var(--whisk-navy)] tracking-tight">
+              <h3 id="story-exporter-title" className="text-base sm:text-lg font-black text-[var(--whisk-navy)] tracking-tight">
                 Interactive Boarding Pass
               </h3>
               <p className="text-xs text-slate-500">
@@ -1243,6 +1252,6 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </NativeDialog>
   );
 };

@@ -473,8 +473,7 @@ export const BoardingPass3DStage: React.FC<BoardingPass3DStageProps> = ({
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    container.innerHTML = '';
-    container.appendChild(renderer.domElement);
+    container.replaceChildren(renderer.domElement);
     rendererRef.current = renderer;
 
     const handleContextLost = (e: Event) => {

@@ -1,29 +1,93 @@
-import parisImg from '../assets/images/paris_landmark_eiffel_1794881785157.jpg';
-import tokyoImg from '../assets/images/tokyo_landmark_shibuya_1794881785563.jpg';
-import amalfiImg from '../assets/images/amalfi_coast_positano_1794881785045.jpg';
-import santoriniImg from '../assets/images/santorini_oia_blue_domes_1794881788416.jpg';
-import marrakechImg from '../assets/images/marrakech_medina_courtyard_1794881788065.jpg';
-import swissAlpsImg from '../assets/images/swiss_alps_zermatt_1794881791167.jpg';
-import romeImg from '../assets/images/rome_colosseum_sunset_1794882517197.jpg';
-import machuPicchuImg from '../assets/images/machu_picchu_peru_1794882518980.jpg';
-import tajMahalImg from '../assets/images/taj_mahal_india_1794882518945.jpg';
-import petraImg from '../assets/images/petra_jordan_treasury_1794882518528.jpg';
-import rioImg from '../assets/images/rio_sugarloaf_brazil_1794882519663.jpg';
-import gizaImg from '../assets/images/giza_pyramids_egypt_1794882520367.jpg';
-import fujiImg from '../assets/images/kyoto_arashiyama_pagoda_1794882876062.jpg';
-import barcelonaImg from '../assets/images/barcelona_park_guell_1794882877425.jpg';
-import baliImg from '../assets/images/bali_ulun_danu_temple_1794882878164.jpg';
-import icelandImg from '../assets/images/iceland_kirkjufell_waterfall_1794882877511.jpg';
-import veniceImg from '../assets/images/venice_grand_canal_1794882877992.jpg';
-import nycImg from '../assets/images/new_york_brooklyn_bridge_1794882879436.jpg';
-import capeTownImg from '../assets/images/cape_town_bo_kaap_1794882879751.jpg';
-import sydneyImg from '../assets/images/sydney_harbour_opera_1794882880146.jpg';
-import cappadociaImg from '../assets/images/cappadocia_turkey_balloons_1795582004308.jpg';
-import banffImg from '../assets/images/banff_moraine_lake_1795582005514.jpg';
-import boraBoraImg from '../assets/images/bora_bora_lagoon_1795582006617.jpg';
-import havanaImg from '../assets/images/havana_classic_street_1795582007582.jpg';
-import serengetiImg from '../assets/images/serengeti_safari_sunset_1795582008492.jpg';
-import lofotenImg from '../assets/images/lofoten_norway_cabins_1795582008972.jpg';
+import parisImg from '../assets/images/paris_landmark_eiffel_1794881785157_1200.webp';
+import parisImg640 from '../assets/images/paris_landmark_eiffel_1794881785157_640.webp';
+import tokyoImg from '../assets/images/tokyo_landmark_shibuya_1794881785563_1200.webp';
+import tokyoImg640 from '../assets/images/tokyo_landmark_shibuya_1794881785563_640.webp';
+import amalfiImg from '../assets/images/amalfi_coast_positano_1794881785045_1200.webp';
+import amalfiImg640 from '../assets/images/amalfi_coast_positano_1794881785045_640.webp';
+import santoriniImg from '../assets/images/santorini_oia_blue_domes_1794881788416_1200.webp';
+import santoriniImg640 from '../assets/images/santorini_oia_blue_domes_1794881788416_640.webp';
+import marrakechImg from '../assets/images/marrakech_medina_courtyard_1794881788065_1200.webp';
+import marrakechImg640 from '../assets/images/marrakech_medina_courtyard_1794881788065_640.webp';
+import swissAlpsImg from '../assets/images/swiss_alps_zermatt_1794881791167_1200.webp';
+import swissAlpsImg640 from '../assets/images/swiss_alps_zermatt_1794881791167_640.webp';
+import romeImg from '../assets/images/rome_colosseum_sunset_1794882517197_1200.webp';
+import romeImg640 from '../assets/images/rome_colosseum_sunset_1794882517197_640.webp';
+import machuPicchuImg from '../assets/images/machu_picchu_peru_1794882518980_1200.webp';
+import machuPicchuImg640 from '../assets/images/machu_picchu_peru_1794882518980_640.webp';
+import tajMahalImg from '../assets/images/taj_mahal_india_1794882518945_1200.webp';
+import tajMahalImg640 from '../assets/images/taj_mahal_india_1794882518945_640.webp';
+import petraImg from '../assets/images/petra_jordan_treasury_1794882518528_1200.webp';
+import petraImg640 from '../assets/images/petra_jordan_treasury_1794882518528_640.webp';
+import rioImg from '../assets/images/rio_sugarloaf_brazil_1794882519663_1200.webp';
+import rioImg640 from '../assets/images/rio_sugarloaf_brazil_1794882519663_640.webp';
+import gizaImg from '../assets/images/giza_pyramids_egypt_1794882520367_1200.webp';
+import gizaImg640 from '../assets/images/giza_pyramids_egypt_1794882520367_640.webp';
+import fujiImg from '../assets/images/kyoto_arashiyama_pagoda_1794882876062_1200.webp';
+import fujiImg640 from '../assets/images/kyoto_arashiyama_pagoda_1794882876062_640.webp';
+import barcelonaImg from '../assets/images/barcelona_park_guell_1794882877425_1200.webp';
+import barcelonaImg640 from '../assets/images/barcelona_park_guell_1794882877425_640.webp';
+import baliImg from '../assets/images/bali_ulun_danu_temple_1794882878164_1200.webp';
+import baliImg640 from '../assets/images/bali_ulun_danu_temple_1794882878164_640.webp';
+import icelandImg from '../assets/images/iceland_kirkjufell_waterfall_1794882877511_1200.webp';
+import icelandImg640 from '../assets/images/iceland_kirkjufell_waterfall_1794882877511_640.webp';
+import veniceImg from '../assets/images/venice_grand_canal_1794882877992_1200.webp';
+import veniceImg640 from '../assets/images/venice_grand_canal_1794882877992_640.webp';
+import nycImg from '../assets/images/new_york_brooklyn_bridge_1794882879436_1200.webp';
+import nycImg640 from '../assets/images/new_york_brooklyn_bridge_1794882879436_640.webp';
+import capeTownImg from '../assets/images/cape_town_bo_kaap_1794882879751_1200.webp';
+import capeTownImg640 from '../assets/images/cape_town_bo_kaap_1794882879751_640.webp';
+import sydneyImg from '../assets/images/sydney_harbour_opera_1794882880146_1200.webp';
+import sydneyImg640 from '../assets/images/sydney_harbour_opera_1794882880146_640.webp';
+import cappadociaImg from '../assets/images/cappadocia_turkey_balloons_1795582004308_1200.webp';
+import cappadociaImg640 from '../assets/images/cappadocia_turkey_balloons_1795582004308_640.webp';
+import banffImg from '../assets/images/banff_moraine_lake_1795582005514_1200.webp';
+import banffImg640 from '../assets/images/banff_moraine_lake_1795582005514_640.webp';
+import boraBoraImg from '../assets/images/bora_bora_lagoon_1795582006617_1200.webp';
+import boraBoraImg640 from '../assets/images/bora_bora_lagoon_1795582006617_640.webp';
+import havanaImg from '../assets/images/havana_classic_street_1795582007582_1200.webp';
+import havanaImg640 from '../assets/images/havana_classic_street_1795582007582_640.webp';
+import serengetiImg from '../assets/images/serengeti_safari_sunset_1795582008492_1200.webp';
+import serengetiImg640 from '../assets/images/serengeti_safari_sunset_1795582008492_640.webp';
+import lofotenImg from '../assets/images/lofoten_norway_cabins_1795582008972_1200.webp';
+import lofotenImg640 from '../assets/images/lofoten_norway_cabins_1795582008972_640.webp';
+
+const WEBP_640_BY_1200: Record<string, string> = {
+  [parisImg]: parisImg640,
+  [tokyoImg]: tokyoImg640,
+  [amalfiImg]: amalfiImg640,
+  [santoriniImg]: santoriniImg640,
+  [marrakechImg]: marrakechImg640,
+  [swissAlpsImg]: swissAlpsImg640,
+  [romeImg]: romeImg640,
+  [machuPicchuImg]: machuPicchuImg640,
+  [tajMahalImg]: tajMahalImg640,
+  [petraImg]: petraImg640,
+  [rioImg]: rioImg640,
+  [gizaImg]: gizaImg640,
+  [fujiImg]: fujiImg640,
+  [barcelonaImg]: barcelonaImg640,
+  [baliImg]: baliImg640,
+  [icelandImg]: icelandImg640,
+  [veniceImg]: veniceImg640,
+  [nycImg]: nycImg640,
+  [capeTownImg]: capeTownImg640,
+  [sydneyImg]: sydneyImg640,
+  [cappadociaImg]: cappadociaImg640,
+  [banffImg]: banffImg640,
+  [boraBoraImg]: boraBoraImg640,
+  [havanaImg]: havanaImg640,
+  [serengetiImg]: serengetiImg640,
+  [lofotenImg]: lofotenImg640,
+};
+
+/**
+ * Returns responsive WebP srcset (`640w`, `1200w`) for bundled destination media.
+ */
+export function getDestinationSrcSet(url?: string): string | undefined {
+  if (!url) return undefined;
+  const small = WEBP_640_BY_1200[url];
+  return small ? `${small} 640w, ${url} 1200w` : undefined;
+}
 
 export interface PolaroidLandmark {
   name: string;

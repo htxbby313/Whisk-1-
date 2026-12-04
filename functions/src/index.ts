@@ -9,6 +9,13 @@ import {
   isRealDeliverableEmail,
   sendTransactionalEmail,
 } from './emailService';
+import {
+  getConfiguredMailingLists,
+  sendLoopsEvent,
+  sendLoopsTransactional,
+  splitDisplayName,
+  upsertLoopsContact,
+} from './loopsService';
 
 if (!getApps().length) {
   initializeApp();
@@ -164,14 +171,151 @@ export const onUserProfileCreated = onDocumentCreated(
     const email = await resolveOwnerEmail(userId);
     if (!email) return;
 
-    await sendTransactionalEmail({
-      to: email,
-      subject: 'Welcome to Whisk — Start Planning Your Next Adventure',
-      template: 'welcome',
-      variables: {
-        userName: typeof data.displayName === 'string' ? data.displayName : 'Traveler',
-      },
+    const displayName = typeof data.displayName === 'string' ? data.displayName : 'Traveler';
+    const marketingOptIn = Boolean(data.marketingOptIn);
+    const { firstName, lastName } = splitDisplayName(displayName);
+
+    await Promise.all([
+      sendTransactionalEmail({
+        to: email,
+        subject: 'Welcome to Whisk — Start Planning Your Next Adventure',
+        template: 'welcome',
+        variables: {
+          userName: displayName,
+        },
+      }),
+      sendLoopsEvent({
+        email,
+        userId,
+        eventName: 'user_signed_up',
+        eventProperties: {
+          marketingOptIn,
+          tier: typeof data.membershipTier === 'string' ? data.membershipTier : 'Free',
+        },
+        contactProperties: {
+          ...(firstName ? { firstName } : {}),
+          ...(lastName ? { lastName } : {}),
+          subscribed: marketingOptIn,
+          userGroup: typeof data.membershipTier === 'string' ? data.membershipTier : 'Free',
+          source: 'whisk-firebase',
+        },
+        mailingLists: getConfiguredMailingLists(marketingOptIn),
+        idempotencyKey: `signup-${userId}`,
+      }),
+    ]);
+  }
+);
+
+/**
+ * Firestore Trigger: Keeps Loops marketing subscription & mailing lists in sync when marketingOptIn changes.
+ */
+export const onUserMarketingConsentUpdated = onDocumentUpdated(
+  {
+    document: 'users/{userId}',
+    database: FIRESTORE_DATABASE_ID,
+  },
+  async (event) => {
+    const beforeOptIn = event.data?.before.data()?.marketingOptIn;
+    const afterData = event.data?.after.data();
+    if (!afterData || typeof afterData.marketingOptIn !== 'boolean') return;
+    if (beforeOptIn === afterData.marketingOptIn) return;
+
+    const userId = event.params.userId;
+    const email = await resolveOwnerEmail(userId);
+    if (!email) return;
+
+    const { firstName, lastName } = splitDisplayName(
+      typeof afterData.displayName === 'string' ? afterData.displayName : undefined
+    );
+
+    await upsertLoopsContact({
+      email,
+      userId,
+      firstName,
+      lastName,
+      subscribed: afterData.marketingOptIn,
+      mailingLists: getConfiguredMailingLists(afterData.marketingOptIn),
     });
+  }
+);
+
+/**
+ * Firestore Trigger: Fires Loops event (and optional Transactional email) when a user saves an itinerary.
+ */
+export const onItineraryCreated = onDocumentCreated(
+  {
+    document: 'itineraries/{itineraryId}',
+    database: FIRESTORE_DATABASE_ID,
+  },
+  async (event) => {
+    const itineraryId = event.params.itineraryId;
+    const data = event.data?.data();
+    const ownerId = typeof data?.ownerId === 'string' ? data.ownerId : '';
+    if (!data || !ownerId) return;
+
+    const email = await resolveOwnerEmail(ownerId);
+    if (!email) return;
+
+    const { appUrl } = getLegalUrls();
+    const destination =
+      typeof data.destination === 'string' && data.destination.trim()
+        ? data.destination.trim()
+        : 'Your Destination';
+    const duration =
+      typeof data.duration === 'string' && data.duration.trim() ? data.duration.trim() : '3 days';
+    const itineraryUrl = `${appUrl}/`;
+
+    let travelerName = 'Traveler';
+    try {
+      const userRecord = await adminAuth.getUser(ownerId);
+      if (userRecord.displayName?.trim()) {
+        travelerName = userRecord.displayName.trim();
+      }
+    } catch {
+      // Fallback to Traveler
+    }
+    const { firstName } = splitDisplayName(travelerName);
+
+    const tasks: Promise<unknown>[] = [
+      sendLoopsEvent({
+        email,
+        userId: ownerId,
+        eventName: 'itinerary_created',
+        eventProperties: {
+          itineraryId,
+          destination,
+          duration,
+          itineraryUrl,
+        },
+        contactProperties: {
+          ...(firstName ? { firstName } : {}),
+          destination,
+          duration,
+          itineraryUrl,
+        },
+        idempotencyKey: `trip-${itineraryId}`,
+      }),
+    ];
+
+    const transactionalId = process.env.LOOPS_TRANSACTIONAL_ITINERARY_READY_ID?.trim();
+    if (transactionalId) {
+      tasks.push(
+        sendLoopsTransactional({
+          email,
+          transactionalId,
+          addToAudience: false,
+          dataVariables: {
+            travelerName: firstName || travelerName,
+            destination,
+            duration,
+            itineraryUrl,
+          },
+          idempotencyKey: `trip-tx-${itineraryId}`,
+        })
+      );
+    }
+
+    await Promise.all(tasks);
   }
 );
 
@@ -199,21 +343,38 @@ export const onUserTierUpgraded = onDocumentUpdated(
     const isAnnual = afterTier === 'Cartographer';
     const paymentId = `PASSPORT-${Date.now()}`;
 
-    await sendTransactionalEmail({
-      to: email,
-      subject: `Whisk Payment Receipt (${paymentId})`,
-      template: 'paymentReceipt',
-      variables: {
-        userName: typeof afterData.displayName === 'string' ? afterData.displayName : 'Traveler',
-        paymentId,
-        currency: 'USD',
-        amount: isAnnual ? '79.99' : '9.99',
-        itemDescription: isAnnual
-          ? 'Whisk Annual Passport Subscription'
-          : 'Whisk Monthly Passport Subscription',
-        invoiceLink: `${appUrl}/`,
-      },
-    });
+    await Promise.all([
+      sendTransactionalEmail({
+        to: email,
+        subject: `Whisk Payment Receipt (${paymentId})`,
+        template: 'paymentReceipt',
+        variables: {
+          userName: typeof afterData.displayName === 'string' ? afterData.displayName : 'Traveler',
+          paymentId,
+          currency: 'USD',
+          amount: isAnnual ? '79.99' : '9.99',
+          itemDescription: isAnnual
+            ? 'Whisk Annual Passport Subscription'
+            : 'Whisk Monthly Passport Subscription',
+          invoiceLink: `${appUrl}/`,
+        },
+      }),
+      sendLoopsEvent({
+        email,
+        userId,
+        eventName: 'passport_upgraded',
+        eventProperties: {
+          tier: afterTier,
+          plan: isAnnual ? 'Annual' : 'Monthly',
+          amount: isAnnual ? '79.99' : '9.99',
+          currency: 'USD',
+        },
+        contactProperties: {
+          userGroup: afterTier,
+        },
+        idempotencyKey: `tier-${userId}-${afterTier}`,
+      }),
+    ]);
   }
 );
 

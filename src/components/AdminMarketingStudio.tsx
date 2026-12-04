@@ -29,7 +29,10 @@ import {
 } from 'lucide-react';
 import { TripItinerary } from '../../types';
 import { WhiskLogo } from './WhiskLogo';
-import { BoardingPass3DStage } from './BoardingPass3DStage';
+
+const BoardingPass3DStage = React.lazy(() =>
+  import('./BoardingPass3DStage').then((m) => ({ default: m.BoardingPass3DStage }))
+);
 import { LANDMARK_POLAROIDS, PolaroidLandmark } from '../data/destinationMedia';
 import {
   exportWhiskLogoAsset,
@@ -1477,7 +1480,15 @@ export const AdminMarketingStudio: React.FC<AdminMarketingStudioProps> = ({
       {/* TAB 2: THREE.JS 3D BOARDING PASS & GLOBE STAGE */}
       {activeTab === 'stage-3d' && (
         <div className="space-y-3">
-          <BoardingPass3DStage
+          <React.Suspense
+            fallback={
+              <div className="h-[520px] rounded-3xl bg-slate-900 text-white/80 flex items-center justify-center gap-3 text-sm font-bold">
+                <Loader2 className="w-5 h-5 animate-spin text-[var(--whisk-orange)]" />
+                <span>Initializing 3D Boarding Pass Stage...</span>
+              </div>
+            }
+          >
+            <BoardingPass3DStage
             spec={spec}
             onChangeTheme={(themeId: MarketingPassThemeId) =>
               setSpec((prev) => ({ ...prev, themeId }))
@@ -1495,6 +1506,7 @@ export const AdminMarketingStudio: React.FC<AdminMarketingStudioProps> = ({
               )
             }
           />
+          </React.Suspense>
           <p className="text-xs text-slate-500">
             Tip: Switch the bottom dock crop to 9:16, record a 6-second WebM turntable clip directly for TikTok/Reels, or click Animate AI to turn any camera angle into an Omni 1.2 Flash video.
           </p>

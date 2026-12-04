@@ -14,6 +14,7 @@ import {
   Armchair
 } from 'lucide-react';
 import { FlightOffer } from '../../types';
+import { NativeDialog } from './NativeDialog';
 
 interface DuffelFlightSearchModalProps {
   isOpen: boolean;
@@ -74,8 +75,15 @@ export const DuffelFlightSearchModal: React.FC<DuffelFlightSearchModalProps> = (
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/60 backdrop-blur-md animate-in fade-in duration-300">
-      <div className="bg-white rounded-[3rem] shadow-2xl border-4 border-white max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      closedBy="any"
+      ariaLabelledBy="duffel-modal-title"
+      backdropColor="rgba(15, 23, 42, 0.6)"
+      className="w-full max-w-3xl max-h-[90vh] rounded-[3rem] shadow-2xl overflow-hidden animate-in fade-in duration-300"
+    >
+      <div className="bg-white rounded-[3rem] border-4 border-white w-full max-h-[90vh] flex flex-col overflow-hidden">
         {/* Modal Header */}
         <div className="p-6 sm:p-8 border-b border-slate-100 flex items-start justify-between gap-4">
           <div className="space-y-1">
@@ -87,7 +95,7 @@ export const DuffelFlightSearchModal: React.FC<DuffelFlightSearchModalProps> = (
                 ⚡ Powered by {provider}
               </span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-[var(--whisk-navy)] tracking-tight">
+            <h2 id="duffel-modal-title" className="text-2xl sm:text-3xl font-black text-[var(--whisk-navy)] tracking-tight">
               {origin} → {destinationCity}
             </h2>
             <p className="text-xs text-slate-500 font-medium">
@@ -97,6 +105,7 @@ export const DuffelFlightSearchModal: React.FC<DuffelFlightSearchModalProps> = (
           <button
             type="button"
             onClick={onClose}
+            aria-label="Close live flight search"
             className="p-2.5 rounded-2xl bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-[var(--whisk-navy)] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -265,6 +274,6 @@ export const DuffelFlightSearchModal: React.FC<DuffelFlightSearchModalProps> = (
           )}
         </div>
       </div>
-    </div>
+    </NativeDialog>
   );
 };

@@ -1,6 +1,7 @@
 import path from 'path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 
 const disableViteClientWsPlugin = () => ({
   name: 'whisk:disable-hmr-client-ws',
@@ -31,15 +32,15 @@ export default defineConfig(({ mode }) => {
       hmr: false,
       ws: false,
     },
-    plugins: [react(), disableViteClientWsPlugin()],
+    plugins: [react(), tailwindcss(), disableViteClientWsPlugin()],
     build: {
       chunkSizeWarningLimit: 800,
       rollupOptions: {
         output: {
           manualChunks: {
-            'react-vendor': ['react', 'react-dom'],
             'firebase-vendor': ['firebase/app', 'firebase/auth', 'firebase/firestore'],
             'ui-vendor': ['lucide-react', '@vis.gl/react-google-maps'],
+            'three-vendor': ['three'],
           },
         },
       },

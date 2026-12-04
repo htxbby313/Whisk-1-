@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { LANDMARK_POLAROIDS } from '../data/destinationMedia';
+import { LANDMARK_POLAROIDS, getDestinationSrcSet } from '../data/destinationMedia';
 
 const LOCAL_NOTES = [
   {
@@ -89,6 +89,12 @@ export const DestinationSlideshow: React.FC<{ embedded?: boolean }> = ({ embedde
         <img
           key={activeSlide.url}
           src={activeSlide.url}
+          srcSet={getDestinationSrcSet(activeSlide.url)}
+          sizes="(max-width: 1280px) 100vw, 1200px"
+          width={1200}
+          height={896}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailedIndices((prev) => ({ ...prev, [slideIndex]: true }))}
           className="w-full h-full object-cover animate-in fade-in duration-300"

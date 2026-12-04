@@ -24,6 +24,13 @@ import {
   type WhiskEmailAlias,
 } from './src/lib/emailService.ts';
 import {
+  getConfiguredMailingLists,
+  isDeliverableEmail,
+  sendLoopsEvent,
+  splitDisplayName,
+  upsertLoopsContact,
+} from './src/lib/loops.ts';
+import {
   createPackingItem,
   createTripNote,
   deletePackingItem,
@@ -1146,6 +1153,28 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
       });
     }
 
+    const syncConsentToLoops = () => {
+      const email = req.user?.email;
+      if (!email || !isDeliverableEmail(email)) return;
+      const { firstName, lastName } = splitDisplayName(
+        typeof req.user?.name === 'string' ? req.user.name : undefined
+      );
+      void sendLoopsEvent({
+        email,
+        userId: uid,
+        eventName: 'legal_consent_updated',
+        eventProperties: { marketingOptIn },
+        contactProperties: {
+          ...(firstName ? { firstName } : {}),
+          ...(lastName ? { lastName } : {}),
+          subscribed: marketingOptIn,
+          source: 'whisk-web',
+        },
+        mailingLists: getConfiguredMailingLists(marketingOptIn),
+        idempotencyKey: `consent-${uid}-${marketingOptIn ? 'in' : 'out'}-${version}`,
+      });
+    };
+
     try {
       await adminDb
         .collection('users')
@@ -1167,6 +1196,7 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
         msg.includes('PERMISSION_DENIED') ||
         msg.includes('Could not load the default credentials');
       if (isAdminIamUnavailable) {
+        syncConsentToLoops();
         return res.json({
           recorded: true,
           syncedVia: 'client_firestore',
@@ -1178,6 +1208,7 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
       throw adminErr;
     }
 
+    syncConsentToLoops();
     return res.json({
       recorded: true,
       syncedVia: 'server_admin',
@@ -4955,6 +4986,16 @@ app.post('/api/sql/users/sync', apiLimiter, requireAuth, async (req: AuthRequest
     const email = req.user!.email || `${uid}@users.local`;
     const displayName = typeof req.user!.name === 'string' ? req.user!.name : undefined;
     const userRecord = await getOrCreateUser(uid, email, displayName);
+    if (isDeliverableEmail(email)) {
+      const { firstName, lastName } = splitDisplayName(displayName);
+      void upsertLoopsContact({
+        email,
+        userId: uid,
+        firstName,
+        lastName,
+        source: 'whisk-web',
+      });
+    }
     res.json({ user: userRecord });
   } catch (error: any) {
     console.error('Error syncing SQL user:', error);
