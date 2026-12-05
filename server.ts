@@ -5340,8 +5340,7 @@ async function startServer() {
       try {
         const rawTemplate = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
-        const meta = await resolveRouteMetadata(req);
-        const withMeta = injectRouteMetadataHtml(transformed, meta);
+        const withMeta = await renderIndexHtml(transformed, req);
         res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withMeta);
       } catch (err) {
         vite.ssrFixStacktrace(err as Error);

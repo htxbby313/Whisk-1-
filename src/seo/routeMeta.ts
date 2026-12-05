@@ -91,6 +91,19 @@ export function guideRouteMeta(guide: GuideSeoSource, siteUrl: string = DEFAULT_
  * the homepage itself, unknown guides, and app-only paths.
  * Tracking parameters never reach the canonical: only the guide slug is kept.
  */
+/** The public no-signup sample. Every /preview/<slug> renders the Sydney sample today, so all share one canonical. */
+export const SAMPLE_PREVIEW_PATH = '/preview/sydney';
+
+export function previewRouteMeta(siteUrl: string = DEFAULT_SITE_URL): RouteMeta {
+  return {
+    title: 'A Day in Sydney — Free Sample Itinerary | Whisk',
+    description:
+      'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.',
+    canonical: `${siteUrl}${SAMPLE_PREVIEW_PATH}`,
+    ogType: 'article',
+  };
+}
+
 export function resolveRouteMeta(
   pathname: string,
   search: string,
@@ -101,6 +114,9 @@ export function resolveRouteMeta(
   if (legalMatch) {
     const id = legalMatch[1].toLowerCase();
     return isLegalRouteId(id) ? legalRouteMeta(id, siteUrl) : null;
+  }
+  if (/^\/preview(?:\/[a-z0-9-]+)?\/?$/i.test(pathname)) {
+    return previewRouteMeta(siteUrl);
   }
   if (pathname === '/' || pathname === '') {
     const slug = new URLSearchParams(search).get('guide');
@@ -159,9 +175,9 @@ export function buildRobotsTxt(siteUrl: string = DEFAULT_SITE_URL): string {
   return `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
 }
 
-/** Homepage, the six legal documents, then each public guide once. No lastmod until real dates exist. */
+/** Homepage, the sample preview, the six legal documents, then each public guide once. No lastmod until real dates exist. */
 export function buildSitemapXml(guideSlugs: Iterable<string>, siteUrl: string = DEFAULT_SITE_URL): string {
-  const locations = [`${siteUrl}/`, ...LEGAL_ROUTE_IDS.map((id) => `${siteUrl}${LEGAL_ROUTE_META[id].path}`)];
+  const locations = [`${siteUrl}/`, `${siteUrl}${SAMPLE_PREVIEW_PATH}`, ...LEGAL_ROUTE_IDS.map((id) => `${siteUrl}${LEGAL_ROUTE_META[id].path}`)];
   const seen = new Set<string>();
   for (const raw of guideSlugs) {
     const slug = (raw || '').trim();

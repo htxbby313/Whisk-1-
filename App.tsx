@@ -106,7 +106,7 @@ import {
 } from './src/services/paymentService';
 import { isLegalDocId, LEGAL_DOCUMENTS, LegalDocId } from './src/legal/catalog';
 import { editorialGuideSeo } from './src/seo/editorialGuides';
-import { DEFAULT_SITE_URL, guideCanonicalUrl, legalRouteMeta, resolveSiteUrl } from './src/seo/routeMeta';
+import { DEFAULT_SITE_URL, guideCanonicalUrl, legalRouteMeta, previewRouteMeta, resolveSiteUrl } from './src/seo/routeMeta';
 
 // Public origin for client-side canonicals: read once from the canonical the server rendered from
 // PUBLIC_SITE_URL (before any effect rewrites it), so client and server never disagree.
@@ -4153,7 +4153,6 @@ export default function App() {
   // Dynamic <head> metadata + canonical URL + JSON-LD structured data updater
   React.useEffect(() => {
     if (typeof document === 'undefined') return;
-    const CANONICAL_ORIGIN = 'https://whisk.travel';
     const setMetaTag = (selector: string, content: string) => {
       const el = document.querySelector(selector);
       if (el) el.setAttribute('content', content);
@@ -4162,49 +4161,33 @@ export default function App() {
     const canonicalEl = document.querySelector('link[rel="canonical"]');
     const jsonLdEl = document.getElementById('whisk-jsonld');
 
-    // 1. Legal document routes (/legal/:docId)
+    // 1. Legal document routes (/legal/:docId): self-canonical, same tags the server renders.
     if (activeLegalDocId) {
-      const legalTitleMap: Record<LegalDocId, string> = {
-        terms: 'Terms of Service | Whisk',
-        privacy: 'Privacy Policy | Whisk',
-        cookies: 'Cookie Policy & Privacy Choices | Whisk',
-        ugc: 'User-Generated Content Policy | Whisk',
-        refunds: 'Refund & Cancellation Policy | Whisk',
-        disclaimer: 'Disclaimer & Limitation of Liability | Whisk',
-      };
-      const legalMeta = LEGAL_DOCUMENTS.find((d) => d.id === activeLegalDocId);
-      const legalTitle = legalTitleMap[activeLegalDocId] || `${legalMeta?.title || 'Legal'} | Whisk`;
-      const legalDesc = legalMeta?.summary || 'Legal policy for Whisk, operated by Coleman & Co. Holdings LLC.';
-      const legalUrl = `${CANONICAL_ORIGIN}/legal/${activeLegalDocId}`;
-
-      document.title = legalTitle;
-      setMetaTag('meta[name="description"]', legalDesc);
-      setMetaTag('meta[property="og:type"]', 'website');
-      setMetaTag('meta[property="og:title"]', legalTitle);
-      setMetaTag('meta[property="og:description"]', legalDesc);
-      setMetaTag('meta[property="og:url"]', legalUrl);
-      setMetaTag('meta[name="twitter:title"]', legalTitle);
-      setMetaTag('meta[name="twitter:description"]', legalDesc);
-      if (canonicalEl) canonicalEl.setAttribute('href', legalUrl);
+      const legal = legalRouteMeta(activeLegalDocId, SITE_URL);
+      document.title = legal.title;
+      setMetaTag('meta[name="description"]', legal.description);
+      setMetaTag('meta[property="og:type"]', legal.ogType);
+      setMetaTag('meta[property="og:title"]', legal.title);
+      setMetaTag('meta[property="og:description"]', legal.description);
+      setMetaTag('meta[property="og:url"]', legal.canonical);
+      setMetaTag('meta[name="twitter:title"]', legal.title);
+      setMetaTag('meta[name="twitter:description"]', legal.description);
+      if (canonicalEl) canonicalEl.setAttribute('href', legal.canonical);
       return;
     }
 
     // 2. Public no-signup sample preview route (/preview/sydney)
     if (isPreviewRoute) {
-      const previewTitle = 'A Day in Sydney — Free Sample Itinerary | Whisk';
-      const previewDesc =
-        'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.';
-      const previewUrl = `${CANONICAL_ORIGIN}/preview/${encodeURIComponent(previewSlug)}`;
-
-      document.title = previewTitle;
-      setMetaTag('meta[name="description"]', previewDesc);
-      setMetaTag('meta[property="og:type"]', 'article');
-      setMetaTag('meta[property="og:title"]', previewTitle);
-      setMetaTag('meta[property="og:description"]', previewDesc);
-      setMetaTag('meta[property="og:url"]', previewUrl);
-      setMetaTag('meta[name="twitter:title"]', previewTitle);
-      setMetaTag('meta[name="twitter:description"]', previewDesc);
-      if (canonicalEl) canonicalEl.setAttribute('href', previewUrl);
+      const preview = previewRouteMeta(SITE_URL);
+      document.title = preview.title;
+      setMetaTag('meta[name="description"]', preview.description);
+      setMetaTag('meta[property="og:type"]', preview.ogType);
+      setMetaTag('meta[property="og:title"]', preview.title);
+      setMetaTag('meta[property="og:description"]', preview.description);
+      setMetaTag('meta[property="og:url"]', preview.canonical);
+      setMetaTag('meta[name="twitter:title"]', preview.title);
+      setMetaTag('meta[name="twitter:description"]', preview.description);
+      if (canonicalEl) canonicalEl.setAttribute('href', preview.canonical);
       return;
     }
 
@@ -4289,26 +4272,13 @@ export default function App() {
         '@context': 'https://schema.org',
         '@type': 'WebApplication',
         name: 'Whisk',
-        url: CANONICAL_ORIGIN,
+        url: SITE_URL,
         applicationCategory: 'TravelApplication',
         operatingSystem: 'Web',
         description: defaultDesc,
       });
     }
-
-    // /legal/<doc> routes are their own pages: self-canonical, never the homepage.
-    if (activeLegalDocId) {
-      const legal = legalRouteMeta(activeLegalDocId, SITE_URL);
-      document.title = legal.title;
-      setMetaTag('meta[name="description"]', legal.description);
-      setMetaTag('meta[property="og:title"]', legal.title);
-      setMetaTag('meta[property="og:description"]', legal.description);
-      setMetaTag('meta[property="og:url"]', legal.canonical);
-      setMetaTag('meta[name="twitter:title"]', legal.title);
-      setMetaTag('meta[name="twitter:description"]', legal.description);
-      if (canonicalEl) canonicalEl.setAttribute('href', legal.canonical);
-    }
-  }, [viewingData, activeLegalDocId]);
+  }, [viewingData, activeLegalDocId, isPreviewRoute]);
 
   React.useEffect(() => {
     if (baseArticles.length > 0 && shuffledArticles.length === 0) {

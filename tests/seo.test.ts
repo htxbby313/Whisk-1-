@@ -6,6 +6,7 @@ import {
   buildSitemapXml,
   canonicalRedirectTarget,
   resolveRouteMeta,
+  previewRouteMeta,
   applySiteUrlToHtml,
   resolveSiteUrl,
 } from '../src/seo/routeMeta.ts';
@@ -36,12 +37,13 @@ test('sitemap lists home, six legal pages and each guide once, all on whisk.trav
   const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
   assert.deepEqual(
     locs.map((l) => new URL(l).host),
-    Array(8).fill('whisk.travel')
+    Array(9).fill('whisk.travel')
   );
   assert.deepEqual(
     locs.map((l) => new URL(l).pathname + new URL(l).search),
     [
       '/',
+      '/preview/sydney',
       '/legal/terms',
       '/legal/privacy',
       '/legal/cookies',
@@ -139,4 +141,13 @@ test('homepage HTML follows a non-default PUBLIC_SITE_URL', () => {
   const out = applySiteUrlToHtml(html, 'https://staging.example.com');
   assert.ok(!out.includes('whisk.travel'));
   assert.equal((out.match(/https:\/\/staging\.example\.com\//g) || []).length, 2);
+});
+
+test('sample preview routes get the Sydney sample head with one canonical', () => {
+  for (const path of ['/preview', '/preview/sydney', '/preview/sydney/', '/preview/other-city']) {
+    const meta = resolveRouteMeta(path, '', find, 'https://staging.example.com');
+    assert.deepEqual(meta, previewRouteMeta('https://staging.example.com'));
+  }
+  assert.equal(previewRouteMeta().canonical, 'https://whisk.travel/preview/sydney');
+  assert.equal(resolveRouteMeta('/preview/../x', '', find), null);
 });
