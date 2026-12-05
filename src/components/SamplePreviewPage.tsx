@@ -2,6 +2,7 @@ import * as React from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  BedDouble,
   Calendar,
   CheckCircle2,
   Clock,
@@ -16,7 +17,9 @@ import {
 } from 'lucide-react';
 import { SampleItineraryData } from '../data/sampleItineraries';
 import { LegalDocId } from '../legal/catalog';
+import { buildStay22AllezUrl, sanitizeStay22Campaign } from '../utils/stay22';
 import { getVerificationDisplay } from '../utils/verificationLabels';
+import { Stay22HotelMap } from './Stay22HotelMap';
 
 interface SamplePreviewPageProps {
   sample: SampleItineraryData;
@@ -208,7 +211,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                       <strong className="text-slate-700">Before you go:</strong> {stop.tip}
                     </p>
 
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
                       <a
                         href={stop.officialUrl}
                         target="_blank"
@@ -228,12 +231,51 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                         Open in Google Maps
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
+                      <a
+                        href={buildStay22AllezUrl({
+                          category: 'accommodation',
+                          lat: stop.latitude,
+                          lng: stop.longitude,
+                          address: `${stop.neighborhood}, ${sample.destination}`,
+                          campaign: [
+                            'whisk',
+                            'sample_preview_stop',
+                            sanitizeStay22Campaign(stop.id),
+                          ],
+                        })}
+                        target="_blank"
+                        rel="sponsored noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--whisk-terracotta)] hover:text-[var(--whisk-navy)] underline underline-offset-4"
+                      >
+                        <BedDouble className="w-3.5 h-3.5" />
+                        Find Hotels Nearby
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
                     </div>
                   </div>
                 );
               })}
             </div>
           </section>
+
+          {/* Interactive Stay22 Nearby Hotels Map for Sample Neighborhoods */}
+          <Stay22HotelMap
+            title={`Where to Stay Near This ${sample.cityShort} Route`}
+            destination={sample.destination}
+            lat={sample.stops[0]?.latitude}
+            lng={sample.stops[0]?.longitude}
+            address={sample.destination}
+            mapCampaign={['whisk', 'sample_preview_map', sanitizeStay22Campaign(sample.slug)]}
+            roamCampaign={['whisk', 'sample_preview_cta', sanitizeStay22Campaign(sample.slug)]}
+            focusOptions={sample.stops.map((stop) => ({
+              id: stop.id,
+              label: stop.neighborhood,
+              locationName: stop.name,
+              lat: stop.latitude,
+              lng: stop.longitude,
+              address: `${stop.neighborhood}, ${sample.destination}`,
+            }))}
+          />
 
           {/* Remaining Days + First Auth Boundary */}
           <section

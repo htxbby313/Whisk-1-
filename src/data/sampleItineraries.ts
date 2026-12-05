@@ -13,6 +13,8 @@ export interface SampleStop {
   officialUrl: string;
   officialLabel: string;
   mapsUrl: string;
+  latitude: number;
+  longitude: number;
   verificationStatus: VerificationStatus;
 }
 
@@ -64,6 +66,8 @@ export const SYDNEY_SAMPLE_ITINERARY: SampleItineraryData = {
       officialUrl: 'https://www.sydneyoperahouse.com/visit',
       officialLabel: 'Sydney Opera House Visitor Info',
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Sydney+Opera+House+Bennelong+Point+Sydney',
+      latitude: -33.8568,
+      longitude: 151.2153,
       verificationStatus: 'suggested',
     },
     {
@@ -80,6 +84,8 @@ export const SYDNEY_SAMPLE_ITINERARY: SampleItineraryData = {
       officialUrl: 'https://transportnsw.info/routes/ferry',
       officialLabel: 'Transport for NSW Ferries',
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Manly+Wharf+Sydney+NSW',
+      latitude: -33.8004,
+      longitude: 151.2845,
       verificationStatus: 'suggested',
     },
     {
@@ -96,6 +102,8 @@ export const SYDNEY_SAMPLE_ITINERARY: SampleItineraryData = {
       officialUrl: 'https://www.sydney.com/destinations/sydney/sydney-city/surry-hills',
       officialLabel: 'Surry Hills Local Guide',
       mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Crown+Street+Surry+Hills+Sydney',
+      latitude: -33.8861,
+      longitude: 151.2139,
       verificationStatus: 'suggested',
     },
   ],

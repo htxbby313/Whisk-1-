@@ -2,6 +2,8 @@ import { auth } from '../firebase';
 import { MembershipTier } from '../../types';
 
 export type PassportPlan = 'Single' | 'Monthly' | 'Annual';
+export type ExtendedPassportPlan = PassportPlan | 'Lifetime';
+export type PromoGrantType = 'single_trip' | 'explorer' | 'cartographer' | 'lifetime';
 
 export interface PaymentPlanInfo {
   key: PassportPlan;
@@ -24,11 +26,16 @@ export interface PaymentConfigResponse {
 export interface BillingStatusResponse {
   configured: boolean;
   hasStripeCustomer: boolean;
-  activePlan: PassportPlan | null;
+  activePlan: ExtendedPassportPlan | null;
   tier: MembershipTier;
   status: 'active' | 'trialing' | 'past_due' | 'canceled' | 'none';
   currentPeriodEnd: string | null;
   unlockedItineraryIds: string[];
+  isLifetime?: boolean;
+  promoCode?: string | null;
+  promoLabel?: string | null;
+  grantType?: PromoGrantType | null;
+  hasSingleTripCredit?: boolean;
 }
 
 export interface CreateCheckoutResponse {
@@ -43,18 +50,68 @@ export interface VerifyCheckoutResponse {
   verified: boolean;
   status?: string | null;
   paymentStatus?: string | null;
-  plan: PassportPlan;
+  plan: ExtendedPassportPlan;
   tier: MembershipTier;
   itineraryId?: string | null;
   receiptEmail?: string | null;
   amountTotal?: number | null;
   currency?: string;
+  isLifetime?: boolean;
+  promoCode?: string | null;
+  promoLabel?: string | null;
+  grantType?: PromoGrantType | null;
+  accessExpiresAt?: string | null;
+}
+
+export interface AdminPromoCodeRecord {
+  id: number;
+  code: string;
+  label: string;
+  description: string;
+  grantType: PromoGrantType;
+  membershipTier: MembershipTier;
+  isLifetime: boolean;
+  durationDays: number | null;
+  maxRedemptions: number | null;
+  redemptionCount: number;
+  isActive: boolean;
+  expiresAt: string | null;
+  createdBy: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminPromoRedemptionRecord {
+  id: number;
+  promoCodeId: number;
+  code: string;
+  userUid: string;
+  userEmail: string | null;
+  userDisplayName: string | null;
+  grantType: PromoGrantType;
+  membershipTier: MembershipTier;
+  isLifetime: boolean;
+  itineraryId: string | null;
+  accessExpiresAt: string | null;
+  redeemedAt: string;
+}
+
+export interface AdminPromoListResponse {
+  codes: AdminPromoCodeRecord[];
+  redemptions: AdminPromoRedemptionRecord[];
+  summary: {
+    totalCodes: number;
+    activeCodes: number;
+    totalRedemptions: number;
+    lifetimeGranted: number;
+  };
 }
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('Please sign in to continue to checkout.');
+    throw new Error('Please sign in to continue.');
   }
   const token = await user.getIdToken();
   return {
@@ -145,4 +202,102 @@ export async function createStripeBillingPortalSession(): Promise<{ url: string 
     );
   }
   return payload;
+}
+
+export async function redeemPromoCode(params: {
+  code: string;
+  itineraryId?: string | null;
+}): Promise<VerifyCheckoutResponse> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/promo/redeem', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      code: params.code.trim(),
+      itineraryId: params.itineraryId || undefined,
+    }),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(payload?.error || 'Unable to redeem that promo code.');
+  }
+  return payload;
+}
+
+export async function fetchAdminPromoCodes(): Promise<AdminPromoListResponse> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/admin/promo-codes', { headers });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(payload?.error || 'Unable to load promo codes.');
+  }
+  return payload;
+}
+
+export async function createAdminPromoCodeApi(input: {
+  code?: string;
+  label: string;
+  description?: string;
+  grantType: PromoGrantType;
+  durationDays?: number | null;
+  maxRedemptions?: number | null;
+  expiresAt?: string | null;
+  notes?: string | null;
+}): Promise<AdminPromoCodeRecord> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/admin/promo-codes', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(input),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(payload?.error || 'Unable to create promo code.');
+  }
+  return payload.promo;
+}
+
+export async function generatePersonalLifetimeCodeApi(
+  testerName?: string
+): Promise<AdminPromoCodeRecord> {
+  const headers = await getAuthHeaders();
+  const res = await fetch('/api/admin/promo-codes/generate-lifetime', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ testerName: testerName || '' }),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(payload?.error || 'Unable to generate lifetime code.');
+  }
+  return payload.promo;
+}
+
+export async function updateAdminPromoCodeApi(
+  id: number,
+  patch: { isActive?: boolean; maxRedemptions?: number | null; label?: string; notes?: string | null }
+): Promise<AdminPromoCodeRecord> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(`/api/admin/promo-codes/${id}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify(patch),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(payload?.error || 'Unable to update promo code.');
+  }
+  return payload.promo;
+}
+
+export async function deleteAdminPromoCodeApi(id: number): Promise<void> {
+  const headers = await getAuthHeaders();
+  const res = await fetch(`/api/admin/promo-codes/${id}`, {
+    method: 'DELETE',
+    headers,
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(payload?.error || 'Unable to delete promo code.');
+  }
 }

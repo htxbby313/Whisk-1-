@@ -8,6 +8,7 @@ import {
   Check,
   CheckCircle2,
   Crown,
+  Database,
   ExternalLink,
   Eye,
   EyeOff,
@@ -23,6 +24,7 @@ import {
   Shield,
   ShieldCheck,
   Sparkles,
+  Ticket,
   Trash2,
   Users,
   X,
@@ -42,12 +44,10 @@ import {
 } from '../services/firestoreService';
 import { LANDMARK_POLAROIDS } from '../data/destinationMedia';
 import { WhiskLogo } from './WhiskLogo';
+import { AdminMarketingStudio } from './AdminMarketingStudio';
 import { AdminEmailSetup } from './AdminEmailSetup';
-import { NativeDialog } from './NativeDialog';
-
-const AdminMarketingStudio = React.lazy(() =>
-  import('./AdminMarketingStudio').then((m) => ({ default: m.AdminMarketingStudio }))
-);
+import { AdminTravelKnowledge } from './AdminTravelKnowledge';
+import { AdminPromoCodes } from './AdminPromoCodes';
 import {
   AdminUserRecord,
   BlogPost,
@@ -56,7 +56,7 @@ import {
   UserRole,
 } from '../../types';
 
-type AdminSection = 'overview' | 'marketing' | 'email' | 'users' | 'guides';
+type AdminSection = 'overview' | 'promos' | 'knowledge' | 'marketing' | 'email' | 'users' | 'guides';
 
 interface AdminDashboardProps {
   onNavigateHome: () => void;
@@ -67,6 +67,16 @@ const SECTION_META: Record<AdminSection, { label: string; description: string }>
   overview: {
     label: 'Usage Metrics',
     description: 'Live counts across registered travelers, generated trips, and community guides.',
+  },
+  promos: {
+    label: 'Beta & Promo Codes',
+    description:
+      'Manage tier codes for incoming beta testers, mint single-use Free Lifetime Access codes for finished testers, and audit redemptions.',
+  },
+  knowledge: {
+    label: 'Travel Knowledge DB',
+    description:
+      'Browse, verify, and curate the Cloud SQL PostgreSQL catalog of airlines, hotels, dining, parks, landmarks, and seasonal tips recalled during itinerary planning.',
   },
   marketing: {
     label: 'Marketing Studio',
@@ -215,18 +225,16 @@ const GuideEditorModal: React.FC<GuideEditorModalProps> = ({
   };
 
   return (
-    <NativeDialog
-      isOpen={true}
-      onClose={onClose}
-      closedBy="any"
-      ariaLabelledBy="guide-editor-title"
-      backdropColor="rgba(15, 23, 42, 0.5)"
-      className="w-full max-w-3xl max-h-[90vh] rounded-2xl shadow-2xl overflow-hidden"
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-label={guide ? 'Edit Community Guide' : 'New Community Guide'}
     >
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <div>
-            <h2 id="guide-editor-title" className="text-base font-bold text-[var(--whisk-navy)]">
+            <h2 className="text-base font-bold text-[var(--whisk-navy)]">
               {guide ? 'Edit Community Guide' : 'New Community Guide'}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -482,7 +490,7 @@ const GuideEditorModal: React.FC<GuideEditorModalProps> = ({
           </button>
         </div>
       </div>
-    </NativeDialog>
+    </div>
   );
 };
 
@@ -839,6 +847,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   const navItems: { id: AdminSection; label: string; icon: React.ComponentType<any>; count?: number }[] = [
     { id: 'overview', label: 'Usage Metrics', icon: BarChart3 },
+    { id: 'promos', label: 'Beta & Promo Codes', icon: Ticket },
+    { id: 'knowledge', label: 'Travel Knowledge', icon: Database },
     { id: 'marketing', label: 'Marketing Studio', icon: Sparkles },
     { id: 'email', label: '@whisk.travel Email', icon: Mail },
     { id: 'users', label: 'Registered Users', icon: Users, count: metrics.totalUsers },
@@ -1737,26 +1747,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 </div>
               )}
 
-              {/* SECTION 4: MARKETING STUDIO */}
-              {activeSection === 'marketing' && (
-                <React.Suspense
-                  fallback={
-                    <div className="rounded-3xl border border-slate-200 bg-white p-12 flex items-center justify-center gap-3 text-sm font-bold text-slate-500">
-                      <Loader2 className="w-5 h-5 animate-spin text-[var(--whisk-orange)]" />
-                      <span>Loading Marketing Studio...</span>
-                    </div>
-                  }
-                >
-                  <AdminMarketingStudio
-                    itineraries={itineraries}
-                    totalUsers={metrics.totalUsers}
-                    totalItineraries={metrics.totalItineraries}
-                    publishedGuidesCount={metrics.publishedGuidesCount}
-                  />
-                </React.Suspense>
+              {/* SECTION 4: BETA & PROMO CODES */}
+              {activeSection === 'promos' && <AdminPromoCodes />}
+
+              {/* SECTION 5: TRAVEL KNOWLEDGE DATABASE */}
+              {activeSection === 'knowledge' && (
+                <AdminTravelKnowledge reviewerName={user?.displayName || user?.email} />
               )}
 
-              {/* SECTION 5: @WHISK.TRAVEL EMAIL SETUP */}
+              {/* SECTION 6: MARKETING STUDIO */}
+              {activeSection === 'marketing' && (
+                <AdminMarketingStudio
+                  itineraries={itineraries}
+                  totalUsers={metrics.totalUsers}
+                  totalItineraries={metrics.totalItineraries}
+                  publishedGuidesCount={metrics.publishedGuidesCount}
+                />
+              )}
+
+              {/* SECTION 7: @WHISK.TRAVEL EMAIL SETUP */}
               {activeSection === 'email' && (
                 <AdminEmailSetup ownerEmail={user?.email} />
               )}

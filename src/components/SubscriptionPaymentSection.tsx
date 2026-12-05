@@ -9,6 +9,7 @@ import {
   CreditCard,
   Crown,
   ExternalLink,
+  Gift,
   Loader2,
   Lock,
   MapPin,
@@ -23,6 +24,7 @@ import {
   fetchBillingStatus,
   fetchPaymentConfig,
   PassportPlan,
+  redeemPromoCode,
   VerifyCheckoutResponse,
   verifyStripeCheckoutSession,
 } from '../services/paymentService';
@@ -142,6 +144,9 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
   } | null>(null);
   const [readyPortalUrl, setReadyPortalUrl] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [promoCodeInput, setPromoCodeInput] = React.useState('');
+  const [redeemingPromo, setRedeemingPromo] = React.useState(false);
+  const [promoError, setPromoError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -318,12 +323,48 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
     }
   };
 
-  const activeTierLabel =
-    membershipTier === 'Cartographer'
-      ? 'Annual Passport'
-      : membershipTier === 'Explorer'
-      ? 'Monthly Passport'
-      : null;
+  const handleRedeemPromo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPromoError(null);
+    setErrorMessage(null);
+    const trimmed = promoCodeInput.trim();
+    if (!trimmed) {
+      setPromoError('Enter a beta tester or promo code first.');
+      return;
+    }
+    if (!user) {
+      setPromoError('Sign in first so your promo access attaches to your Whisk account.');
+      onRequireAuth();
+      return;
+    }
+    setRedeemingPromo(true);
+    try {
+      const result = await redeemPromoCode({
+        code: trimmed,
+        itineraryId,
+      });
+      setPromoCodeInput('');
+      setCompletedEmbedded(result);
+      const refreshed = await fetchBillingStatus();
+      if (refreshed) setBillingStatus(refreshed);
+      if (onPaymentVerified) {
+        await onPaymentVerified(result);
+      }
+    } catch (err: any) {
+      setPromoError(err?.message || 'Could not redeem that code. Please check the spelling and try again.');
+    } finally {
+      setRedeemingPromo(false);
+    }
+  };
+
+  const isLifetimeMember = Boolean(billingStatus?.isLifetime);
+  const activeTierLabel = isLifetimeMember
+    ? 'Free Lifetime Access'
+    : membershipTier === 'Cartographer'
+    ? 'Annual Passport'
+    : membershipTier === 'Explorer'
+    ? 'Monthly Passport'
+    : null;
 
   const selectedPlanDetails = embeddedSession
     ? PLANS.find((p) => p.key === embeddedSession.plan)
@@ -387,17 +428,47 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
 
         {/* Active Membership Status Bar */}
         {user && activeTierLabel && (
-          <div className="mb-6 rounded-2xl bg-emerald-50 border border-emerald-200/80 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div
+            className={`mb-6 rounded-2xl border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+              isLifetimeMember
+                ? 'bg-amber-50/90 border-amber-200/90'
+                : 'bg-emerald-50 border-emerald-200/80'
+            }`}
+          >
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-5 h-5" />
+              <div
+                className={`w-9 h-9 rounded-xl text-white flex items-center justify-center shrink-0 ${
+                  isLifetimeMember ? 'bg-amber-500' : 'bg-emerald-600'
+                }`}
+              >
+                {isLifetimeMember ? (
+                  <Crown className="w-5 h-5" />
+                ) : (
+                  <ShieldCheck className="w-5 h-5" />
+                )}
               </div>
               <div>
-                <div className="text-sm font-extrabold text-emerald-950">
-                  {activeTierLabel} Active
+                <div
+                  className={`text-sm font-extrabold ${
+                    isLifetimeMember ? 'text-amber-950' : 'text-emerald-950'
+                  }`}
+                >
+                  {isLifetimeMember
+                    ? 'Free Lifetime Access Active'
+                    : billingStatus?.promoCode
+                    ? `${activeTierLabel} Active · Beta Tester`
+                    : `${activeTierLabel} Active`}
                 </div>
-                <div className="text-xs font-medium text-emerald-800">
-                  {billingStatus?.currentPeriodEnd
+                <div
+                  className={`text-xs font-medium ${
+                    isLifetimeMember ? 'text-amber-900' : 'text-emerald-800'
+                  }`}
+                >
+                  {isLifetimeMember
+                    ? 'Permanent full Whisk Passport access · No renewal or charges, ever.'
+                    : billingStatus?.promoCode && billingStatus?.currentPeriodEnd
+                    ? `Beta access through ${new Date(billingStatus.currentPeriodEnd).toLocaleDateString()} · All itineraries unlocked`
+                    : billingStatus?.currentPeriodEnd
                     ? `Renews ${new Date(billingStatus.currentPeriodEnd).toLocaleDateString()} · All itineraries unlocked`
                     : 'All multi-day itineraries and local booking links are unlocked.'}
                 </div>
@@ -421,15 +492,17 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
           </div>
         )}
 
-        {/* Inline Embedded Checkout Completion Banner */}
+        {/* Inline Embedded Checkout / Promo Code Completion Banner */}
         {completedEmbedded && (
           <div className="mb-6 rounded-2xl bg-emerald-600 text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
             <div className="flex items-center gap-3">
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
                 <div className="text-sm font-extrabold">
-                  Payment confirmed —{' '}
-                  {completedEmbedded.plan === 'Annual'
+                  {completedEmbedded.promoCode ? 'Code applied — ' : 'Payment confirmed — '}
+                  {completedEmbedded.plan === 'Lifetime'
+                    ? 'Free Lifetime Access'
+                    : completedEmbedded.plan === 'Annual'
                     ? 'Annual Passport'
                     : completedEmbedded.plan === 'Monthly'
                     ? 'Monthly Passport'
@@ -437,7 +510,13 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                   is now active!
                 </div>
                 <div className="text-xs text-emerald-100">
-                  {completedEmbedded.receiptEmail
+                  {completedEmbedded.isLifetime
+                    ? 'Permanent Cartographer access is unlocked on your account — thank you for beta testing Whisk.'
+                    : completedEmbedded.promoCode && completedEmbedded.accessExpiresAt
+                    ? `Code ${completedEmbedded.promoCode} active through ${new Date(completedEmbedded.accessExpiresAt).toLocaleDateString()}.`
+                    : completedEmbedded.promoCode
+                    ? `Code ${completedEmbedded.promoCode} unlocked your Whisk access immediately.`
+                    : completedEmbedded.receiptEmail
                     ? `A confirmation receipt has been sent to ${completedEmbedded.receiptEmail}.`
                     : 'Your Whisk account has been unlocked immediately.'}
                 </div>
@@ -625,7 +704,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
 
                   <button
                     type="button"
-                    disabled={submittingPlan !== null || isCurrentTier}
+                    disabled={submittingPlan !== null || isCurrentTier || isLifetimeMember}
                     onClick={() => handleCheckout(plan.key)}
                     className={`w-full py-3.5 px-4 rounded-2xl font-bold text-xs tracking-wide text-white ${plan.accent} shadow-md hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-55 flex items-center justify-center gap-2`}
                   >
@@ -635,7 +714,9 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                       <CreditCard className="w-4 h-4" />
                     )}
                     <span>
-                      {isCurrentTier
+                      {isLifetimeMember
+                        ? 'Included in Lifetime Access'
+                        : isCurrentTier
                         ? 'Active Plan'
                         : submittingPlan === plan.key
                         ? 'Loading Checkout...'
@@ -647,6 +728,70 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* Beta Tester & Promo Code Redemption */}
+        {!embeddedSession && (
+          <div className="mt-6 rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 sm:p-5">
+            <form
+              onSubmit={handleRedeemPromo}
+              className="flex flex-col md:flex-row md:items-center justify-between gap-3.5"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[var(--whisk-navy)] text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <Gift className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-sm font-extrabold text-[var(--whisk-navy)]">
+                    Have a Beta Tester or Lifetime Perk Code?
+                  </div>
+                  <p className="text-xs text-slate-600 font-medium">
+                    Enter your tester code to unlock your tier or claim free lifetime access — no card required.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto md:min-w-[360px]">
+                <input
+                  type="text"
+                  value={promoCodeInput}
+                  onChange={(e) => {
+                    setPromoCodeInput(e.target.value.toUpperCase());
+                    if (promoError) setPromoError(null);
+                  }}
+                  placeholder="WHISK-BETA-..."
+                  aria-label="Beta tester or promo code"
+                  maxLength={48}
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  disabled={redeemingPromo}
+                  className="flex-1 h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-mono font-bold tracking-wider uppercase text-[var(--whisk-navy)] placeholder:text-slate-400 placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-[var(--whisk-navy)]/20"
+                />
+                <button
+                  type="submit"
+                  disabled={redeemingPromo}
+                  className="h-11 px-5 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-xs font-bold tracking-wide inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-60 transition-colors shrink-0"
+                >
+                  {redeemingPromo ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Gift className="w-4 h-4" />
+                  )}
+                  <span>{redeemingPromo ? 'Applying...' : 'Apply Code'}</span>
+                </button>
+              </div>
+            </form>
+
+            {promoError && (
+              <div
+                role="alert"
+                className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-rose-800"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                <span>{promoError}</span>
+              </div>
+            )}
           </div>
         )}
 

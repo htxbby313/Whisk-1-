@@ -16,6 +16,7 @@ import {
   Anchor,
   ArrowLeft,
   ArrowRight,
+  BedDouble,
   Bookmark,
   Check,
   Coffee,
@@ -33,9 +34,7 @@ import {
   X,
 } from 'lucide-react';
 import { Activity, AnchorNearbySpot, DayPlan, TripItinerary } from '../../types';
-import { buildStopId } from '../utils/stopId';
-
-export { buildStopId };
+import { buildStay22AllezUrl } from '../utils/stay22';
 
 export interface MappedStop {
   id: string;
@@ -61,7 +60,9 @@ const DAY_PIN_PALETTE = [
   { bg: '#F59E0B', badgeBg: 'bg-amber-50', badgeText: 'text-amber-700', dot: 'bg-[#F59E0B]' },
 ];
 
-// buildStopId imported & re-exported from ../utils/stopId above
+export function buildStopId(dayNumber: number, dayOrder: number, location: string): string {
+  return `d${dayNumber}-a${dayOrder}-${location}`;
+}
 
 function formatShortDayDate(iso?: string): string | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
@@ -1495,12 +1496,29 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
                       {formatShortDescription(popupStop.description)}
                     </p>
 
-                    <div className="pt-1 flex items-center justify-end">
+                    <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <a
+                        href={buildStay22AllezUrl({
+                          category: 'accommodation',
+                          lat: popupStop.latitude,
+                          lng: popupStop.longitude,
+                          address: popupStop.formattedAddress || `${popupStop.location}, ${itinerary.destination}`,
+                          checkin: itinerary.startDate,
+                          checkout: itinerary.endDate,
+                          campaign: ['whisk', 'itinerary_map_pin', `day_${popupStop.dayNumber}`],
+                        })}
+                        target="_blank"
+                        rel="sponsored noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F2439] hover:text-[#FF7A00] hover:underline whitespace-nowrap"
+                      >
+                        <BedDouble className="w-3 h-3 text-[#FF7A00]" />
+                        Hotels Nearby
+                      </a>
                       <a
                         href={buildExternalMapsUrl(popupStop)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF7A00] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF7A00] hover:underline whitespace-nowrap"
                       >
                         Open Maps <ExternalLink className="w-3 h-3" />
                       </a>
@@ -1529,12 +1547,29 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
                         {formatShortDescription(selectedNearbySpot.editorialSummary)}
                       </p>
                     )}
-                    <div className="pt-1 flex items-center justify-end">
+                    <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                      <a
+                        href={buildStay22AllezUrl({
+                          category: 'accommodation',
+                          lat: selectedNearbySpot.latitude,
+                          lng: selectedNearbySpot.longitude,
+                          address: selectedNearbySpot.formattedAddress || `${selectedNearbySpot.name}, ${itinerary.destination}`,
+                          checkin: itinerary.startDate,
+                          checkout: itinerary.endDate,
+                          campaign: ['whisk', 'itinerary_map_nearby'],
+                        })}
+                        target="_blank"
+                        rel="sponsored noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0F2439] hover:text-[#FF7A00] hover:underline whitespace-nowrap"
+                      >
+                        <BedDouble className="w-3 h-3 text-[#FF7A00]" />
+                        Hotels Nearby
+                      </a>
                       <a
                         href={selectedNearbySpot.mapsUri}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF7A00] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FF7A00] hover:underline whitespace-nowrap"
                       >
                         Open Maps <ExternalLink className="w-3 h-3" />
                       </a>

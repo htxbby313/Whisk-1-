@@ -12,6 +12,7 @@ import { GoogleGenAI, Type, ThinkingLevel, Modality, type LiveServerMessage } fr
 import Stripe from 'stripe';
 import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { adminAuth, adminDb } from './src/lib/firebase-admin.ts';
+import { buildStay22AllezUrl, sanitizeStay22Campaign } from './src/utils/stay22.ts';
 import {
   checkWhiskTravelDns,
   getEmailProviderStatus,
@@ -40,6 +41,38 @@ import {
   getTripNotesForTrip,
   updatePackingItemStatus,
 } from './src/db/repository.ts';
+import {
+  createAdminKnowledgeEntry,
+  deleteAdminKnowledgeEntry,
+  formatRecalledKnowledgeForPrompt,
+  getTravelKnowledgeStats,
+  inferKnowledgeCategory,
+  listTravelKnowledge,
+  recallTravelKnowledgeForItinerary,
+  searchInternalKnowledgeEntries,
+  seedStarterTravelKnowledge,
+  updateAdminKnowledgeEntry,
+  upsertTravelKnowledgeBatch,
+  type TravelKnowledgeCategory,
+  type TravelKnowledgeUpsertInput,
+  type TravelKnowledgeVerificationStatus,
+} from './src/db/knowledgeRepository.ts';
+import {
+  createAdminPromoCode,
+  deleteAdminPromoCode,
+  ensureStarterBetaPromoCodes,
+  generatePersonalLifetimeCode,
+  getUserActivePromoEntitlement,
+  listPromoCodes,
+  listRecentPromoRedemptions,
+  redeemPromoCodeAtomic,
+  updateAdminPromoCode,
+  type PromoGrantType,
+} from './src/db/promoRepository.ts';
+import {
+  runHybridKnowledgeSearch,
+  verifyKnowledgeEntryLive,
+} from './src/lib/hybridKnowledgeSearch.ts';
 
 dotenv.config();
 
@@ -72,6 +105,8 @@ app.use(
           'https://checkout.stripe.com',
           'https://www.google.com',
           'https://www.recaptcha.net',
+          'https://*.stay22.com',
+          'https://stay22.com',
         ],
         scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: [
@@ -79,6 +114,7 @@ app.use(
           "'unsafe-inline'",
           'https://fonts.googleapis.com',
           'https://maps.googleapis.com',
+          'https://*.stay22.com',
         ],
         fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
         imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
@@ -97,6 +133,8 @@ app.use(
           'https://*.stripe.com',
           'https://m.stripe.network',
           'https://www.google.com',
+          'https://*.stay22.com',
+          'https://stay22.com',
         ],
         frameSrc: [
           "'self'",
@@ -109,6 +147,8 @@ app.use(
           'https://*.stripe.com',
           'https://m.stripe.network',
           'https://www.google.com',
+          'https://*.stay22.com',
+          'https://stay22.com',
         ],
         workerSrc: ["'self'", 'blob:'],
         frameAncestors: [
@@ -734,7 +774,14 @@ const wrapAffiliateLink = (
   url: string,
   destination: string,
   type: string,
-  options?: { name?: string; departureAirport?: string; startDate?: string; endDate?: string }
+  options?: {
+    name?: string;
+    departureAirport?: string;
+    startDate?: string;
+    endDate?: string;
+    latitude?: number;
+    longitude?: number;
+  }
 ): string => {
   const ref = (process.env.AFFILIATE_REF || 'whisk_travel').trim();
   const fallbackPartnerId = (process.env.AFFILIATE_PARTNER_ID || '').trim();
@@ -750,8 +797,9 @@ const wrapAffiliateLink = (
       : ''
     )?.trim() || fallbackPartnerId;
 
-  const validStart = options?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(options.startDate) ? options.startDate : '';
-  const validEnd = options?.endDate && /^\d{4}-\d{2}-\d{2}$/.test(options.endDate) ? options.endDate : '';
+  const validStart = options?.startDate && /^\d{4}-\d{2}-\d{2}$/.test(options.startDate) ? options.startDate : undefined;
+  const validEnd = options?.endDate && /^\d{4}-\d{2}-\d{2}$/.test(options.endDate) ? options.endDate : undefined;
+  const cityCampaign = sanitizeStay22Campaign(destination.split(',')[0] || destination);
 
   let targetUrl = (url || '').trim();
   const isGenericFallback =
@@ -760,31 +808,58 @@ const wrapAffiliateLink = (
     targetUrl === 'http://google.com' ||
     isExampleUrl(targetUrl);
 
+  // Route hotel recommendations through Stay22 Allez Roam so AI selects the best regional provider
+  if (type === 'hotel') {
+    const cleanHotelName = (options?.name || '').trim();
+    return buildStay22AllezUrl({
+      category: 'accommodation',
+      lat: options?.latitude,
+      lng: options?.longitude,
+      address: destination,
+      hotelname: cleanHotelName || undefined,
+      checkin: validStart,
+      checkout: validEnd,
+      campaign: ['whisk', 'itinerary_rec_hotel', cityCampaign],
+    });
+  }
+
+  // Route flights through Stay22 Allez Roam when no specific flight URL is supplied
   if (type === 'flight') {
-    const origin = (options?.departureAirport || '').trim();
-    const datePhrase = validStart && validEnd ? ` on ${validStart} through ${validEnd}` : validStart ? ` on ${validStart}` : '';
-    const flightQuery = origin
-      ? `Flights from ${origin} to ${destination}${datePhrase}`
-      : `Flights to ${destination}${datePhrase}`;
     if (isGenericFallback || !targetUrl.toLowerCase().includes('flight')) {
-      targetUrl = `https://www.google.com/travel/flights?q=${encodeURIComponent(flightQuery)}`;
+      return buildStay22AllezUrl({
+        category: 'flight',
+        fromiata: options?.departureAirport,
+        address: destination,
+        checkin: validStart,
+        checkout: validEnd,
+        campaign: ['whisk', 'itinerary_rec_flight', cityCampaign],
+      });
     }
-  } else if (isGenericFallback) {
+  }
+
+  // Route tour/activity recommendations through Stay22 Allez Roam when generic or OTA search link
+  if (type === 'tour' && isGenericFallback) {
+    return buildStay22AllezUrl({
+      category: 'activity',
+      lat: options?.latitude,
+      lng: options?.longitude,
+      address: destination,
+      search: (options?.name || '').trim() || undefined,
+      checkin: validStart,
+      checkout: validEnd,
+      campaign: ['whisk', 'itinerary_rec_activity', cityCampaign],
+    });
+  }
+
+  if (isGenericFallback) {
     const placeQuery = `${options?.name || ''} ${destination}`.trim();
-    if (type === 'hotel') {
-      targetUrl = `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(placeQuery)}`;
-    } else if (type === 'tour') {
-      targetUrl = `https://www.viator.com/searchResults/all?text=${encodeURIComponent(placeQuery)}`;
-    } else {
-      targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeQuery)}`;
-    }
+    targetUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(placeQuery)}`;
   }
 
   try {
     const urlObj = new URL(targetUrl.startsWith('http') ? targetUrl : `https://${targetUrl}`);
-    if (type === 'hotel' && isMatchingHost(urlObj, 'booking.com')) {
-      if (validStart && !urlObj.searchParams.has('checkin')) urlObj.searchParams.set('checkin', validStart);
-      if (validEnd && !urlObj.searchParams.has('checkout')) urlObj.searchParams.set('checkout', validEnd);
+    if (isMatchingHost(urlObj, 'stay22.com')) {
+      return urlObj.toString();
     }
     if (ref && !urlObj.searchParams.has('ref')) {
       urlObj.searchParams.set('ref', ref);
@@ -1448,6 +1523,40 @@ app.get('/api/flights/search', async (req, res) => {
                 baggageIncluded: Boolean(offer.passenger_conditions?.baggage_included),
               };
             });
+            // Non-blocking auto-learning: store verified live airline carriers & airport corridors in PostgreSQL
+            void (async () => {
+              try {
+                const flightKnowledge: TravelKnowledgeUpsertInput[] = formattedOffers
+                  .slice(0, 4)
+                  .map((offer: any) => ({
+                    name: `${offer.airline} (${offer.departureAirport} → ${offer.arrivalAirport})`,
+                    category: 'airline_transit' as const,
+                    subcategory: offer.stops === 0 ? 'Direct Flight Route' : 'Connecting Flight Route',
+                    destination: String(offer.arrivalAirport || destination).toUpperCase(),
+                    summary: `${offer.airline} serves ${offer.departureAirport} to ${offer.arrivalAirport} (${offer.stops === 0 ? 'nonstop' : `${offer.stops} stop`}, est. ${offer.duration}, observed ${offer.cabinClass} fare around ${offer.price}).`,
+                    priceBand: offer.cabinClass === 'Business' ? '$$$$' : offer.cabinClass === 'Premium Economy' ? '$$$' : '$$',
+                    tags: [
+                      'airline',
+                      'flight-route',
+                      String(offer.departureAirport || '').toLowerCase(),
+                      String(offer.arrivalAirport || '').toLowerCase(),
+                    ],
+                    metadata: {
+                      carrier: offer.airline,
+                      flightNumber: offer.flightNumber,
+                      originAirport: offer.departureAirport,
+                      destinationAirport: offer.arrivalAirport,
+                      stops: offer.stops,
+                      observedDuration: offer.duration,
+                    },
+                    sourceType: 'auto_learned' as const,
+                    verificationStatus: 'suggested' as const,
+                  }));
+                await upsertTravelKnowledgeBatch(flightKnowledge);
+              } catch {
+                // Non-fatal background learning
+              }
+            })();
             return res.json({ provider: 'Duffel API (Live)', origin, destination, date, cabinClass, offers: formattedOffers });
           }
         }
@@ -2326,14 +2435,29 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
             .slice(0, 8)
         : [];
 
-    // Query Whisk's collective growing niche spot memory (populated by every Find Real Spots search)
-    const collectiveMemorySpots = await queryWhiskSpotMemory(
+    // Query Whisk's Cloud SQL Travel Knowledge Database + legacy niche spot memory in parallel
+    const interestList = Array.isArray(params.interests) ? params.interests : [];
+    const [sqlKnowledgeEntries, collectiveMemorySpots] = await Promise.all([
+      Promise.race([
+        recallTravelKnowledgeForItinerary(params.destination, params.nicheFocus, interestList, 16).catch(
+          (err) => {
+            console.warn('Non-fatal PostgreSQL knowledge recall fallback:', (err as Error)?.message || err);
+            return [];
+          }
+        ),
+        new Promise<Awaited<ReturnType<typeof recallTravelKnowledgeForItinerary>>>((resolve) =>
+          setTimeout(() => resolve([]), 2500)
+        ),
+      ]),
+      queryWhiskSpotMemory(params.destination, params.nicheFocus, interestList),
+    ]);
+
+    const sqlKnowledgeSection = formatRecalledKnowledgeForPrompt(
       params.destination,
-      params.nicheFocus,
-      Array.isArray(params.interests) ? params.interests : []
+      sqlKnowledgeEntries
     );
 
-    // Merge personal explored/saved spots + Whisk's collective niche memory (deduped)
+    // Merge personal explored/saved spots + Whisk's collective niche memory (deduped against SQL recall)
     const mergedMemorySpots: Array<{
       name: string;
       destination?: string;
@@ -2342,7 +2466,9 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
       category?: string;
       nicheQueries?: string[];
     }> = [];
-    const seenMemoryKeys = new Set<string>();
+    const seenMemoryKeys = new Set<string>(
+      sqlKnowledgeEntries.map((entry) => entry.name.trim().toLowerCase())
+    );
 
     for (const s of preferredSpotsList) {
       const key = s.name.trim().toLowerCase();
@@ -2366,8 +2492,8 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
 
     const preferredSpotsSection =
       mergedMemorySpots.length > 0
-        ? `\n    Whisk Verified Niche & Explored Spot Memory for ${params.destination} (real places & outfitters discovered on Whisk — weave the best matching spots directly into the day plans and recommendations):\n    ${mergedMemorySpots
-            .slice(0, 12)
+        ? `\n    Whisk User-Saved & Explored Spot Memory for ${params.destination} (real places & outfitters saved or explored on Whisk — weave the best matching spots directly into the day plans and recommendations):\n    ${mergedMemorySpots
+            .slice(0, 10)
             .map((s) => {
               const cat = s.category ? `[${s.category}] ` : '';
               const loc = s.destination ? ` (${s.destination})` : '';
@@ -2428,10 +2554,10 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
 
     const itineraryPrompt = `You are Whisk's expert travel planner. Create a customized, real-world travel itinerary JSON for ${params.destination}.
 
-    Search live travel information to ground:
-    1. Flight options and current round-trip price estimates (${flightOriginContext}).
-    2. Real, highly-rated hotels/boutique lodging in ${params.destination} with current nightly rates and availability status.
-    3. Real restaurants and tours matching the traveler's interests with realistic prices.
+    Hybrid Knowledge & Live Google Search Verification Protocol:
+    1. Search live travel information via Google Search Grounding to verify flight options and current round-trip price estimates (${flightOriginContext}).
+    2. Real-time verification: cross-check any recalled places from Whisk's Travel Knowledge Database below against live Google Search to confirm they are currently open, in season for the traveler's dates, and operating as described—skip any venue that live search shows is permanently closed or unavailable.
+    3. External discovery: freely search outside the internal database to find fresh, highly-rated hotels, restaurants, parks, landmarks, transit routes, and niche experiences in ${params.destination} matching the traveler's interests with realistic prices and availability.
 
     Traveler Profile:
     - Travel Dates: ${travelDatesContext}
@@ -2440,7 +2566,7 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
     - Interests: ${(params.interests || []).join(', ') || 'Local culture, dining, and scenic highlights'}
     - Budget Tier: ${params.budget || 'Mid-range'}
     - Pace: ${params.pace || 'Moderate'}
-    - Accessibility Needs: ${(params.accessibility && params.accessibility.length > 0) ? params.accessibility.join(', ') : 'None specified'}${nicheFocusSection}${antiTrapsSection}${preferredSpotsSection}
+    - Accessibility Needs: ${(params.accessibility && params.accessibility.length > 0) ? params.accessibility.join(', ') : 'None specified'}${nicheFocusSection}${antiTrapsSection}${sqlKnowledgeSection}${preferredSpotsSection}
 
     Strict Voice & Pacing Rules:
     1. SHORT, MAGNETIC DAY CARD COPY (CRITICAL): Write like a refined, well-traveled concierge who makes you want to pack your bags tonight.
@@ -2628,6 +2754,107 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
     const finalEndDate =
       rawEndDate ||
       (calendarDayLabels.length > 0 ? calendarDayLabels[calendarDayLabels.length - 1] : undefined);
+
+    // Non-blocking auto-learning: absorb newly generated hotels, airlines, restaurants, parks, and tours into PostgreSQL
+    const learnedDestination = String(parsed.destination || params.destination || '').trim();
+    if (learnedDestination) {
+      void (async () => {
+        try {
+          const toLearn: TravelKnowledgeUpsertInput[] = [];
+          const seenLearn = new Set<string>();
+          const pushItem = (item: TravelKnowledgeUpsertInput) => {
+            const key = `${item.category}::${item.name.toLowerCase().trim()}`;
+            if (!item.name.trim() || item.name.trim().length < 3 || seenLearn.has(key)) return;
+            seenLearn.add(key);
+            toLearn.push(item);
+          };
+
+          for (const rec of (processedRecommendations || []).slice(0, 10)) {
+            if (!rec || typeof rec.name !== 'string') continue;
+            const recType = String(rec.type || '').toLowerCase();
+            const category: TravelKnowledgeCategory =
+              recType === 'flight'
+                ? 'airline_transit'
+                : recType === 'hotel'
+                ? 'hotel'
+                : recType === 'restaurant'
+                ? 'dining'
+                : recType === 'tour'
+                ? 'tour_tip'
+                : inferKnowledgeCategory(recType, rec.name, rec.description);
+
+            pushItem({
+              name: rec.name,
+              category,
+              subcategory:
+                recType === 'flight'
+                  ? 'Flight & Airline'
+                  : recType === 'hotel'
+                  ? 'Hotel & Stay'
+                  : recType === 'restaurant'
+                  ? 'Restaurant'
+                  : recType === 'tour'
+                  ? 'Guided Experience'
+                  : 'Curated Recommendation',
+              destination: learnedDestination,
+              summary:
+                (typeof rec.description === 'string' && rec.description.trim()) ||
+                `${rec.name} in ${learnedDestination}.`,
+              priceBand: typeof rec.price === 'string' ? rec.price.slice(0, 30) : null,
+              tags: [
+                ...(Array.isArray(params.interests) ? params.interests.slice(0, 3) : []),
+                ...(params.nicheFocus ? [String(params.nicheFocus)] : []),
+              ],
+              metadata: {
+                ...(rec.departureAirport ? { departureAirport: String(rec.departureAirport) } : {}),
+                ...(rec.availability ? { availabilityHint: String(rec.availability) } : {}),
+              },
+              sourceType: 'auto_learned',
+              verificationStatus: 'suggested',
+            });
+          }
+
+          for (const day of (finalDays || []).slice(0, 6)) {
+            for (const act of (day.activities || []).slice(0, 4)) {
+              if (!act || typeof act.location !== 'string' || act.location.trim().length < 4) continue;
+              const locName = act.location.trim();
+              if (/^(check[- ]?in|depart|arrive|free time|airport transfer|lunch|dinner|breakfast)\b/i.test(locName)) {
+                continue;
+              }
+              const category = inferKnowledgeCategory(act.period, locName, act.description);
+              pushItem({
+                name: locName,
+                category,
+                subcategory: act.neighborhood ? `${act.neighborhood}` : 'Itinerary Stop',
+                destination: learnedDestination,
+                region: typeof act.neighborhood === 'string' ? act.neighborhood : null,
+                summary:
+                  (typeof act.description === 'string' && act.description.trim()) ||
+                  `${locName} in ${learnedDestination}.`,
+                localTip: typeof act.insiderTip === 'string' ? act.insiderTip : null,
+                priceBand: typeof act.ticketPrice === 'string' ? act.ticketPrice.slice(0, 30) : null,
+                tags: [
+                  ...(act.neighborhood ? [String(act.neighborhood)] : []),
+                  ...(params.nicheFocus ? [String(params.nicheFocus)] : []),
+                ],
+                metadata: {
+                  ...(act.neighborhood ? { neighborhood: String(act.neighborhood) } : {}),
+                  ...(act.walkTime ? { walkTime: String(act.walkTime) } : {}),
+                },
+                sourceType: 'auto_learned',
+                verificationStatus: 'suggested',
+              });
+            }
+          }
+
+          if (toLearn.length > 0) {
+            await upsertTravelKnowledgeBatch(toLearn.slice(0, 20));
+          }
+        } catch (err) {
+          console.warn('Non-fatal itinerary knowledge auto-learning skipped:', (err as Error)?.message || err);
+        }
+      })();
+    }
 
     res.json({
       ...parsed,
@@ -2834,9 +3061,33 @@ async function recordSpotsInWhiskMemory(
 
   persistWhiskMemoryToDisk();
 
-  // Fire-and-forget durable Firestore write (Admin SDK bypasses client rules safely)
+  // Fire-and-forget durable PostgreSQL + Firestore writes
   if (toPersistToFirestore.length > 0) {
     void (async () => {
+      try {
+        const sqlBatch: TravelKnowledgeUpsertInput[] = toPersistToFirestore
+          .slice(0, 20)
+          .map(({ record }) => ({
+            name: record.name,
+            category: inferKnowledgeCategory(record.category, record.name, record.summary),
+            subcategory: record.category || 'Curated Spot',
+            destination: record.destination || record.location || 'Global',
+            region: record.location && record.location !== record.destination ? record.location : null,
+            summary: record.summary,
+            localTip: record.conciergeNote || null,
+            rating: typeof record.rating === 'number' ? record.rating : null,
+            reviewCount: typeof record.reviewCount === 'number' ? record.reviewCount : null,
+            tags: record.nicheQueries || [],
+            officialUrl: record.websiteUrl || null,
+            mapsUrl: record.mapsUri || null,
+            sourceType: 'auto_learned',
+            verificationStatus: 'suggested',
+          }));
+        await upsertTravelKnowledgeBatch(sqlBatch);
+      } catch (err) {
+        console.warn('Non-fatal PostgreSQL Places auto-learn failed:', (err as Error)?.message || err);
+      }
+
       try {
         const batch = adminDb.batch();
         for (const { docId, record } of toPersistToFirestore.slice(0, 20)) {
@@ -3390,9 +3641,35 @@ app.post('/api/gemini/places', async (req, res) => {
     const cleanDest = typeof destination === 'string' ? destination.trim().slice(0, 120) : '';
     const cleanQuery = typeof query === 'string' ? query.trim().slice(0, 180) : '';
 
-    const prompt = `Using Google Maps, identify ONLY the Top 5 verified, real-world places, outfitters, venues, or local services${
+    // Hybrid Step 1: Fast internal PostgreSQL knowledge lookup (non-blocking 1500ms budget)
+    const internalDbMatches = await Promise.race([
+      searchInternalKnowledgeEntries({
+        destination: cleanDest,
+        query: cleanQuery,
+        limit: 5,
+      }).catch(() => []),
+      new Promise<Awaited<ReturnType<typeof searchInternalKnowledgeEntries>>>((resolve) =>
+        setTimeout(() => resolve([]), 1500)
+      ),
+    ]);
+
+    const internalDbNameSet = new Set(
+      internalDbMatches.map((m) => m.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())
+    );
+
+    const internalDbHint =
+      internalDbMatches.length > 0
+        ? `\n\nInternal Whisk PostgreSQL Knowledge Candidates (cross-check these via Google Maps to confirm they are currently open and relevant; keep the strongest verified matches and fill remaining slots with fresh external live discoveries):\n${internalDbMatches
+            .map(
+              (m) =>
+                `- ${m.name} (${m.subcategory}, ${m.destination}): ${m.summary.slice(0, 120)}`
+            )
+            .join('\n')}`
+        : '';
+
+    const prompt = `Using Google Maps, identify ONLY the Top 5 verified, real-world, currently operating places, outfitters, venues, or local services${
       cleanDest ? ` in or around ${cleanDest}` : ''
-    } matching: "${cleanQuery || 'standout local spots, dining, and authentic experiences'}".
+    } matching: "${cleanQuery || 'standout local spots, dining, and authentic experiences'}".${internalDbHint}
 
 Return ONLY a valid JSON object (no Markdown fences, no prose outside JSON) matching this exact structure:
 {
@@ -3413,6 +3690,7 @@ Return ONLY a valid JSON object (no Markdown fences, no prose outside JSON) matc
 
 STRICT RULES:
 - Strictly maximum 5 items in "spots" (the absolute Top 5 real-world matches).
+- Verify current operating status via Google Maps; exclude permanently closed places.
 - Never include review snippets as separate places.
 - Never use manic hype, exclamation marks, or clichés ("hidden gem", "nestled in", "bustling", "bestie").
 - Write in quiet, luxury editorial prose (Condé Nast Traveler / Aman Resorts tone).
@@ -3549,19 +3827,24 @@ STRICT RULES:
       });
     }
 
-    // Resolve distinct verified real photographs for each of the Top 5 spots
+    // Resolve distinct verified real photographs and tag hybrid provenance for each of the Top 5 spots
     const usedPhotoUrls = new Set<string>();
     const enrichedSpots = [];
+    let hybridMatchedCount = 0;
     for (const spot of dedupTopFive) {
       const imageUrl = await resolveVerifiedSpotPhoto(spot, cleanDest || spot.location, usedPhotoUrls);
       const { photoSearchTerm: _omit, ...publicSpot } = spot;
+      const normSpot = spot.name.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+      const matchedInternal = internalDbNameSet.has(normSpot);
+      if (matchedInternal) hybridMatchedCount += 1;
       enrichedSpots.push({
         ...publicSpot,
         imageUrl,
+        hybridSource: matchedInternal ? 'hybrid_verified' : 'external_search',
       });
     }
 
-    // Automatically add every discovered spot to Whisk's collective itinerary planning memory
+    // Automatically add every discovered spot to Whisk's PostgreSQL Travel Knowledge DB + collective memory
     const addedToMemory = await recordSpotsInWhiskMemory(
       enrichedSpots,
       cleanDest || enrichedSpots[0]?.location || 'Explore',
@@ -3583,6 +3866,11 @@ STRICT RULES:
       model: usedModel,
       memoryAdded: addedToMemory,
       memoryTotal: whiskMemoryStore.size,
+      hybridMeta: {
+        internalDbCandidates: internalDbMatches.length,
+        hybridVerifiedSpots: hybridMatchedCount,
+        externalLiveSpots: enrichedSpots.length - hybridMatchedCount,
+      },
     });
   } catch (error: any) {
     const parsedErr = parseGeminiApiError(error);
@@ -4187,22 +4475,128 @@ app.get('/api/payments/config', (_req, res) => {
   });
 });
 
-app.get('/api/payments/status', apiLimiter, requireAuth, (req: AuthRequest, res) => {
+const promoRedeemLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many promo code attempts. Please wait a few minutes and try again.' },
+});
+
+app.get('/api/payments/status', apiLimiter, requireAuth, async (req: AuthRequest, res) => {
   const uid = req.user?.uid;
   if (!uid) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
   const store = loadBillingStore();
   const record = store[uid];
+  const promoEntitlement = await getUserActivePromoEntitlement(uid);
+
+  const tierRank = (t?: string | null) =>
+    t === 'Cartographer' ? 3 : t === 'Explorer' ? 2 : 1;
+
+  const baseTier = record?.tier || 'Wanderer';
+  const mergedTier =
+    promoEntitlement.isLifetime
+      ? 'Cartographer'
+      : tierRank(promoEntitlement.tier) > tierRank(baseTier)
+      ? promoEntitlement.tier
+      : baseTier;
+
+  const mergedPlan =
+    promoEntitlement.isLifetime
+      ? 'Lifetime'
+      : record?.activePlan || promoEntitlement.activePlan || null;
+
+  const mergedStatus =
+    promoEntitlement.isLifetime || promoEntitlement.hasActivePromo
+      ? 'active'
+      : record?.status || 'none';
+
+  const unlockedSet = new Set<string>([
+    ...(record?.unlockedItineraryIds || []),
+    ...(promoEntitlement.unlockedItineraryIds || []),
+  ]);
+
   res.json({
     configured: Boolean(getSanitizedStripeKey()),
     hasStripeCustomer: Boolean(record?.stripeCustomerId),
-    activePlan: record?.activePlan || null,
-    tier: record?.tier || 'Wanderer',
-    status: record?.status || 'none',
-    currentPeriodEnd: record?.currentPeriodEnd || null,
-    unlockedItineraryIds: record?.unlockedItineraryIds || [],
+    activePlan: mergedPlan,
+    tier: mergedTier,
+    status: mergedStatus,
+    currentPeriodEnd: promoEntitlement.isLifetime
+      ? null
+      : record?.currentPeriodEnd || promoEntitlement.accessExpiresAt || null,
+    unlockedItineraryIds: Array.from(unlockedSet),
+    isLifetime: promoEntitlement.isLifetime,
+    promoCode: promoEntitlement.promoCode,
+    promoLabel: promoEntitlement.promoLabel,
+    grantType: promoEntitlement.grantType,
+    hasSingleTripCredit: promoEntitlement.hasSingleTripCredit,
   });
+});
+
+app.post('/api/promo/redeem', promoRedeemLimiter, requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const uid = req.user?.uid;
+    if (!uid) {
+      return res.status(401).json({ error: 'Please sign in to redeem a promo code.' });
+    }
+
+    const rawCode = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+    if (!rawCode) {
+      return res.status(400).json({ error: 'Please enter a promo code.' });
+    }
+
+    const itineraryIdRaw = typeof req.body?.itineraryId === 'string' ? req.body.itineraryId.trim() : '';
+    const itineraryId =
+      itineraryIdRaw && /^[a-zA-Z0-9_-]{1,128}$/.test(itineraryIdRaw) ? itineraryIdRaw : null;
+
+    const redeemed = await redeemPromoCodeAtomic({
+      rawCode,
+      userUid: uid,
+      userEmail: typeof req.user?.email === 'string' ? req.user.email : null,
+      userDisplayName: typeof req.user?.name === 'string' ? req.user.name : null,
+      itineraryId,
+    });
+
+    // Mirror entitlement in local billing record for immediate session consistency
+    const billingPlan: PassportPlanKey =
+      redeemed.plan === 'Lifetime' || redeemed.plan === 'Annual'
+        ? 'Annual'
+        : redeemed.plan === 'Monthly'
+        ? 'Monthly'
+        : 'Single';
+
+    await applyVerifiedBillingUpdate({
+      uid,
+      email: typeof req.user?.email === 'string' ? req.user.email : null,
+      plan: billingPlan,
+      status: 'active',
+      currentPeriodEnd: redeemed.accessExpiresAt,
+      itineraryId: redeemed.itineraryId,
+    }).catch(() => {});
+
+    return res.json({
+      verified: true,
+      plan: redeemed.plan,
+      tier: redeemed.tier,
+      isLifetime: redeemed.isLifetime,
+      promoCode: redeemed.code,
+      promoLabel: redeemed.label,
+      grantType: redeemed.grantType,
+      accessExpiresAt: redeemed.accessExpiresAt,
+      itineraryId: redeemed.itineraryId,
+    });
+  } catch (err: any) {
+    const statusCode =
+      typeof err?.statusCode === 'number' && err.statusCode >= 400 && err.statusCode < 500
+        ? err.statusCode
+        : 500;
+    return res.status(statusCode).json({
+      error: err?.message || 'Unable to redeem that promo code right now.',
+    });
+  }
 });
 
 app.post('/api/payments/create-checkout-session', apiLimiter, requireAuth, async (req: AuthRequest, res) => {
@@ -4550,6 +4944,134 @@ const requireAdmin = async (
   return res.status(403).json({ error: 'Forbidden: Administrator access required' });
 };
 
+// --- Admin Beta Tester & Promo Code Management Routes ---
+const VALID_PROMO_GRANTS: PromoGrantType[] = ['single_trip', 'explorer', 'cartographer', 'lifetime'];
+
+app.get('/api/admin/promo-codes', apiLimiter, requireAuth, requireAdmin, async (_req: AuthRequest, res) => {
+  try {
+    const [codes, redemptions] = await Promise.all([
+      listPromoCodes(),
+      listRecentPromoRedemptions(60),
+    ]);
+    const totalRedemptions = codes.reduce((sum, c) => sum + c.redemptionCount, 0);
+    const activeCodes = codes.filter((c) => c.isActive).length;
+    const lifetimeGranted = redemptions.filter((r) => r.isLifetime).length;
+    res.json({
+      codes,
+      redemptions,
+      summary: {
+        totalCodes: codes.length,
+        activeCodes,
+        totalRedemptions,
+        lifetimeGranted,
+      },
+    });
+  } catch (err: any) {
+    console.error('Admin promo codes list error:', err?.message || err);
+    res.status(500).json({ error: 'Unable to load beta promo codes right now.' });
+  }
+});
+
+app.post('/api/admin/promo-codes', apiLimiter, requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const grantTypeRaw = typeof req.body?.grantType === 'string' ? req.body.grantType.trim() : '';
+    if (!VALID_PROMO_GRANTS.includes(grantTypeRaw as PromoGrantType)) {
+      return res.status(400).json({ error: 'Invalid promo grant type.' });
+    }
+    const label = typeof req.body?.label === 'string' ? req.body.label.trim() : '';
+    if (!label) {
+      return res.status(400).json({ error: 'Please provide a label for this promo code.' });
+    }
+
+    const created = await createAdminPromoCode({
+      code: typeof req.body?.code === 'string' ? req.body.code : undefined,
+      label,
+      description: typeof req.body?.description === 'string' ? req.body.description : '',
+      grantType: grantTypeRaw as PromoGrantType,
+      durationDays:
+        typeof req.body?.durationDays === 'number'
+          ? req.body.durationDays
+          : typeof req.body?.durationDays === 'string' && req.body.durationDays.trim()
+          ? Number(req.body.durationDays)
+          : null,
+      maxRedemptions:
+        typeof req.body?.maxRedemptions === 'number'
+          ? req.body.maxRedemptions
+          : typeof req.body?.maxRedemptions === 'string' && req.body.maxRedemptions.trim()
+          ? Number(req.body.maxRedemptions)
+          : null,
+      expiresAt: typeof req.body?.expiresAt === 'string' ? req.body.expiresAt : null,
+      notes: typeof req.body?.notes === 'string' ? req.body.notes : null,
+      createdBy: req.user?.email || req.user?.uid || 'admin',
+    });
+
+    res.status(201).json({ promo: created });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Unable to create promo code.' });
+  }
+});
+
+app.post(
+  '/api/admin/promo-codes/generate-lifetime',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      const testerName = typeof req.body?.testerName === 'string' ? req.body.testerName : '';
+      const created = await generatePersonalLifetimeCode({
+        testerName,
+        createdBy: req.user?.email || req.user?.uid || 'admin',
+      });
+      res.status(201).json({ promo: created });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'Unable to generate personal lifetime code.' });
+    }
+  }
+);
+
+app.patch('/api/admin/promo-codes/:id', apiLimiter, requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid promo code ID.' });
+    }
+    const updated = await updateAdminPromoCode(id, {
+      isActive: typeof req.body?.isActive === 'boolean' ? req.body.isActive : undefined,
+      maxRedemptions:
+        req.body?.maxRedemptions === null
+          ? null
+          : typeof req.body?.maxRedemptions === 'number'
+          ? req.body.maxRedemptions
+          : undefined,
+      label: typeof req.body?.label === 'string' ? req.body.label : undefined,
+      notes: req.body?.notes === null || typeof req.body?.notes === 'string' ? req.body.notes : undefined,
+    });
+    if (!updated) {
+      return res.status(404).json({ error: 'Promo code not found.' });
+    }
+    res.json({ promo: updated });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Unable to update promo code.' });
+  }
+});
+
+app.delete('/api/admin/promo-codes/:id', apiLimiter, requireAuth, requireAdmin, async (req: AuthRequest, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ error: 'Invalid promo code ID.' });
+    }
+    const ok = await deleteAdminPromoCode(id);
+    if (!ok) {
+      return res.status(404).json({ error: 'Promo code not found.' });
+    }
+    res.json({ deleted: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err?.message || 'Unable to delete promo code.' });
+  }
+});
+
 // --- Admin @whisk.travel Email Setup, DNS Verification & Test Delivery Routes ---
 app.get('/api/admin/email/status', apiLimiter, requireAuth, requireAdmin, (_req: AuthRequest, res) => {
   res.json(getEmailProviderStatus());
@@ -4611,6 +5133,301 @@ app.post('/api/admin/email/test', apiLimiter, requireAuth, requireAdmin, async (
     return res.status(500).json({ ok: false, error: err?.message || 'Failed to send test email.' });
   }
 });
+
+// --- Admin Cloud SQL Travel Knowledge Database Routes ---
+let travelKnowledgeStartupSeeded = false;
+async function ensureTravelKnowledgeSeededOnce(): Promise<void> {
+  if (travelKnowledgeStartupSeeded) return;
+  travelKnowledgeStartupSeeded = true;
+  try {
+    const stats = await getTravelKnowledgeStats();
+    if (stats.totalEntries === 0) {
+      const legacySpots = Array.from(whiskMemoryStore.values());
+      const seedRes = await seedStarterTravelKnowledge(legacySpots);
+      console.log(
+        `[Travel Knowledge DB] Seeded ${seedRes.starterCreated} starter entries and migrated ${seedRes.legacyCreated} legacy spots.`
+      );
+    }
+  } catch (err) {
+    travelKnowledgeStartupSeeded = false;
+    console.warn('[Travel Knowledge DB] Deferred startup seed:', (err as Error)?.message || err);
+  }
+}
+
+void ensureTravelKnowledgeSeededOnce();
+
+app.get(
+  '/api/admin/knowledge/stats',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (_req: AuthRequest, res) => {
+    try {
+      await ensureTravelKnowledgeSeededOnce();
+      const stats = await getTravelKnowledgeStats();
+      return res.json(stats);
+    } catch (err: any) {
+      console.error('Failed to load travel knowledge stats:', err);
+      return res.status(500).json({ error: 'Failed to load travel knowledge metrics.' });
+    }
+  }
+);
+
+app.get(
+  '/api/admin/knowledge',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      await ensureTravelKnowledgeSeededOnce();
+      const search = typeof req.query.search === 'string' ? req.query.search : '';
+      const category = typeof req.query.category === 'string' ? req.query.category : 'all';
+      const verificationStatus =
+        typeof req.query.verificationStatus === 'string' ? req.query.verificationStatus : 'all';
+      const sourceType = typeof req.query.sourceType === 'string' ? req.query.sourceType : 'all';
+      const includeArchived = req.query.includeArchived === 'true';
+      const sortRaw = typeof req.query.sortBy === 'string' ? req.query.sortBy : 'last_seen';
+      const sortBy = (
+        ['last_seen', 'recalls', 'discoveries', 'rating', 'name'].includes(sortRaw)
+          ? sortRaw
+          : 'last_seen'
+      ) as 'last_seen' | 'recalls' | 'discoveries' | 'rating' | 'name';
+      const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 40));
+      const offset = Math.max(0, Number(req.query.offset) || 0);
+
+      const data = await listTravelKnowledge({
+        search,
+        category,
+        verificationStatus,
+        sourceType,
+        includeArchived,
+        sortBy,
+        limit,
+        offset,
+      });
+      return res.json(data);
+    } catch (err: any) {
+      console.error('Failed to list travel knowledge:', err);
+      return res.status(500).json({ error: 'Failed to load travel knowledge entries.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/knowledge',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      const body = req.body || {};
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const destination = typeof body.destination === 'string' ? body.destination.trim() : '';
+      const summary = typeof body.summary === 'string' ? body.summary.trim() : '';
+      if (!name || !destination || !summary) {
+        return res.status(400).json({ error: 'Name, destination, and summary are required.' });
+      }
+      const adminActor = String(req.user?.name || req.user?.email || 'Whisk Editor');
+      const created = await createAdminKnowledgeEntry(
+        {
+          name,
+          category: body.category as TravelKnowledgeCategory,
+          subcategory: typeof body.subcategory === 'string' ? body.subcategory : undefined,
+          destination,
+          region: typeof body.region === 'string' ? body.region : null,
+          country: typeof body.country === 'string' ? body.country : '',
+          summary,
+          localTip: typeof body.localTip === 'string' ? body.localTip : null,
+          priceBand: typeof body.priceBand === 'string' ? body.priceBand : null,
+          rating:
+            body.rating !== undefined && body.rating !== '' && body.rating !== null
+              ? Number(body.rating)
+              : null,
+          tags: Array.isArray(body.tags) ? body.tags : [],
+          metadata:
+            body.metadata && typeof body.metadata === 'object' && !Array.isArray(body.metadata)
+              ? body.metadata
+              : {},
+          officialUrl: typeof body.officialUrl === 'string' ? body.officialUrl : null,
+          mapsUrl: typeof body.mapsUrl === 'string' ? body.mapsUrl : null,
+          verificationStatus: body.verificationStatus as TravelKnowledgeVerificationStatus,
+          verifiedBy: typeof body.verifiedBy === 'string' ? body.verifiedBy : adminActor,
+        },
+        adminActor
+      );
+      return res.status(201).json({ entry: created });
+    } catch (err: any) {
+      console.error('Failed to create travel knowledge entry:', err);
+      return res.status(400).json({ error: err?.message || 'Failed to save travel knowledge entry.' });
+    }
+  }
+);
+
+app.patch(
+  '/api/admin/knowledge/:id',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = Number.parseInt(String(req.params.id), 10);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'Valid numeric entry ID is required.' });
+      }
+      const body = req.body || {};
+      const adminActor = String(req.user?.name || req.user?.email || 'Whisk Editor');
+      const updated = await updateAdminKnowledgeEntry(
+        id,
+        {
+          ...(body.name !== undefined ? { name: String(body.name) } : {}),
+          ...(body.category !== undefined ? { category: body.category as TravelKnowledgeCategory } : {}),
+          ...(body.subcategory !== undefined ? { subcategory: String(body.subcategory) } : {}),
+          ...(body.destination !== undefined ? { destination: String(body.destination) } : {}),
+          ...(body.region !== undefined ? { region: body.region === null ? null : String(body.region) } : {}),
+          ...(body.country !== undefined ? { country: String(body.country) } : {}),
+          ...(body.summary !== undefined ? { summary: String(body.summary) } : {}),
+          ...(body.localTip !== undefined ? { localTip: body.localTip === null ? null : String(body.localTip) } : {}),
+          ...(body.priceBand !== undefined ? { priceBand: body.priceBand === null ? null : String(body.priceBand) } : {}),
+          ...(body.rating !== undefined
+            ? { rating: body.rating === '' || body.rating === null ? null : Number(body.rating) }
+            : {}),
+          ...(Array.isArray(body.tags) ? { tags: body.tags } : {}),
+          ...(body.metadata && typeof body.metadata === 'object' && !Array.isArray(body.metadata)
+            ? { metadata: body.metadata }
+            : {}),
+          ...(body.officialUrl !== undefined
+            ? { officialUrl: body.officialUrl === null ? null : String(body.officialUrl) }
+            : {}),
+          ...(body.mapsUrl !== undefined
+            ? { mapsUrl: body.mapsUrl === null ? null : String(body.mapsUrl) }
+            : {}),
+          ...(body.verificationStatus !== undefined
+            ? { verificationStatus: body.verificationStatus as TravelKnowledgeVerificationStatus }
+            : {}),
+          ...(body.verifiedBy !== undefined
+            ? { verifiedBy: body.verifiedBy === null ? null : String(body.verifiedBy) }
+            : {}),
+          ...(typeof body.isActive === 'boolean' ? { isActive: body.isActive } : {}),
+        },
+        adminActor
+      );
+      if (!updated) {
+        return res.status(404).json({ error: 'Knowledge entry not found.' });
+      }
+      return res.json({ entry: updated });
+    } catch (err: any) {
+      console.error('Failed to update travel knowledge entry:', err);
+      return res.status(400).json({ error: err?.message || 'Failed to update travel knowledge entry.' });
+    }
+  }
+);
+
+app.delete(
+  '/api/admin/knowledge/:id',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = Number.parseInt(String(req.params.id), 10);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'Valid numeric entry ID is required.' });
+      }
+      const deleted = await deleteAdminKnowledgeEntry(id);
+      if (!deleted) {
+        return res.status(404).json({ error: 'Knowledge entry not found.' });
+      }
+      return res.json({ ok: true, id });
+    } catch (err: any) {
+      console.error('Failed to delete travel knowledge entry:', err);
+      return res.status(500).json({ error: 'Failed to delete travel knowledge entry.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/knowledge/seed',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (_req: AuthRequest, res) => {
+    try {
+      const legacySpots = Array.from(whiskMemoryStore.values());
+      const result = await seedStarterTravelKnowledge(legacySpots);
+      const stats = await getTravelKnowledgeStats();
+      return res.json({ ok: true, result, stats });
+    } catch (err: any) {
+      console.error('Failed to seed starter travel knowledge:', err);
+      return res.status(500).json({ error: 'Failed to sync starter travel knowledge catalog.' });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/knowledge/hybrid-search',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      await ensureTravelKnowledgeSeededOnce();
+      const body = req.body || {};
+      const destination = typeof body.destination === 'string' ? body.destination.trim() : '';
+      const query = typeof body.query === 'string' ? body.query.trim() : '';
+      const category = typeof body.category === 'string' ? body.category.trim() : 'all';
+      const autoSaveNew = body.autoSaveNew !== false;
+
+      if (!destination && !query) {
+        return res
+          .status(400)
+          .json({ error: 'Enter a destination or travel query to run hybrid search.' });
+      }
+
+      const verifiedBy = String(req.user?.name || req.user?.email || 'Google Search Grounding');
+      const result = await runHybridKnowledgeSearch(getAi(), {
+        destination,
+        query,
+        category,
+        autoSaveNew,
+        verifiedBy,
+      });
+
+      return res.json(result);
+    } catch (err: any) {
+      console.error('Hybrid knowledge search failed:', err);
+      return res.status(500).json({
+        error: err?.message || 'Failed to complete hybrid travel knowledge search.',
+      });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/knowledge/:id/verify-live',
+  apiLimiter,
+  requireAuth,
+  requireAdmin,
+  async (req: AuthRequest, res) => {
+    try {
+      const id = Number.parseInt(String(req.params.id), 10);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ error: 'Valid numeric entry ID is required.' });
+      }
+      const verifiedBy = String(req.user?.name || req.user?.email || 'Google Search Grounding');
+      const verified = await verifyKnowledgeEntryLive(getAi(), id, verifiedBy);
+      if (!verified) {
+        return res.status(404).json({ error: 'Knowledge entry not found.' });
+      }
+      return res.json(verified);
+    } catch (err: any) {
+      console.error('Live knowledge verification failed:', err);
+      return res.status(500).json({
+        error: err?.message || 'Real-time Google Search Grounding verification failed.',
+      });
+    }
+  }
+);
 
 const ALLOWED_MARKETING_CHAT_MODELS = new Set([
   'gemini-4-hydrogen',
@@ -5595,6 +6412,7 @@ async function startServer() {
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Whisk server running on http://0.0.0.0:${PORT}`);
+    ensureStarterBetaPromoCodes().catch(() => {});
   });
 }
 

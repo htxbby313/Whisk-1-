@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const WORKSPACE_ROOT = process.cwd();
+const EXPECTED_ORIGIN = 'https://whisk.travel';
+
+function isExactWhiskUrl(rawUrl: string, expectedPath: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.origin === EXPECTED_ORIGIN && parsed.pathname === expectedPath;
+  } catch {
+    return false;
+  }
+}
+
+function extractSitemapLocs(xml: string): string[] {
+  return Array.from(xml.matchAll(/<loc>([^<]+)<\/loc>/g), (match) => match[1].trim());
+}
+
+test('index.html declares canonical, OpenGraph, and JSON-LD URLs on whisk.travel', () => {
+  const html = fs.readFileSync(path.join(WORKSPACE_ROOT, 'index.html'), 'utf8');
+
+  const canonicalMatch = html.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)"/i);
+  assert.ok(canonicalMatch?.[1], 'index.html must define a canonical link');
+  assert.equal(isExactWhiskUrl(canonicalMatch[1], '/'), true);
+
+  const ogUrlMatch = html.match(/<meta[^>]+property="og:url"[^>]+content="([^"]+)"/i);
+  assert.ok(ogUrlMatch?.[1], 'index.html must define og:url');
+  assert.equal(isExactWhiskUrl(ogUrlMatch[1], '/'), true);
+
+  const jsonLdMatch = html.match(
+    /<script[^>]+type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/i
+  );
+  assert.ok(jsonLdMatch?.[1], 'index.html must include JSON-LD structured data');
+  const structuredData = JSON.parse(jsonLdMatch[1]) as { url?: string; name?: string };
+  assert.equal(structuredData.name, 'Whisk');
+  assert.ok(structuredData.url, 'JSON-LD must specify url');
+  assert.equal(isExactWhiskUrl(structuredData.url, '/'), true);
+});
+
+test('sitemap XML URL validation checks exact origin and /legal/privacy pathname', async () => {
+  const expectedLegalPaths = [
+    '/legal/terms',
+    '/legal/privacy',
+    '/legal/cookies',
+    '/legal/ugc',
+    '/legal/refunds',
+    '/legal/disclaimer',
+  ];
+
+  // Validate server sitemap route configuration and legal markdown files exist
+  const serverSource = fs.readFileSync(path.join(WORKSPACE_ROOT, 'server.ts'), 'utf8');
+  assert.match(serverSource, /app\.get\(['"]\/sitemap\.xml['"]/);
+  assert.match(serverSource, /app\.get\(['"]\/robots\.txt['"]/);
+
+  for (const legalPath of expectedLegalPaths) {
+    const docId = legalPath.replace('/legal/', '');
+    const mdPath = path.join(WORKSPACE_ROOT, 'src', 'legal', `${docId}.md`);
+    assert.equal(fs.existsSync(mdPath), true, `Missing legal document: ${docId}.md`);
+  }
+
+  // Verify strict URL parser rejects spoofed hosts even if the target path appears as a substring
+  assert.equal(
+    isExactWhiskUrl('https://evil.example/?next=https://whisk.travel/legal/privacy', '/legal/privacy'),
+    false
+  );
+  assert.equal(
+    isExactWhiskUrl('https://whisk.travel.evil.example/legal/privacy', '/legal/privacy'),
+    false
+  );
+  assert.equal(isExactWhiskUrl(`${EXPECTED_ORIGIN}/legal/privacy`, '/legal/privacy'), true);
+
+  // If a live server base URL is supplied, validate the live /sitemap.xml and /robots.txt endpoints
+  const liveBaseUrl = process.env.SEO_TEST_BASE_URL?.trim();
+  if (liveBaseUrl) {
+    const sitemapRes = await fetch(new URL('/sitemap.xml', liveBaseUrl));
+    assert.equal(sitemapRes.status, 200);
+    const sitemapXml = await sitemapRes.text();
+    const locs = extractSitemapLocs(sitemapXml);
+
+    assert.equal(
+      locs.some((loc) => isExactWhiskUrl(loc, '/')),
+      true,
+      'sitemap.xml must include the root whisk.travel URL'
+    );
+    assert.equal(
+      locs.some((loc) => isExactWhiskUrl(loc, '/legal/privacy')),
+      true,
+      'sitemap.xml must include exact https://whisk.travel/legal/privacy URL'
+    );
+
+    const robotsRes = await fetch(new URL('/robots.txt', liveBaseUrl));
+    assert.equal(robotsRes.status, 200);
+    const robotsTxt = await robotsRes.text();
+    const sitemapLine = robotsTxt
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line.toLowerCase().startsWith('sitemap:'));
+    assert.ok(sitemapLine, 'robots.txt must declare a Sitemap directive');
+    const declaredSitemapUrl = sitemapLine.slice('sitemap:'.length).trim();
+    assert.equal(isExactWhiskUrl(declaredSitemapUrl, '/sitemap.xml'), true);
+  }
+});
