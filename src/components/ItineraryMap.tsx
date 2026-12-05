@@ -33,6 +33,9 @@ import {
   X,
 } from 'lucide-react';
 import { Activity, AnchorNearbySpot, DayPlan, TripItinerary } from '../../types';
+import { buildStopId } from '../utils/stopId';
+
+export { buildStopId };
 
 export interface MappedStop {
   id: string;
@@ -58,9 +61,7 @@ const DAY_PIN_PALETTE = [
   { bg: '#F59E0B', badgeBg: 'bg-amber-50', badgeText: 'text-amber-700', dot: 'bg-[#F59E0B]' },
 ];
 
-export function buildStopId(dayNumber: number, dayOrder: number, location: string): string {
-  return `d${dayNumber}-a${dayOrder}-${location}`;
-}
+// buildStopId imported & re-exported from ../utils/stopId above
 
 function formatShortDayDate(iso?: string): string | null {
   if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;

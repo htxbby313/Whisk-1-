@@ -6,6 +6,7 @@ import {
   LEGAL_DOCUMENTS,
   LegalDocId,
 } from '../legal/catalog';
+import { NativeDialog } from './NativeDialog';
 
 interface LegalModalProps {
   activeDocId: LegalDocId | null;
@@ -219,17 +220,6 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 }) => {
   const [copied, setCopied] = React.useState(false);
 
-  React.useEffect(() => {
-    if (!activeDocId) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [activeDocId, onClose]);
-
   if (!activeDocId) return null;
 
   const currentDoc = LEGAL_DOCS_BY_ID[activeDocId];
@@ -249,17 +239,15 @@ export const LegalModal: React.FC<LegalModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[360] flex items-center justify-center p-3 sm:p-6 bg-[var(--whisk-navy)]/80 backdrop-blur-md animate-in fade-in duration-200"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="legal-modal-title"
-      onClick={onClose}
+    <NativeDialog
+      isOpen={Boolean(activeDocId)}
+      onClose={onClose}
+      closedBy="any"
+      ariaLabelledBy="legal-modal-title"
+      backdropColor="rgba(15, 23, 42, 0.8)"
+      className="w-full max-w-5xl max-h-[90vh] rounded-3xl shadow-2xl overflow-hidden animate-in fade-in duration-200"
     >
-      <div
-        className="bg-white rounded-3xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl border border-white overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="bg-white rounded-3xl w-full max-h-[90vh] flex flex-col border border-white overflow-hidden">
         {/* Top Header */}
         <div className="px-6 py-4 sm:px-8 sm:py-5 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0 bg-slate-50/70">
           <div className="flex items-center gap-3 min-w-0">
@@ -354,6 +342,6 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </NativeDialog>
   );
 };

@@ -30,7 +30,7 @@ You agree not to:
 - Violate any applicable local, state, national, or international law or regulation;
 - Scrape, reverse-engineer, bypass access controls, or disrupt Firebase Hosting, Firestore databases, authentication endpoints, or AI generation APIs;
 - Upload or generate abusive, infringing, defamatory, or unlawful content in saved notes or itineraries (see our **User-Generated Content Policy**);
-- Impersonate any person or misrepresent your affiliation with Whisk or Coleman & Co. Holdings LLC; or
+- Impersonate any person or misrepresent your affiliation with Coleman & Co. Holdings LLC or Whisk; or
 - Attempt to use demo or testing credentials to access, exfiltrate, or modify live customer production data.
 
 ## 5. Admin Demo Access Disclosure
@@ -65,5 +65,5 @@ For legal notices, CCPA/GDPR inquiries, or marketing opt-outs, contact **privacy
 
 **Signed:**  
 **Coleman & Co. Holdings LLC, operator of Whisk**  
-Authorized Representative  
+privacy@whisk.travel  
 Date: November 17, 2026

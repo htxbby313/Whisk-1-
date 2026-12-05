@@ -24,6 +24,13 @@ import {
   type WhiskEmailAlias,
 } from './src/lib/emailService.ts';
 import {
+  getConfiguredMailingLists,
+  isDeliverableEmail,
+  sendLoopsEvent,
+  splitDisplayName,
+  upsertLoopsContact,
+} from './src/lib/loops.ts';
+import {
   createPackingItem,
   createTripNote,
   deletePackingItem,
@@ -55,7 +62,84 @@ const PORT =
     ? Number(process.env.PORT) || 3000
     : 3000;
 const app = express();
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        baseUri: ["'self'"],
+        objectSrc: ["'none'"],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          "'unsafe-eval'",
+          'https://cdn.tailwindcss.com',
+          'https://maps.googleapis.com',
+          'https://maps.gstatic.com',
+          'https://apis.google.com',
+          'https://www.gstatic.com',
+          'https://*.firebaseapp.com',
+          'https://js.stripe.com',
+          'https://checkout.stripe.com',
+          'https://www.google.com',
+          'https://www.recaptcha.net',
+        ],
+        scriptSrcAttr: ["'unsafe-inline'"],
+        styleSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          'https://fonts.googleapis.com',
+          'https://maps.googleapis.com',
+        ],
+        fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+        imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        mediaSrc: ["'self'", 'data:', 'blob:', 'https:'],
+        connectSrc: [
+          "'self'",
+          'ws:',
+          'wss:',
+          'https://*.googleapis.com',
+          'https://*.gstatic.com',
+          'https://*.firebaseio.com',
+          'https://*.firebaseapp.com',
+          'https://*.cloudfunctions.net',
+          'https://firebaseinstallations.googleapis.com',
+          'https://firebaselogging-pa.googleapis.com',
+          'https://*.stripe.com',
+          'https://m.stripe.network',
+          'https://www.google.com',
+        ],
+        frameSrc: [
+          "'self'",
+          'https://*.firebaseapp.com',
+          'https://accounts.google.com',
+          'https://appleid.apple.com',
+          'https://js.stripe.com',
+          'https://hooks.stripe.com',
+          'https://checkout.stripe.com',
+          'https://*.stripe.com',
+          'https://m.stripe.network',
+          'https://www.google.com',
+        ],
+        workerSrc: ["'self'", 'blob:'],
+        frameAncestors: [
+          "'self'",
+          'https://aistudio.google.com',
+          'https://*.google.com',
+          'https://*.googleusercontent.com',
+          'https://whisk.travel',
+          'https://www.whisk.travel',
+        ],
+        upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null,
+      },
+    },
+    frameguard: false,
+    crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+    crossOriginEmbedderPolicy: false,
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  })
+);
 
 // Trust the single reverse-proxy hop (Cloud Run / preview proxy) so rate limiting
 // resolves real client IPs accurately without allowing header spoofing.
@@ -125,17 +209,17 @@ const PASSPORT_PLANS: Record<
   Single: {
     key: 'Single',
     name: 'Whisk Single Trip Unlock',
-    description: 'One-time full unlock for one multi-day Whisk itinerary, local bookings, and Commuter Hub.',
+    description: 'One-time payment. Unlock every day of one itinerary. No subscription. Operated by Coleman & Co. Holdings LLC.',
     priceCents: 499,
     priceLabel: '$4.99',
-    cadence: 'one-time unlock',
+    cadence: 'once',
     mode: 'payment',
     envPriceKey: 'STRIPE_PRICE_SINGLE',
   },
   Monthly: {
     key: 'Monthly',
     name: 'Whisk Monthly Passport',
-    description: 'Unlimited multi-day itineraries, vetted local bookings, and Commuter Hub access billed monthly.',
+    description: 'Unlimited multi-day itineraries and route toolkit. Renews automatically at $9.99/month until canceled. Operated by Coleman & Co. Holdings LLC.',
     priceCents: 999,
     priceLabel: '$9.99',
     cadence: 'per month',
@@ -147,10 +231,10 @@ const PASSPORT_PLANS: Record<
   Annual: {
     key: 'Annual',
     name: 'Whisk Annual Passport',
-    description: 'Full year of unlimited itineraries, instant unlocks, and route toolkit — save 33%.',
+    description: 'Full year of unlimited itineraries and route toolkit. Renews automatically at $79.99/year until canceled. Operated by Coleman & Co. Holdings LLC.',
     priceCents: 7999,
     priceLabel: '$79.99',
-    cadence: 'per year · save 33%',
+    cadence: 'per year',
     mode: 'subscription',
     interval: 'year',
     tier: 'Cartographer',
@@ -461,9 +545,10 @@ app.use(express.json({ limit: '25mb' }));
 // Apply rate limiting across all API and authentication endpoints
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 120,
+  max: 400,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.path === '/health',
   message: { error: 'Too many requests, please try again later.' },
 });
 
@@ -996,13 +1081,14 @@ app.post('/api/auth/resolve-username', authLimiter, async (req, res) => {
 // --- Public Legal Document Endpoints & Consent Audit API ---
 const LEGAL_VERSION = '2026-11-17';
 const LEGAL_EFFECTIVE_DATE = 'November 17, 2026';
+const LEGAL_OPERATOR = 'Coleman & Co. Holdings LLC, operator of Whisk';
 const PUBLIC_LEGAL_DOCS = [
-  { id: 'terms', title: 'Terms of Service', file: 'terms.md', publicPath: '/legal/terms', apiPath: '/api/legal/terms' },
-  { id: 'privacy', title: 'Privacy Policy', file: 'privacy.md', publicPath: '/legal/privacy', apiPath: '/api/legal/privacy' },
-  { id: 'cookies', title: 'Cookie Policy', file: 'cookies.md', publicPath: '/legal/cookies', apiPath: '/api/legal/cookies' },
-  { id: 'ugc', title: 'User-Generated Content Policy', file: 'ugc.md', publicPath: '/legal/ugc', apiPath: '/api/legal/ugc' },
-  { id: 'refunds', title: 'Refund & Cancellation Policy', file: 'refunds.md', publicPath: '/legal/refunds', apiPath: '/api/legal/refunds' },
-  { id: 'disclaimer', title: 'Disclaimer & Limitation of Liability', file: 'disclaimer.md', publicPath: '/legal/disclaimer', apiPath: '/api/legal/disclaimer' },
+  { id: 'terms', title: 'Terms of Service', file: 'terms.md', publicPath: '/legal/terms', apiPath: '/api/legal/terms', description: 'Terms of Service for Whisk, operated by Coleman & Co. Holdings LLC.' },
+  { id: 'privacy', title: 'Privacy Policy', file: 'privacy.md', publicPath: '/legal/privacy', apiPath: '/api/legal/privacy', description: 'How Coleman & Co. Holdings LLC, operator of Whisk, collects, stores, uses, and protects personal data.' },
+  { id: 'cookies', title: 'Cookie Policy & Privacy Choices', file: 'cookies.md', publicPath: '/legal/cookies', apiPath: '/api/legal/cookies', description: 'How Whisk uses essential storage, optional analytics, and Global Privacy Control (GPC) preferences.' },
+  { id: 'ugc', title: 'User-Generated Content Policy', file: 'ugc.md', publicPath: '/legal/ugc', apiPath: '/api/legal/ugc', description: 'Ownership, content standards, and moderation rules for user-created notes and guides on Whisk.' },
+  { id: 'refunds', title: 'Refund & Cancellation Policy', file: 'refunds.md', publicPath: '/legal/refunds', apiPath: '/api/legal/refunds', description: 'One-time Single Trip unlocks, automatic-renewal Passport subscriptions, cancellation, and refund eligibility.' },
+  { id: 'disclaimer', title: 'Disclaimer & Limitation of Liability', file: 'disclaimer.md', publicPath: '/legal/disclaimer', apiPath: '/api/legal/disclaimer', description: 'Travel planning disclaimers, AI accuracy limits, and limitation of liability for Whisk.' },
 ] as const;
 
 function readPublicLegalMarkdown(fileName: string): string | null {
@@ -1022,6 +1108,7 @@ app.get('/api/legal', (_req, res) => {
   res.json({
     version: LEGAL_VERSION,
     effectiveDate: LEGAL_EFFECTIVE_DATE,
+    operator: LEGAL_OPERATOR,
     contactEmail: 'privacy@whisk.travel',
     documents: PUBLIC_LEGAL_DOCS.map(({ id, title, publicPath, apiPath }) => ({
       id,
@@ -1104,6 +1191,28 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
       });
     }
 
+    const syncConsentToLoops = () => {
+      const email = req.user?.email;
+      if (!email || !isDeliverableEmail(email)) return;
+      const { firstName, lastName } = splitDisplayName(
+        typeof req.user?.name === 'string' ? req.user.name : undefined
+      );
+      void sendLoopsEvent({
+        email,
+        userId: uid,
+        eventName: 'legal_consent_updated',
+        eventProperties: { marketingOptIn },
+        contactProperties: {
+          ...(firstName ? { firstName } : {}),
+          ...(lastName ? { lastName } : {}),
+          subscribed: marketingOptIn,
+          source: 'whisk-web',
+        },
+        mailingLists: getConfiguredMailingLists(marketingOptIn),
+        idempotencyKey: `consent-${uid}-${marketingOptIn ? 'in' : 'out'}-${version}`,
+      });
+    };
+
     try {
       await adminDb
         .collection('users')
@@ -1125,6 +1234,7 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
         msg.includes('PERMISSION_DENIED') ||
         msg.includes('Could not load the default credentials');
       if (isAdminIamUnavailable) {
+        syncConsentToLoops();
         return res.json({
           recorded: true,
           syncedVia: 'client_firestore',
@@ -1136,6 +1246,7 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
       throw adminErr;
     }
 
+    syncConsentToLoops();
     return res.json({
       recorded: true,
       syncedVia: 'server_admin',
@@ -1178,6 +1289,7 @@ app.get('/api/legal/:docId', (req, res) => {
     title: entry.title,
     version: LEGAL_VERSION,
     effectiveDate: LEGAL_EFFECTIVE_DATE,
+    operator: LEGAL_OPERATOR,
     contactEmail: 'privacy@whisk.travel',
     publicPath: entry.publicPath,
     markdown,
@@ -4887,6 +4999,16 @@ app.post('/api/sql/users/sync', apiLimiter, requireAuth, async (req: AuthRequest
     const email = req.user!.email || `${uid}@users.local`;
     const displayName = typeof req.user!.name === 'string' ? req.user!.name : undefined;
     const userRecord = await getOrCreateUser(uid, email, displayName);
+    if (isDeliverableEmail(email)) {
+      const { firstName, lastName } = splitDisplayName(displayName);
+      void upsertLoopsContact({
+        email,
+        userId: uid,
+        firstName,
+        lastName,
+        source: 'whisk-web',
+      });
+    }
     res.json({ user: userRecord });
   } catch (error: any) {
     console.error('Error syncing SQL user:', error);
@@ -5188,12 +5310,45 @@ async function renderIndexHtml(html: string, req: express.Request): Promise<stri
 
 // Mount Vite in dev, static files in production
 async function startServer() {
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'spa',
     });
+
+    // Inject accurate per-route <head> metadata on HTML document navigations in dev too
+    app.use(async (req, res, next) => {
+      if (
+        req.method !== 'GET' ||
+        req.path.startsWith('/api/') ||
+        req.path.startsWith('/@') ||
+        req.path.startsWith('/src/') ||
+        req.path.startsWith('/node_modules/') ||
+        /\.[a-z0-9]{2,6}$/i.test(req.path)
+      ) {
+        return next();
+      }
+      const accept = String(req.headers.accept || '');
+      if (accept && !accept.includes('text/html') && !accept.includes('*/*')) {
+        return next();
+      }
+      try {
+        const rawTemplate = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf-8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, rawTemplate);
+        const meta = await resolveRouteMetadata(req);
+        const withMeta = injectRouteMetadataHtml(transformed, meta);
+        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(withMeta);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
@@ -5211,6 +5366,18 @@ async function startServer() {
       }
     });
   }
+
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) {
+      return next(err);
+    }
+    const status = typeof err?.status === 'number' && err.status >= 400 && err.status < 600 ? err.status : 500;
+    console.error('Unhandled Express error:', err?.message || err);
+    if (req.path.startsWith('/api/')) {
+      return res.status(status).json({ error: status >= 500 ? 'Internal server error.' : err?.message || 'Request error.' });
+    }
+    return res.status(status).send('Something went wrong. Please refresh the page.');
+  });
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`Whisk server running on http://0.0.0.0:${PORT}`);

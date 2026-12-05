@@ -1,6 +1,6 @@
 import * as React from 'react';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
-import { LANDMARK_POLAROIDS } from '../data/destinationMedia';
+import { LANDMARK_POLAROIDS, getDestinationSrcSet } from '../data/destinationMedia';
 
 const LOCAL_NOTES = [
   {
@@ -8,12 +8,12 @@ const LOCAL_NOTES = [
     text: 'Built by travelers tired of sponsored top-ten lists and airport-hotel recommendations—we look for the quiet places that define a neighborhood.',
   },
   {
-    label: 'Thoughtful Vetting',
-    text: 'Every stop is checked against current local knowledge and real maps data. When a place loses its magic, it leaves our list.',
+    label: 'Travel ideas, with clear limits',
+    text: 'Whisk uses AI to help shape travel ideas and routes. Recommendations can be incomplete or out of date. Confirm opening hours, prices, accessibility, and availability with the venue or official operator before you book.',
   },
   {
     label: 'Word of Mouth',
-    text: 'Travelers turn to Whisk for late-night trattorias in Rome, ridge trails in the Alps, and honest tips you would only hear from a friend who lives there.',
+    text: 'Travelers turn to Whisk for neighborhood walking routes, day-by-day pacing ideas, and practical starting points to confirm before heading out.',
   },
 ];
 
@@ -89,6 +89,12 @@ export const DestinationSlideshow: React.FC<{ embedded?: boolean }> = ({ embedde
         <img
           key={activeSlide.url}
           src={activeSlide.url}
+          srcSet={getDestinationSrcSet(activeSlide.url)}
+          sizes="(max-width: 1280px) 100vw, 1200px"
+          width={1200}
+          height={896}
+          loading="lazy"
+          decoding="async"
           referrerPolicy="no-referrer"
           onError={() => setFailedIndices((prev) => ({ ...prev, [slideIndex]: true }))}
           className="w-full h-full object-cover animate-in fade-in duration-300"

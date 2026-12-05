@@ -167,7 +167,7 @@ export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
             Discover Real-World Places
           </h3>
           <p className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
-            Search any city or region for five vetted spots—every discovery sharpens Whisk for future trips.
+            Explore five suggested spots in a city or region. Check current details with each venue before you go.
           </p>
         </div>
         <button

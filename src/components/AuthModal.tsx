@@ -14,11 +14,13 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { LegalDocId } from '../legal/catalog';
 import { isValidUsernameFormat, normalizeUsername } from '../services/firestoreService';
+import { NativeDialog } from './NativeDialog';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenLegalDoc: (docId: LegalDocId) => void;
+  initialMode?: 'signin' | 'signup';
   title?: string;
   subtitle?: string;
 }
@@ -57,6 +59,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   onClose,
   onOpenLegalDoc,
+  initialMode = 'signin',
   title,
   subtitle,
 }) => {
@@ -73,7 +76,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     sendResetPassword,
   } = useAuth();
 
-  const [mode, setMode] = React.useState<AuthMode>('signin');
+  const [mode, setMode] = React.useState<AuthMode>(initialMode);
   const [method, setMethod] = React.useState<CredentialMethod>('email');
 
   const [email, setEmail] = React.useState('');
@@ -91,15 +94,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   React.useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
+    setMode(initialMode);
+  }, [isOpen, initialMode]);
   const resetMessages = React.useCallback(() => {
     setLocalError(null);
     setResetSentTo(null);
@@ -218,17 +214,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       : 'Choose Google, Apple, Email, or a Whisk Username — whichever suits you best.');
 
   return (
-    <div
-      className="fixed inset-0 z-[300] flex items-center justify-center p-4 sm:p-6 bg-[var(--whisk-navy)]/75 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="auth-modal-heading"
-      onClick={onClose}
+    <NativeDialog
+      isOpen={isOpen}
+      onClose={onClose}
+      closedBy="any"
+      ariaLabelledBy="auth-modal-heading"
+      className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl shadow-2xl animate-in fade-in duration-200"
     >
-      <div
-        className="bg-white rounded-3xl w-full max-w-md p-6 sm:p-8 shadow-2xl border border-white relative space-y-5 my-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="bg-white rounded-3xl w-full p-6 sm:p-8 border border-white relative space-y-5">
         <button
           type="button"
           onClick={onClose}
@@ -683,6 +676,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           )}
         </form>
       </div>
-    </div>
+    </NativeDialog>
   );
 };

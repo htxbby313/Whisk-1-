@@ -110,6 +110,12 @@ export interface GeoCoordinates {
   longitude: number;
 }
 
+export type VerificationStatus =
+  | 'suggested'
+  | 'source_checked'
+  | 'editor_reviewed'
+  | 'recheck_needed';
+
 export interface BlogPost {
   id: string;
   ownerId?: string;
@@ -131,6 +137,9 @@ export interface BlogPost {
   destination: string;
   author?: string;
   isPublished?: boolean;
+  verificationStatus?: VerificationStatus;
+  verifiedAt?: string;
+  reviewedBy?: string;
 }
 
 export interface TripItinerary {

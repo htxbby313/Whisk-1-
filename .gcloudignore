@@ -1,0 +1,16 @@
+.gcloudignore
+.git/
+.github/
+.firebase/
+.env
+.env.*
+!.env.example
+functions/
+node_modules/
+package-lock.json
+*.log
+*.zip
+whisk-loops-templates/
+whisk-mjml-package/
+loops-templates/
+tests/

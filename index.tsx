@@ -1,6 +1,7 @@
 import * as React from 'react';
 import ReactDOM from 'react-dom/client';
 import { FirebaseCrashlytics } from 'firebase/crashlytics/react';
+import './src/index.css';
 import App from './App';
 import { app, crashlyticsOptions } from './src/firebase';
 import { FirebaseProvider } from './src/context/AuthContext';
