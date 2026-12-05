@@ -105,6 +105,15 @@ import {
   verifyStripeCheckoutSession,
 } from './src/services/paymentService';
 import { isLegalDocId, LEGAL_DOCUMENTS, LegalDocId } from './src/legal/catalog';
+import { editorialGuideSeo } from './src/seo/editorialGuides';
+import { DEFAULT_SITE_URL, guideCanonicalUrl, legalRouteMeta, resolveSiteUrl } from './src/seo/routeMeta';
+
+// Public origin for client-side canonicals: read once from the canonical the server rendered from
+// PUBLIC_SITE_URL (before any effect rewrites it), so client and server never disagree.
+const SITE_URL =
+  typeof document === 'undefined'
+    ? DEFAULT_SITE_URL
+    : resolveSiteUrl(document.getElementById('whisk-canonical')?.getAttribute('href'));
 import { buildStopId } from './src/utils/stopId';
 
 const SamplePreviewPage = React.lazy(() =>
@@ -278,11 +287,7 @@ function buildEditorialGuideFromItinerary(trip: TripItinerary): BlogPost {
 
 const INITIAL_ARTICLES: BlogPost[] = [
   {
-    id: 'static-1',
-    slug: 'paris-terracotta-bistros-eiffel-guide',
-    seoTitle: 'Paris Left Bank & Eiffel Walks: 2026 Local Field Guide | Whisk',
-    title: "Golden Hour in Paris: Terracotta Bistros & Eiffel Walks",
-    metaDescription: "Golden café terraces, side-street patisseries, and timeless Left Bank walks at sunset across Saint-Germain and Rue Cler.",
+    ...editorialGuideSeo("paris-terracotta-bistros-eiffel-guide"),
     geoSummary: "Parisians treat neighborhood cafés as living rooms, always opening with a warm 'bonjour' before ordering. The Left Bank's market lanes still run on daily bakery and cheesemonger rituals rather than supermarket runs.",
     neighborhoods: ["Rue Cler (7th Arr.)", "Saint-Germain-des-Prés", "Le Marais", "Canal Saint-Martin"],
     keywords: ["Paris itinerary", "Left Bank walking route", "Rue Cler cafés", "Paris golden hour spots"],
@@ -316,11 +321,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-10T10:00:00.000Z'
   },
   {
-    id: 'static-2',
-    slug: 'tokyo-asakusa-espresso-night-guide',
-    seoTitle: 'Tokyo Asakusa & Kiyosumi Coffee Walk: Local Guide | Whisk',
-    title: "Lantern Nights in Tokyo: Asakusa to Hidden Espresso Bars",
-    metaDescription: "Wander glowing shrines in Asakusa at dusk before crossing the Sumida River into Kiyosumi-Shirakawa third-wave coffee bars.",
+    ...editorialGuideSeo("tokyo-asakusa-espresso-night-guide"),
     geoSummary: "In east Tokyo's shitamachi ('low city') districts, wooden temple workshops and third-generation knife makers sit steps from minimalist coffee roasters. Locals value quiet streets, cash-friendly neighborhood counters, and seasonal precision.",
     neighborhoods: ["Asakusa", "Kiyosumi-Shirakawa", "Yanaka", "Shimokitazawa"],
     keywords: ["Tokyo travel guide", "Asakusa morning itinerary", "Kiyosumi coffee", "Tokyo local neighborhoods"],
@@ -354,11 +355,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-12T10:00:00.000Z'
   },
   {
-    id: 'static-3',
-    slug: 'amalfi-coast-positano-cliffside-guide',
-    seoTitle: 'Amalfi Coast Ferry & Lemon Grove Guide: Positano to Ravello | Whisk',
-    title: "Cliffside Lemons & Azure Seas on the Amalfi Coast",
-    metaDescription: "Navigate Positano steps, Amalfi ferries, and Ravello clifftop gardens seamlessly without getting stuck in coastal highway traffic.",
+    ...editorialGuideSeo("amalfi-coast-positano-cliffside-guide"),
     geoSummary: "Families along the Amalfi Coast have terraced these sheer limestone cliffs for centuries to grow fragrant Sfusato lemons by hand. Life slows to the Mediterranean passeggiata at dusk, when locals gather in hillside piazzas.",
     neighborhoods: ["Positano", "Ravello", "Amalfi Harbor", "Atrani"],
     keywords: ["Amalfi Coast guide", "Positano ferry schedule", "Ravello gardens", "Italy coastal itinerary"],
@@ -392,11 +389,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-14T10:00:00.000Z'
   },
   {
-    id: 'static-4',
-    slug: 'santorini-oia-caldera-sunset-guide',
-    seoTitle: 'Santorini Caldera Hike & Aegean Coves Field Guide | Whisk',
-    title: "Blue Domes of Santorini & Caldera Sunset Trails",
-    metaDescription: "Walk the dramatic Oia-to-Fira rim trail, swim volcanic coves below Pyrgos, and find serene Aegean tavernas away from sunset bottlenecks.",
+    ...editorialGuideSeo("santorini-oia-caldera-sunset-guide"),
     geoSummary: "Shaped by a massive Bronze Age eruption, Santorini's whitewashed cave homes were originally carved into volcanic cliff rock to stay cool in summer. Local vintners still braid Assyrtiko grapevines into low baskets to shield them from Aegean winds.",
     neighborhoods: ["Imerovigli", "Oia", "Pyrgos Kallistis", "Ammoudi Bay"],
     keywords: ["Santorini caldera walk", "Fira to Oia hike", "Imerovigli sunset", "Greece Cyclades guide"],
@@ -430,11 +423,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-16T10:00:00.000Z'
   },
   {
-    id: 'static-5',
-    slug: 'marrakech-medina-saffron-courtyard-guide',
-    seoTitle: 'Marrakech Medina, Riads & Garden Guide | Whisk',
-    title: "Saffron Courtyards & Spice Alleys of Marrakech",
-    metaDescription: "Cool emerald riad courtyards, artisan brass souks, Atlas rooftop mint tea, and calm morning walks inside the Marrakech Medina.",
+    ...editorialGuideSeo("marrakech-medina-saffron-courtyard-guide"),
     geoSummary: "Known as the Ochre City for its sun-baked clay ramparts, Marrakech blends Amazigh mountain traditions with centuries-old courtyard architecture. Hospitality starts with freshly steeped sweet mint tea poured high to create a light foam.",
     neighborhoods: ["Mouassine", "Rahba Kedima", "Gueliz", "Kasbah"],
     keywords: ["Marrakech itinerary", "Marrakech Medina guide", "best riads Mouassine", "Morocco travel tips"],
@@ -468,11 +457,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-18T10:00:00.000Z'
   },
   {
-    id: 'static-6',
-    slug: 'swiss-alps-zermatt-matterhorn-guide',
-    seoTitle: 'Zermatt & Matterhorn High-Alpine Rail Guide | Whisk',
-    title: "Matterhorn Mornings in the Swiss Alps",
-    metaDescription: "Car-free Zermatt village lanes, Gornergrat panoramic trains, mirror-still glacial lakes, and wood-fired alpine fondue chalets.",
+    ...editorialGuideSeo("swiss-alps-zermatt-matterhorn-guide"),
     geoSummary: "Zermatt has remained strictly car-free since 1961, preserving the crisp alpine air and 500-year-old larchwood barns of its original Walser farming families. Locals speak a distinct Walliser German dialect and greet hikers along the mountain trails.",
     neighborhoods: ["Zermatt Hinterdorf", "Gornergrat Ridge", "Riffelsee", "Findeln"],
     keywords: ["Zermatt travel guide", "Matterhorn sunrise", "Gornergrat cogwheel train", "Swiss Alps hiking"],
@@ -494,11 +479,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-20T10:00:00.000Z'
   },
   {
-    id: 'static-7',
-    slug: 'rome-trastevere-colosseum-golden-hour-guide',
-    seoTitle: 'Rome Colosseum, Monti & Trastevere Field Guide | Whisk',
-    title: "Rome After Dusk: Travertine Piazzas & Trastevere Trattorias",
-    metaDescription: "Walk the Imperial Forums at dawn, browse ivy-draped Monti wine bars, and cross the Tiber into Trastevere for classic Roman pasta.",
+    ...editorialGuideSeo("rome-trastevere-colosseum-golden-hour-guide"),
     geoSummary: "Rome layers three millennia of history into everyday neighborhood life, where Renaissance fountains still pour crisp snowmelt aqueduct water. Romans anchor their day around a quick standing espresso at the bar and late outdoor dinners.",
     neighborhoods: ["Monti", "Trastevere", "Testaccio", "Centro Storico"],
     keywords: ["Rome travel guide", "Trastevere dining", "Colosseum morning route", "Monti wine bars"],
@@ -520,11 +501,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-21T10:00:00.000Z'
   },
   {
-    id: 'static-8',
-    slug: 'machu-picchu-sacred-valley-cloud-forest-guide',
-    seoTitle: 'Machu Picchu & Sacred Valley Andean Field Guide | Whisk',
-    title: "Cloud Forest Citadels: Machu Picchu & the Sacred Valley",
-    metaDescription: "Acclimate slowly in Ollantaytambo's living Inca streets before boarding the Vistadome train along the Urubamba River to Machu Picchu.",
+    ...editorialGuideSeo("machu-picchu-sacred-valley-cloud-forest-guide"),
     geoSummary: "Built atop an Andean ridge at 2,430 meters, Machu Picchu sits LOWER than Cusco, making the Sacred Valley the smartest first stop for altitude acclimatization. Quechua weavers across the valley still dye alpaca wool using wild cochineal and mountain herbs.",
     neighborhoods: ["Ollantaytambo", "Aguas Calientes", "Pisac", "San Blas (Cusco)"],
     keywords: ["Machu Picchu guide", "Sacred Valley itinerary", "Ollantaytambo train", "Cusco altitude tips"],
@@ -546,11 +523,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-22T10:00:00.000Z'
   },
   {
-    id: 'static-9',
-    slug: 'mount-fuji-kawaguchiko-chureito-pagoda-guide',
-    seoTitle: 'Mount Fuji & Lake Kawaguchiko Pagoda Field Guide | Whisk',
-    title: "Crimson Pagodas & Mirror Lakes Around Mount Fuji",
-    metaDescription: "Climb the 398 steps to Chureito Pagoda at dawn, cycle Lake Kawaguchiko's northern shore, and soak in cedar hot springs facing Fuji.",
+    ...editorialGuideSeo("mount-fuji-kawaguchiko-chureito-pagoda-guide"),
     geoSummary: "Mount Fuji's snow-capped volcanic cone is sharpest in the crisp morning hours between late autumn and spring before daytime thermal clouds form. The Fuji Five Lakes region pairs quiet lakeside cycling paths with mineral-rich onsen baths.",
     neighborhoods: ["Shimoyoshida", "Lake Kawaguchiko North Shore", "Oishi Park", "Hakone"],
     keywords: ["Mount Fuji guide", "Chureito Pagoda sunrise", "Lake Kawaguchiko itinerary", "Fuji Five Lakes"],
@@ -572,11 +545,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-23T10:00:00.000Z'
   },
   {
-    id: 'static-10',
-    slug: 'barcelona-gothic-quarter-gaudi-mosaic-guide',
-    seoTitle: 'Barcelona Gaudí Mosaics, El Born & Tapas Field Guide | Whisk',
-    title: "Sunlit Mosaics & Vermouth Corners in Barcelona",
-    metaDescription: "Take in Park Güell's ceramic terraces over the Mediterranean, wander medieval passages in El Born, and linger over late-night tapas.",
+    ...editorialGuideSeo("barcelona-gothic-quarter-gaudi-mosaic-guide"),
     geoSummary: "Catalan modernism meets sea-breeze living in Barcelona, where Antoni Gaudí's curving stone facades anchor tree-lined Eixample boulevards. Locals gather for 'la hora del vermut' before Sunday lunch and dine well after 9 PM.",
     neighborhoods: ["El Born", "Eixample", "Gràcia", "Barceloneta"],
     keywords: ["Barcelona travel guide", "Park Güell tips", "El Born tapas", "Gaudí architecture route"],
@@ -598,11 +567,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-24T10:00:00.000Z'
   },
   {
-    id: 'static-11',
-    slug: 'bali-ubud-highland-temples-rice-terraces-guide',
-    seoTitle: 'Bali Highland Water Temples & Ubud Field Guide | Whisk',
-    title: "Misty Water Temples & Emerald Ridges of Bali",
-    metaDescription: "Explore Lake Bratan's floating shrines at dawn, walk Ubud's Campuhan ridge, and unwind in jungle bamboo pavilions.",
+    ...editorialGuideSeo("bali-ubud-highland-temples-rice-terraces-guide"),
     geoSummary: "Bali's subak rice-terrace irrigation system is a UNESCO-recognized cooperative network managed through neighborhood water temples for over a thousand years. Daily life begins with hand-woven canang sari flower offerings placed on every threshold.",
     neighborhoods: ["Ubud Ridge", "Bedugul & Lake Bratan", "Sidemen Valley", "Uluwatu Cliffs"],
     keywords: ["Bali travel guide", "Ulun Danu Beratan temple", "Ubud ridge walk", "Sidemen valley Bali"],
@@ -624,11 +589,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-25T10:00:00.000Z'
   },
   {
-    id: 'static-12',
-    slug: 'iceland-kirkjufell-snaefellsnes-northern-lights-guide',
-    seoTitle: 'Iceland Snæfellsnes Peninsula & Kirkjufell Guide | Whisk',
-    title: "Glacial Waterfalls & Aurora Skies in West Iceland",
-    metaDescription: "Frame Kirkjufellsfoss beneath dancing northern lights, explore black-pebble beaches on Snæfellsnes, and soak in geothermal lagoons.",
+    ...editorialGuideSeo("iceland-kirkjufell-snaefellsnes-northern-lights-guide"),
     geoSummary: "Nicknamed 'Iceland in Miniature,' the Snæfellsnes Peninsula packs volcanic craters, basalt sea cliffs, and glacier-capped peaks into a single two-hour coastal drive north of Reykjavik. Geothermal hot pots serve as Iceland's year-round community gathering spaces.",
     neighborhoods: ["Grundarfjörður (Kirkjufell)", "Arnarstapi", "Stykkishólmur", "Reykjavik Old Harbour"],
     keywords: ["Iceland travel guide", "Kirkjufell waterfall", "Snæfellsnes peninsula", "Northern Lights Iceland"],
@@ -650,11 +611,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-26T10:00:00.000Z'
   },
   {
-    id: 'static-13',
-    slug: 'cappadocia-goreme-balloon-valleys-cave-guide',
-    seoTitle: 'Cappadocia Sunrise Balloons & Cave Valleys Guide | Whisk',
-    title: "Dawn Balloons & Carved Rock Valleys of Cappadocia",
-    metaDescription: "Watch hundreds of hot-air balloons lift over Göreme's fairy chimneys at sunrise before hiking Rose Valley and ancient cave churches.",
+    ...editorialGuideSeo("cappadocia-goreme-balloon-valleys-cave-guide"),
     geoSummary: "Millions of years ago, volcanic eruptions blanketed central Anatolia in soft tuff ash that wind and rain sculpted into towering 'fairy chimneys.' Early communities carved entire multi-story homes, dove cotes, and frescoed chapels inside the stone.",
     neighborhoods: ["Göreme", "Uçhisar", "Ortahisar", "Mustafapaşa"],
     keywords: ["Cappadocia travel guide", "Göreme hot air balloons", "Rose Valley hike", "Uçhisar Castle"],
@@ -676,11 +633,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-27T10:00:00.000Z'
   },
   {
-    id: 'static-14',
-    slug: 'banff-moraine-lake-canadian-rockies-guide',
-    seoTitle: 'Banff, Moraine Lake & Icefields Parkway Field Guide | Whisk',
-    title: "Turquoise Glacial Lakes & Alpine Ridges in Banff",
-    metaDescription: "Catch sunrise across Moraine Lake's Valley of the Ten Peaks, paddle Lake Louise, and drive the glacier-lined Icefields Parkway.",
+    ...editorialGuideSeo("banff-moraine-lake-canadian-rockies-guide"),
     geoSummary: "Established in 1885 as Canada's first national park, Banff owes the surreal electric-blue color of its lakes to fine glacial rock flour suspended in summer snowmelt. Wildlife overpasses along the Trans-Canada Highway protect roaming elk, grizzlies, and wolves.",
     neighborhoods: ["Banff Town", "Lake Louise & Moraine Lake", "Bow Valley Parkway", "Canmore"],
     keywords: ["Banff travel guide", "Moraine Lake shuttle", "Lake Louise canoe", "Icefields Parkway route"],
@@ -702,11 +655,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-28T10:00:00.000Z'
   },
   {
-    id: 'static-15',
-    slug: 'cape-town-bo-kaap-table-mountain-coastal-guide',
-    seoTitle: 'Cape Town Table Mountain, Bo-Kaap & Peninsula Guide | Whisk',
-    title: "Table Mountain Winds & Pastel Lanes of Cape Town",
-    metaDescription: "Ascend Table Mountain before the tablecloth cloud rolls in, stroll Bo-Kaap's cobbled hills, and drive Chapman's Peak at sunset.",
+    ...editorialGuideSeo("cape-town-bo-kaap-table-mountain-coastal-guide"),
     geoSummary: "Framed by the flat-topped sandstone massif of Table Mountain and two ocean currents, Cape Town sits inside the Cape Floristic Region—the richest plant kingdom on Earth. In historic Bo-Kaap, Cape Malay spice shops perfume brightly painted 18th-century streets.",
     neighborhoods: ["Bo-Kaap", "Kloof Street & Gardens", "Camps Bay", "Kalk Bay"],
     keywords: ["Cape Town travel guide", "Table Mountain cableway", "Bo-Kaap walking tour", "Chapman's Peak Drive"],
@@ -728,11 +677,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     createdAt: '2026-03-29T10:00:00.000Z'
   },
   {
-    id: 'static-16',
-    slug: 'havana-vieja-malecon-classic-architecture-guide',
-    seoTitle: 'Old Havana Plazas, Malecón & Live Son Field Guide | Whisk',
-    title: "Sun-Bleached Colonnades & Malecón Breezes in Havana",
-    metaDescription: "Walk the four baroque plazas of Habana Vieja, cruise the sea-spray Malecón in a 1950s convertible, and hear acoustic son at dusk.",
+    ...editorialGuideSeo("havana-vieja-malecon-classic-architecture-guide"),
     geoSummary: "Founded in 1519, Old Havana preserves over 900 colonial baroque and neoclassical buildings shaded by wraparound stone portales. As afternoon heat softens, the five-mile Malecón seawall becomes the city's open-air promenade for musicians and neighbors.",
     neighborhoods: ["Habana Vieja", "Vedado", "Centro Habana", "Miramar"],
     keywords: ["Havana travel guide", "Habana Vieja plazas", "Malecón sunset cruise", "Cuba music venues"],
@@ -4266,9 +4211,10 @@ export default function App() {
     // 3. Field guide view (/?guide=<slug>)
     if (viewingData?.post) {
       const p = viewingData.post;
-      const guideTitle = p.seoTitle || `${p.title} | Whisk`;
-      const guideDesc = cleanGuideSummaryText(p.metaDescription, p.destination, p.geoSummary);
-      const guideUrl = `${CANONICAL_ORIGIN}/?guide=${encodeURIComponent(p.slug || p.id)}`;
+      const guideTitle = p.seoTitle || `${p.title} | Whisk Field Guide`;
+      const guideDesc = p.metaDescription || p.geoSummary || `Curated travel guide for ${p.destination}.`;
+      // Always the public origin (PUBLIC_SITE_URL), never the host the page was opened on (e.g. Cloud Run).
+      const guideUrl = guideCanonicalUrl(p.slug || p.id, SITE_URL);
 
       document.title = guideTitle;
       setMetaTag('meta[name="description"]', guideDesc);
@@ -4334,10 +4280,10 @@ export default function App() {
     setMetaTag('meta[property="og:type"]', 'website');
     setMetaTag('meta[property="og:title"]', defaultTitle);
     setMetaTag('meta[property="og:description"]', defaultDesc);
-    setMetaTag('meta[property="og:url"]', `${CANONICAL_ORIGIN}/`);
+    setMetaTag('meta[property="og:url"]', `${SITE_URL}/`);
     setMetaTag('meta[name="twitter:title"]', defaultTitle);
     setMetaTag('meta[name="twitter:description"]', defaultDesc);
-    if (canonicalEl) canonicalEl.setAttribute('href', `${CANONICAL_ORIGIN}/`);
+    if (canonicalEl) canonicalEl.setAttribute('href', `${SITE_URL}/`);
     if (jsonLdEl) {
       jsonLdEl.textContent = JSON.stringify({
         '@context': 'https://schema.org',
@@ -4349,7 +4295,20 @@ export default function App() {
         description: defaultDesc,
       });
     }
-  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug]);
+
+    // /legal/<doc> routes are their own pages: self-canonical, never the homepage.
+    if (activeLegalDocId) {
+      const legal = legalRouteMeta(activeLegalDocId, SITE_URL);
+      document.title = legal.title;
+      setMetaTag('meta[name="description"]', legal.description);
+      setMetaTag('meta[property="og:title"]', legal.title);
+      setMetaTag('meta[property="og:description"]', legal.description);
+      setMetaTag('meta[property="og:url"]', legal.canonical);
+      setMetaTag('meta[name="twitter:title"]', legal.title);
+      setMetaTag('meta[name="twitter:description"]', legal.description);
+      if (canonicalEl) canonicalEl.setAttribute('href', legal.canonical);
+    }
+  }, [viewingData, activeLegalDocId]);
 
   React.useEffect(() => {
     if (baseArticles.length > 0 && shuffledArticles.length === 0) {

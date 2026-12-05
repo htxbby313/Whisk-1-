@@ -33,5 +33,5 @@ This Policy is governed by **California** law, without prejudice to mandatory lo
 
 **Signed:**  
 **Coleman & Co. Holdings LLC, operator of Whisk**  
-privacy@whisk.travel  
+Billing & Operations  
 Date: November 17, 2026

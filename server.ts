@@ -40,6 +40,17 @@ import {
   getTripNotesForTrip,
   updatePackingItemStatus,
 } from './src/db/repository.ts';
+import { applySiteUrlToHtml,
+  applyRouteMetaToHtml,
+  buildRobotsTxt,
+  buildSitemapXml,
+  canonicalRedirectTarget,
+  guideKey,
+  resolveRouteMeta,
+  resolveSiteUrl,
+  type GuideSeoSource,
+} from './src/seo/routeMeta.ts';
+import { EDITORIAL_GUIDE_SEO } from './src/seo/editorialGuides.ts';
 
 dotenv.config();
 
@@ -133,6 +144,33 @@ app.use(
 // Trust the single reverse-proxy hop (Cloud Run / preview proxy) so rate limiting
 // resolves real client IPs accurately without allowing header spoofing.
 app.set('trust proxy', 1);
+
+// Public origin for canonicals, sitemap and alias redirects. Deliberately not APP_URL or the
+// request host: live robots.txt was advertising the Cloud Run URL's sitemap.
+const PUBLIC_SITE_URL = resolveSiteUrl(process.env.PUBLIC_SITE_URL);
+
+// Send www.whisk.travel (and, once verified, the *.run.app URL) to the canonical host with a 301,
+// keeping path and query. API calls and the /live socket are untouched.
+// Cloud Run alias redirect is opt-in (CANONICAL_REDIRECT_RUN_APP=true) until it is confirmed that
+// requests for whisk.travel don't reach the app with a *.run.app Host and no X-Forwarded-Host.
+const REDIRECT_RUN_APP = /^(1|true|yes|on)$/i.test(process.env.CANONICAL_REDIRECT_RUN_APP || '');
+if (process.env.NODE_ENV === 'production') {
+  app.use((req, res, next) => {
+    const target = canonicalRedirectTarget(
+      {
+        method: req.method,
+        path: req.path,
+        originalUrl: req.originalUrl,
+        host: req.get('host'),
+        forwardedHost: req.get('x-forwarded-host'),
+      },
+      PUBLIC_SITE_URL,
+      { redirectRunApp: REDIRECT_RUN_APP }
+    );
+    if (target) return res.redirect(301, target);
+    next();
+  });
+}
 
 // --- Stripe Payments & Subscription Store ---
 type PassportPlanKey = 'Single' | 'Monthly' | 'Annual';
@@ -3591,29 +3629,6 @@ STRICT RULES:
   }
 });
 
-const generatedGuideSlugs = new Set<string>([
-  'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape',
-  'queenstown-central-otago-new-zealand-guide',
-  'sydney-australia-field-guide',
-  'goa-india-10-day-luxury-travel-field-guide',
-  'paris-terracotta-bistros-eiffel-guide',
-  'santorini-oia-caldera-sunset-guide',
-  'swiss-alps-zermatt-matterhorn-guide',
-  'amalfi-coast-positano-cliffside-guide',
-  'marrakech-medina-saffron-courtyard-guide',
-  'tokyo-asakusa-espresso-night-guide',
-  'rome-trastevere-colosseum-golden-hour-guide',
-  'machu-picchu-sacred-valley-cloud-forest-guide',
-  'mount-fuji-kawaguchiko-chureito-pagoda-guide',
-  'barcelona-gothic-quarter-gaudi-mosaic-guide',
-  'bali-ubud-highland-temples-rice-terraces-guide',
-  'iceland-kirkjufell-snaefellsnes-northern-lights-guide',
-  'cappadocia-goreme-balloon-valleys-cave-guide',
-  'banff-moraine-lake-canadian-rockies-guide',
-  'cape-town-bo-kaap-table-mountain-coastal-guide',
-  'havana-vieja-malecon-classic-architecture-guide',
-]);
-
 function extractCentroidCoordinates(itinerary: any): { latitude: number; longitude: number } | undefined {
   const coords: Array<{ lat: number; lng: number }> = [];
   for (const day of itinerary?.days || []) {
@@ -3773,7 +3788,6 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
 
   const buildFallbackGuide = () => {
     const fallbackSlug = toSeoSlug(`${cityOnly}-local-field-guide`);
-    generatedGuideSlugs.add(fallbackSlug);
     const bulletLines =
       spotItems.length > 0
         ? spotItems.map((s) => `* **${s.name}:** A signature ${cityOnly} ${s.type} stop worth pacing into your route.`).join('\n')
@@ -3931,7 +3945,6 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
     }
 
     const finalSlug = toSeoSlug(parsed.slug || parsed.title || destName);
-    generatedGuideSlugs.add(finalSlug);
 
     res.json({
       ...fallback,
@@ -5219,302 +5232,81 @@ server.on('upgrade', (request, socket, head) => {
   socket.destroy();
 });
 
-// Organic SEO Crawler Endpoints & Per-Route Canonical Metadata
-const PRODUCTION_DOMAIN = 'https://whisk.travel';
+// Organic SEO Crawler Endpoints
+// Public guides = built-in editorial guides + guides published to Firestore (isPublished == true).
+// Generated-but-unpublished guides and private trips never enter the sitemap.
+const PUBLISHED_GUIDES_TTL_MS = 10 * 60 * 1000;
+const PUBLISHED_GUIDES_RETRY_MS = 60 * 1000;
+let publishedGuidesCache: { guides: GuideSeoSource[]; expiresAt: number } | null = null;
 
-interface GuideMetaEntry {
-  slug: string;
-  id?: string;
-  title: string;
-  description: string;
-  destination: string;
-}
-
-const KNOWN_GUIDE_META: Record<string, GuideMetaEntry> = {
-  'sydney-australia-field-guide': {
-    slug: 'sydney-australia-field-guide',
-    title: 'Sydney Field Guide: Neighborhoods, Dining & Walks | Whisk',
-    description:
-      'Explore Sydney neighborhoods from Circular Quay and The Rocks to Surry Hills, harbor ferries, coastal walks, and local dining picks on Whisk.',
-    destination: 'Sydney, Australia',
-  },
-  'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape': {
-    slug: 'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape',
-    title: 'Queenstown 6-Day Alpine & Adventure Field Guide | Whisk',
-    description:
-      'Plan a six-day Queenstown alpine escape with Lake Wakatipu walks, Remarkables overlooks, Arrowtown stops, and practical local timing tips.',
-    destination: 'Queenstown, New Zealand',
-  },
-  'queenstown-central-otago-new-zealand-guide': {
-    slug: 'queenstown-central-otago-new-zealand-guide',
-    title: 'Queenstown & Central Otago Field Guide | Whisk',
-    description:
-      'Discover Queenstown and Central Otago lakeside trails, Gibbston Valley vineyards, historic Arrowtown lanes, and local dining favorites.',
-    destination: 'Queenstown & Central Otago, New Zealand',
-  },
-  'goa-india-10-day-luxury-travel-field-guide': {
-    slug: 'goa-india-10-day-luxury-travel-field-guide',
-    title: 'Goa 10-Day Coastal & Heritage Field Guide | Whisk',
-    description:
-      'Discover North and South Goa beaches, Fontainhas Latin Quarter heritage walks, spice estates, and relaxed coastal dining spots.',
-    destination: 'Goa, India',
-  },
-  'paris-terracotta-bistros-eiffel-guide': {
-    slug: 'paris-terracotta-bistros-eiffel-guide',
-    title: 'Paris Field Guide: Left Bank Cafés & Walks | Whisk',
-    description:
-      'Golden café terraces, side-street patisseries, and timeless Left Bank walks at sunset across Saint-Germain and Rue Cler.',
-    destination: 'Paris, France',
-  },
-  'tokyo-asakusa-espresso-night-guide': {
-    slug: 'tokyo-asakusa-espresso-night-guide',
-    title: 'Tokyo Field Guide: Asakusa Lanterns & Coffee Bars | Whisk',
-    description:
-      'Wander glowing shrines in Asakusa at dusk before crossing the Sumida River into Kiyosumi-Shirakawa third-wave coffee bars.',
-    destination: 'Tokyo, Japan',
-  },
-  'amalfi-coast-positano-cliffside-guide': {
-    slug: 'amalfi-coast-positano-cliffside-guide',
-    title: 'Amalfi Coast Field Guide: Positano, Ferries & Ravello | Whisk',
-    description:
-      'Navigate Positano steps, Amalfi ferries, and Ravello clifftop gardens seamlessly without getting stuck in coastal highway traffic.',
-    destination: 'Amalfi Coast, Italy',
-  },
-  'santorini-oia-caldera-sunset-guide': {
-    slug: 'santorini-oia-caldera-sunset-guide',
-    title: 'Santorini Field Guide: Oia Rim Trail & Pyrgos | Whisk',
-    description:
-      'Walk the dramatic Oia-to-Fira rim trail, swim volcanic coves below Pyrgos, and find serene Aegean tavernas away from sunset bottlenecks.',
-    destination: 'Santorini, Greece',
-  },
-  'marrakech-medina-saffron-courtyard-guide': {
-    slug: 'marrakech-medina-saffron-courtyard-guide',
-    title: 'Marrakech Field Guide: Medina Riads & Artisan Souks | Whisk',
-    description:
-      'Cool emerald riad courtyards, artisan brass souks, Atlas rooftop mint tea, and calm morning walks inside the Marrakech Medina.',
-    destination: 'Marrakech, Morocco',
-  },
-  'swiss-alps-zermatt-matterhorn-guide': {
-    slug: 'swiss-alps-zermatt-matterhorn-guide',
-    title: 'Zermatt & Swiss Alps Field Guide | Whisk',
-    description:
-      'Car-free Zermatt village lanes, Gornergrat panoramic trains, mirror-still glacial lakes, and wood-fired alpine fondue chalets.',
-    destination: 'Zermatt, Switzerland',
-  },
-};
-
-let cachedFirestoreGuidesMeta: { items: GuideMetaEntry[]; expiresAt: number } | null = null;
-
-async function getPublishedGuidesMeta(): Promise<GuideMetaEntry[]> {
-  if (cachedFirestoreGuidesMeta && Date.now() < cachedFirestoreGuidesMeta.expiresAt) {
-    return cachedFirestoreGuidesMeta.items;
+async function loadPublishedGuides(): Promise<GuideSeoSource[]> {
+  if (publishedGuidesCache && publishedGuidesCache.expiresAt > Date.now()) {
+    return publishedGuidesCache.guides;
   }
-  const items: GuideMetaEntry[] = [];
   try {
-    const snap = await adminDb
+    const query = adminDb
       .collection('publishedGuides')
       .where('isPublished', '==', true)
-      .limit(100)
+      .select('slug', 'title', 'seoTitle', 'metaDescription', 'geoSummary', 'destination')
       .get();
-    snap.forEach((docSnap) => {
-      const data = docSnap.data() || {};
-      const slug = typeof data.slug === 'string' && data.slug.trim() ? data.slug.trim() : docSnap.id;
-      const dest = typeof data.destination === 'string' && data.destination.trim() ? data.destination.trim() : 'Destination';
-      const rawTitle = typeof data.seoTitle === 'string' && data.seoTitle.trim()
-        ? data.seoTitle.trim()
-        : typeof data.title === 'string' && data.title.trim()
-        ? `${data.title.trim()} | Whisk`
-        : `${dest} Field Guide | Whisk`;
-      let rawDesc = typeof data.metaDescription === 'string' ? data.metaDescription.trim() : '';
-      if (!rawDesc || /\bwit$/i.test(rawDesc) || (rawDesc.length >= 145 && !/[.!?…]$/.test(rawDesc))) {
-        rawDesc = KNOWN_GUIDE_META[slug]?.description || `Explore ${dest} neighborhoods, dining suggestions, and practical local travel notes on Whisk.`;
-      }
-      items.push({
-        slug,
-        id: docSnap.id,
-        title: rawTitle,
-        description: rawDesc,
-        destination: dest,
-      });
-    });
-  } catch {
-    // Graceful fallback when Firestore Admin is unavailable locally
+    // The query may still reject after the timeout wins; keep that from becoming an unhandled rejection.
+    query.catch(() => undefined);
+    const snap = await Promise.race([
+      query,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 3000)),
+    ]);
+    const guides = snap.docs
+      .map((d) => {
+        const data = d.data() || {};
+        return {
+          id: d.id,
+          slug: typeof data.slug === 'string' ? data.slug : undefined,
+          title: typeof data.title === 'string' ? data.title : '',
+          seoTitle: typeof data.seoTitle === 'string' ? data.seoTitle : undefined,
+          metaDescription: typeof data.metaDescription === 'string' ? data.metaDescription : undefined,
+          geoSummary: typeof data.geoSummary === 'string' ? data.geoSummary : undefined,
+          destination: typeof data.destination === 'string' ? data.destination : undefined,
+        } as GuideSeoSource;
+      })
+      .filter((g) => g.title && guideKey(g));
+    publishedGuidesCache = { guides, expiresAt: Date.now() + PUBLISHED_GUIDES_TTL_MS };
+    return guides;
+  } catch (err: any) {
+    console.warn('Published guides unavailable for sitemap/meta; using editorial guides only:', err?.message || err);
+    const stale = publishedGuidesCache?.guides || [];
+    publishedGuidesCache = { guides: stale, expiresAt: Date.now() + PUBLISHED_GUIDES_RETRY_MS };
+    return stale;
   }
-  cachedFirestoreGuidesMeta = { items, expiresAt: Date.now() + 5 * 60 * 1000 };
-  return items;
 }
 
-function escapeHtmlAttr(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+async function loadPublicGuides(): Promise<GuideSeoSource[]> {
+  const published = await loadPublishedGuides();
+  return [...published, ...EDITORIAL_GUIDE_SEO];
 }
 
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
-
-async function resolveRouteMetadata(req: express.Request): Promise<{
-  title: string;
-  description: string;
-  canonicalUrl: string;
-  ogType: 'website' | 'article';
-}> {
-  const pathname = (req.path || '/').replace(/\/+$/, '') || '/';
-
-  // 1. Legal document routes (/legal/:docId)
-  const legalMatch = pathname.match(/^\/legal\/([a-z-]+)$/i);
-  if (legalMatch) {
-    const docId = legalMatch[1].toLowerCase();
-    const legalDoc = PUBLIC_LEGAL_DOCS.find((d) => d.id === docId);
-    if (legalDoc) {
-      return {
-        title: `${legalDoc.title} | Whisk`,
-        description: legalDoc.description,
-        canonicalUrl: `${PRODUCTION_DOMAIN}${legalDoc.publicPath}`,
-        ogType: 'website',
-      };
-    }
-  }
-
-  // 2. Public sample preview route (/preview/sydney or /preview/:slug)
-  const previewMatch = pathname.match(/^\/preview(?:\/([a-z0-9-]+))?$/i);
-  if (previewMatch) {
-    const slug = (previewMatch[1] || 'sydney').toLowerCase();
-    return {
-      title: 'A Day in Sydney — Free Sample Itinerary | Whisk',
-      description:
-        'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.',
-      canonicalUrl: `${PRODUCTION_DOMAIN}/preview/${encodeURIComponent(slug)}`,
-      ogType: 'article',
-    };
-  }
-
-  // 3. Field guide query deep-links (/?guide=<slug>)
-  const guideParam = typeof req.query.guide === 'string' ? req.query.guide.trim() : '';
-  if (guideParam) {
-    const known = KNOWN_GUIDE_META[guideParam];
-    if (known) {
-      return {
-        title: known.title,
-        description: known.description,
-        canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(known.slug)}`,
-        ogType: 'article',
-      };
-    }
-    const firestoreGuides = await getPublishedGuidesMeta();
-    const matched = firestoreGuides.find((g) => g.slug === guideParam || g.id === guideParam);
-    if (matched) {
-      return {
-        title: matched.title,
-        description: matched.description,
-        canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(matched.slug)}`,
-        ogType: 'article',
-      };
-    }
-    const readable = guideParam
-      .replace(/^guide_[a-z0-9_]+$/i, 'Destination')
-      .replace(/-/g, ' ')
-      .replace(/\b\w/g, (ch) => ch.toUpperCase());
-    return {
-      title: `${readable} | Whisk`,
-      description: `Explore neighborhoods, dining ideas, and local walks with Whisk.`,
-      canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(guideParam)}`,
-      ogType: 'article',
-    };
-  }
-
-  return {
-    title: 'Whisk — Personalized Travel Itineraries & Local Guides',
-    description:
-      'Plan personalized day-by-day travel itineraries around your dates, budget, and pace, or explore free sample routes and local field guides with Whisk.',
-    canonicalUrl: `${PRODUCTION_DOMAIN}/`,
-    ogType: 'website',
-  };
-}
-
-function injectRouteMetadataHtml(
-  html: string,
-  meta: { title: string; description: string; canonicalUrl: string; ogType: 'website' | 'article' }
-): string {
-  const safeTitle = escapeHtmlAttr(meta.title);
-  const safeDesc = escapeHtmlAttr(meta.description);
-  const safeCanonical = escapeHtmlAttr(meta.canonicalUrl);
-  const safeOgType = escapeHtmlAttr(meta.ogType);
-
-  return html
-    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
-    .replace(
-      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
-      `<meta name="description" content="${safeDesc}">`
-    )
-    .replace(
-      /<meta\s+property="og:type"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:type" content="${safeOgType}" />`
-    )
-    .replace(
-      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:url" content="${safeCanonical}" />`
-    )
-    .replace(
-      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:title" content="${safeTitle}" />`
-    )
-    .replace(
-      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-      `<meta property="og:description" content="${safeDesc}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
-      `<meta name="twitter:title" content="${safeTitle}" />`
-    )
-    .replace(
-      /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
-      `<meta name="twitter:description" content="${safeDesc}" />`
-    )
-    .replace(
-      /<link\s+id="whisk-canonical"\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
-      `<link id="whisk-canonical" rel="canonical" href="${safeCanonical}" />`
-    );
+function findGuideIn(guides: GuideSeoSource[]) {
+  return (key: string) => guides.find((g) => g.slug === key || g.id === key);
 }
 
 app.get('/robots.txt', (_req, res) => {
-  res
-    .type('text/plain; charset=utf-8')
-    .send(`User-agent: *\nAllow: /\n\nSitemap: ${PRODUCTION_DOMAIN}/sitemap.xml\n`);
+  res.type('text/plain').send(buildRobotsTxt(PUBLIC_SITE_URL));
 });
 
 app.get('/sitemap.xml', async (_req, res) => {
-  const slugSet = new Set<string>(generatedGuideSlugs);
-  const firestoreGuides = await getPublishedGuidesMeta();
-  for (const g of firestoreGuides) {
-    if (g.slug && !g.slug.startsWith('guide_')) {
-      slugSet.add(g.slug);
-    }
-  }
-
-  const urls = [
-    `  <url><loc>${PRODUCTION_DOMAIN}/</loc></url>`,
-    `  <url><loc>${PRODUCTION_DOMAIN}/preview/sydney</loc></url>`,
-    ...PUBLIC_LEGAL_DOCS.map(
-      (docEntry) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}${docEntry.publicPath}`)}</loc></url>`
-    ),
-    ...Array.from(slugSet).map(
-      (slug) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(slug)}`)}</loc></url>`
-    ),
-  ].join('\n');
-
-  res
-    .type('application/xml; charset=utf-8')
-    .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`);
+  const guides = await loadPublicGuides();
+  res.type('application/xml').send(buildSitemapXml(guides.map(guideKey), PUBLIC_SITE_URL));
 });
+
+// First-response HTML carries the route's own title, description and canonical, so crawlers and
+// link previews that don't run JavaScript stop seeing the homepage's tags on guides and legal pages.
+async function renderIndexHtml(html: string, req: express.Request): Promise<string> {
+  const search = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+  const needsGuides = req.path === '/' && new URLSearchParams(search).has('guide');
+  const guides = needsGuides ? await loadPublicGuides() : [];
+  const meta = resolveRouteMeta(req.path, search, findGuideIn(guides), PUBLIC_SITE_URL);
+  const sited = applySiteUrlToHtml(html, PUBLIC_SITE_URL);
+  return meta ? applyRouteMetaToHtml(sited, meta) : sited;
+}
 
 // Mount Vite in dev, static files in production
 async function startServer() {
@@ -5560,21 +5352,15 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    const distIndexPath = path.join(distPath, 'index.html');
-    const cachedDistIndexHtml = fs.existsSync(distIndexPath)
-      ? fs.readFileSync(distIndexPath, 'utf-8')
-      : null;
-
+    const indexHtml = fs.readFileSync(path.join(distPath, 'index.html'), 'utf-8');
+    // index: false so "/" (and "/?guide=...") goes through renderIndexHtml below.
     app.use(express.static(distPath, { index: false }));
     app.use(async (req, res, next) => {
-      if (req.method !== 'GET' || req.path.startsWith('/api/')) {
+      if ((req.method !== 'GET' && req.method !== 'HEAD') || req.path.startsWith('/api/')) {
         return next();
       }
       try {
-        const template = cachedDistIndexHtml || fs.readFileSync(distIndexPath, 'utf-8');
-        const meta = await resolveRouteMetadata(req);
-        const html = injectRouteMetadataHtml(template, meta);
-        res.status(200).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(html);
+        res.type('html').send(await renderIndexHtml(indexHtml, req));
       } catch (err) {
         next(err);
       }

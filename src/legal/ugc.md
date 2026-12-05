@@ -31,5 +31,5 @@ This Policy is governed by **California** and U.S. federal law (including 17 U.S
 
 **Signed:**  
 **Coleman & Co. Holdings LLC, operator of Whisk**  
-privacy@whisk.travel  
+Trust & Safety Office  
 Date: November 17, 2026

@@ -137,5 +137,5 @@ Direct, transparent affiliate integrations with leading global travel providersâ
 ---
 
 <div align="center">
-  <sub>&copy; 2026 Coleman & Co Holdings LLC dba Whisk. All Rights Reserved. Built for modern travelers who value time over tourist lines.</sub>
+  <sub>&copy; 2026 Coleman & Co. Holdings LLC dba Whisk. All Rights Reserved. Built for modern travelers who value time over tourist lines.</sub>
 </div>

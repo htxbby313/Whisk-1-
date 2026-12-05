@@ -30,5 +30,5 @@ This Cookie Policy is governed by **California** law, without limiting mandatory
 
 **Signed:**  
 **Coleman & Co. Holdings LLC, operator of Whisk**  
-privacy@whisk.travel  
+Privacy Office  
 Date: November 17, 2026
