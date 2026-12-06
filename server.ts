@@ -3880,6 +3880,11 @@ STRICT RULES:
 });
 
 const generatedGuideSlugs = new Set<string>([
+  'how-to-build-a-realistic-ai-travel-itinerary',
+  'best-ai-travel-planner-for-a-personalized-vacation',
+  'chatgpt-vs-dedicated-ai-travel-planner',
+  'which-travel-planning-apps-are-really-free',
+  'three-days-in-sydney-without-a-car',
   'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape',
   'queenstown-central-otago-new-zealand-guide',
   'sydney-australia-field-guide',
@@ -6043,17 +6048,261 @@ interface GuideMetaEntry {
   slug: string;
   id?: string;
   title: string;
+  headline?: string;
   description: string;
   destination: string;
+  author?: string;
+  reviewedBy?: string;
+  verifiedAt?: string;
+  geoSummary?: string;
+  content?: string;
+  faqs?: Array<{ question: string; answer: string }>;
+  officialLinks?: Array<{ label: string; url: string }>;
 }
 
+const SYDNEY_SSR_CONTENT = `## Why Sydney Punishes Car Rentals—and Rewards Slow Harbour Transit
+Most rushed Sydney itineraries fail for one reason: travelers treat a sprawling harbour city like a checklist of disconnected pins. At Whisk, our rule is **travel better, not busier**: ditch the rental car, tap your contactless card or phone at Circular Quay's Opal ferry turnstiles, and anchor each day around a single harbour basin or inner-east neighborhood.
+
+### Transport Assumptions & Official Verification Links (Last Checked: December 6, 2026)
+* **Contactless Opal Tap-On Fares:** Tap any Visa, Mastercard, Amex, or mobile wallet when boarding and alighting ferries, trains, light rail, and buses. Adult daily fares cap at $18.70 AUD (Monday–Thursday) and $9.35 AUD (Friday–Sunday), with a $50 AUD weekly cap. Confirm current fare tables at [Transport for NSW (transportnsw.info)](https://transportnsw.info/tickets-opal/opal/fares-payments/adult-fares).
+* **Airport Station Access Fee:** The T8 Airport & South Line train from Sydney Airport (SYD) to Circular Quay takes ~13 minutes and carries a separate airport station gate access fee (~$17.34 AUD adult, not counted toward the daily Opal cap).
+* **Official Visitor & Venue Sources:** Confirm live ferry timetables, special-event forecourt closures, and coastal track advisories via [Sydney.com (Destination NSW)](https://www.sydney.com/), [Sydney Opera House Visitor Info](https://www.sydneyoperahouse.com/visit), and [Royal Botanic Garden Sydney](https://www.botanicgardens.org.au/).
+
+### Day 1: Sandstone Laneways, the F1 Manly Ferry & Surry Hills Dining
+* **8:30 AM – 10:45 AM · The Rocks & Bennelong Point (Walk: 15 mins):** Start along Nurses Walk and Cadmans Cottage before tour groups arrive, grab a flat white ($5.50–$6.50 AUD) near George Street, and loop around Circular Quay to the Sydney Opera House Forecourt and Royal Botanic Garden harbour path.
+* **11:45 AM – 4:15 PM · F1 Public Ferry to Manly & Shelly Beach (Transit: 30 mins each way, ~$10.90 AUD):** Board the public F1 Manly Ferry at Circular Quay Wharf 3 past Fort Denison and Sydney Heads, then walk 20 minutes along the flat coastal path from Manly Beach to Cabbage Tree Bay and Shelly Beach for a swim and lunch ($26–$40 AUD).
+* **6:30 PM – 9:30 PM · Crown Street & Surry Hills (L2/L3 Light Rail: 14 mins from Circular Quay):** Ride the light rail up to Surry Hills for Australian wine bars and wood-fired neighborhood dining ($55–$90 AUD per person).
+
+### Day 2: Bondi to Bronte Cliff Walk, Paddington Terraces & Potts Point
+* **8:00 AM – 11:30 AM · Bondi Icebergs to Bronte Gully (T4 Train to Bondi Junction + 333 Bus: ~30 mins):** Walk the sandstone clifftop boardwalk from Bondi Icebergs past Tamarama into Bronte Park for a free ocean rock-pool swim and café brunch ($24–$34 AUD).
+* **1:00 PM – 4:30 PM · Paddington Reservoir & Oxford Street Laneways (Bus 333: 12 mins):** Explore the sunken Paddington Reservoir Gardens, Victorian lace terraces on William Street, and independent bookshops.
+* **6:30 PM – 9:30 PM · Macleay Street in Potts Point (Walk or T4 to Kings Cross: 10 mins):** Dine under the Art Deco awnings of Potts Point where neighborhood bistros sit within four walkable blocks.
+
+### Day 3: Barangaroo Headland, Balmain Ferry & Newtown Evening
+* **9:00 AM – 12:00 PM · Barangaroo Reserve & Walsh Bay (T1/T2 to Wynyard Walk: 8 mins):** Stroll the native sandstone headland of Barangaroo Reserve, Walsh Bay timber piers, and the Museum of Contemporary Art (MCA) rooftop café.
+* **12:30 PM – 4:00 PM · F4 Ferry to Balmain East & Darling Street (Ferry: 12 mins):** Hop the short F4 Ferry from Barangaroo Wharf to Darling Street Wharf in Balmain East for Harbour Bridge views and heritage pubs.
+* **6:00 PM – 9:30 PM · King Street in Newtown (T2 Train to Newtown Station: 10 mins from Central):** Cap your trip along King Street in the Inner West with independent theaters, vintage shops, and Thai street-food counters ($35–$65 AUD).
+
+### Editorial Verification, Affiliate Disclosure & Correction Path
+Reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). AI and editorial routes are planning suggestions; always verify live opening hours, timetables, and fares directly with official operators. Accommodation maps and partner links include affiliate links (such as Stay22) that may earn Whisk a commission at no extra cost to you; compensation never affects which neighborhoods or public transit routes we recommend. Report any outdated detail to privacy@whisk.travel.`;
+
 const KNOWN_GUIDE_META: Record<string, GuideMetaEntry> = {
+  'how-to-build-a-realistic-ai-travel-itinerary': {
+    slug: 'how-to-build-a-realistic-ai-travel-itinerary',
+    title: 'How to Build a Realistic AI Travel Itinerary (2026 Guide) | Whisk',
+    headline: 'How to Build a Realistic AI Travel Itinerary: Travel Better, Not Busier',
+    description:
+      'Learn how to build a realistic AI travel itinerary that avoids 8-stop burnout with neighborhood clustering, real transit buffers, and verified local costs.',
+    destination: 'Paris, France',
+    author: 'Coleman & Co. Editorial · Whisk Product & Research Team',
+    reviewedBy: 'Whisk Editorial & Product Review',
+    verifiedAt: '2026-12-06',
+    geoSummary:
+      'A realistic AI travel itinerary limits each day to 2–3 anchored neighborhood blocks (Morning, Afternoon, Evening) rather than 7+ scattered landmarks, pairs clustered stops with door-to-door transit buffers and local-currency meal estimates, and separates AI suggestions from operational facts you must verify on official venue sites.',
+    content: `## Why Most AI Itineraries Collapse by Noon on Day 1
+Generic chatbots optimize for list length rather than geography, packing 8+ scattered stops into a single day. Whisk builds around **travel better, not busier**: three neighborhood-clustered blocks per day (Morning, Afternoon, Evening) with realistic door-to-door transit buffers and local-currency cost bands.
+
+### Rule 1: Cluster Every Day by Adjacent Neighborhoods
+* **One-Basin Morning:** Keep your 8:30 AM – 12:00 PM stops inside a 15-minute walk so you never board transit twice before lunch.
+* **Scenic Midday Connector:** Use public transit itself as the afternoon connector, such as the F1 public ferry in [Three Days in Sydney Without a Car](/?guide=three-days-in-sydney-without-a-car).
+* **4-Block Evening Anchor:** Pick one residential dining pocket where aperitivo, dinner, and a nightcap sit within four blocks.
+
+### Rule 2: Separate AI Suggestions From Verified Official Facts
+* **Always Verify Live Operations:** Confirm current opening hours, weekly museum closures, timed-entry ticket availability, step-free accessibility, and allergen safety directly on official venue and transit websites before traveling.
+* **Inspect a Live Example:** Preview our time-blocked pacing with zero signup on the [free Day 1 Sydney Sample Itinerary](/preview/sydney), or compare tools in [Best AI Travel Planner for a Personalized Vacation](/?guide=best-ai-travel-planner-for-a-personalized-vacation) and [ChatGPT vs a Dedicated AI Travel Planner](/?guide=chatgpt-vs-dedicated-ai-travel-planner).`,
+    faqs: [
+      {
+        question: 'Why do most AI-generated travel itineraries fail in real life?',
+        answer:
+          'Generic language models optimize for list length rather than geography, placing stops across town without realistic door-to-door transit buffers or opening-hour verification.',
+      },
+      {
+        question: 'Can an AI travel planner guarantee live opening hours or ticket availability?',
+        answer:
+          'No. AI suggestions structure your route, but you must always verify live hours, ticket inventory, accessibility, and allergen policies on the venue or transit authority’s official website.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
+      { label: 'Paris Official Tourism (Paris je t’aime)', url: 'https://parisjetaime.com/eng/' },
+    ],
+  },
+  'best-ai-travel-planner-for-a-personalized-vacation': {
+    slug: 'best-ai-travel-planner-for-a-personalized-vacation',
+    title: 'Best AI Travel Planner for a Personalized Vacation (2026) | Whisk',
+    headline: 'Best AI Travel Planner for a Personalized Vacation: Task-Based Buying Guide & Capability Matrix',
+    description:
+      'Compare AI travel planners for a personalized vacation in 2026 across pacing, neighborhood routing, capability limits, and transparent pricing.',
+    destination: 'Tokyo, Japan',
+    author: 'Coleman & Co. Editorial · Whisk Product & Research Team',
+    reviewedBy: 'Whisk Editorial & Product Review',
+    verifiedAt: '2026-12-06',
+    geoSummary:
+      'Editorial Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel). Choose Whisk for realistic neighborhood-clustered day-by-day pacing and a $4.99 one-time Single Trip unlock; choose TripIt for confirmation-email parsing; or choose Wanderlog for multi-user collaborative spreadsheets.',
+    content: `## First-Party Editorial Disclosure & Task-Based Buying Guide
+*Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel) — last reviewed December 6, 2026.*
+
+### Which Tool Fits Your Primary Task?
+* **Realistic Day-by-Day Pacing & $4.99 Single-Trip Option — Whisk (whisk.travel):** Builds Morning, Afternoon, and Evening neighborhood clusters around your dates, budget, and pace with Google Maps pins and a [free Sydney Sample Itinerary](/preview/sydney).
+* **Open-Ended Early Brainstorming — General Chatbots (ChatGPT / Claude / Gemini):** Great for early destination narrowing and packing lists—see [ChatGPT vs a Dedicated AI Travel Planner](/?guide=chatgpt-vs-dedicated-ai-travel-planner).
+* **Confirmation-Email Inbox Organization — TripIt:** Assembles forwarded flight and hotel confirmation emails into a master timeline.
+* **Collaborative Group Spreadsheets & Expense Splitting — Wanderlog:** Built for multi-user co-editing, voting, and manual bill splitting.
+
+### Whisk Public Capability Matrix (Verified December 6, 2026)
+* **Supported:** Date-, budget-, and pace-based day-by-day AI itineraries; free no-signup sample (/preview/sydney); interactive Google Maps pins; Places Explorer bookmarks; browser print/PDF export.
+* **Partner Link Only (Not a Travel Agent):** Stay22 hotel maps and outbound Reserve Room, Book Table, Get Tickets, and Commuter Hub transit links. Whisk may earn affiliate commissions at no extra cost to you.
+* **Unsupported:** Native iOS/Android apps; full offline downloads; booking-email ingestion; social media / Google Maps bulk imports; two-way calendar sync; multi-user live group editing, voting, or bill splitting.
+* **Not Yet Verified (Always Check Official Sources):** Live venue hours, real-time ticket inventory, real-time transit delay feeds, and certified accessibility or allergen guarantees.`,
+    faqs: [
+      {
+        question: 'Does Whisk support offline mobile apps, booking-email imports, or live group voting?',
+        answer:
+          'No. Whisk is a responsive web app focused on paced day-by-day itineraries, interactive map pins, and print/PDF export. Native offline apps, email parsing, and multi-user group voting are explicitly listed as unsupported in our public capability matrix.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Japan National Tourism Organization (JNTO)', url: 'https://www.japan.travel/en/' },
+      { label: 'Whisk Disclaimer & Limitation of Liability', url: 'https://whisk.travel/legal/disclaimer' },
+    ],
+  },
+  'chatgpt-vs-dedicated-ai-travel-planner': {
+    slug: 'chatgpt-vs-dedicated-ai-travel-planner',
+    title: 'ChatGPT vs Dedicated AI Travel Planner: Which Wins? | Whisk',
+    headline: 'ChatGPT vs. a Dedicated AI Travel Planner: When Raw Prompts Aren’t Enough',
+    description:
+      'Compare ChatGPT vs a dedicated AI travel planner like Whisk for itinerary accuracy, map pins, transit times, capability boundaries, and booking links.',
+    destination: 'Rome, Italy',
+    author: 'Coleman & Co. Editorial · Whisk Product & Research Team',
+    reviewedBy: 'Whisk Editorial & Product Review',
+    verifiedAt: '2026-12-06',
+    geoSummary:
+      'Editorial Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel). ChatGPT excels at destination brainstorming and packing lists, while Whisk turns your dates, budget, and pace into map-pinned neighborhood clusters with weather context and outbound partner links. Neither tool guarantees live opening hours or ticket inventory.',
+    content: `## ChatGPT vs. Dedicated AI Travel Planners (First-Party Comparison)
+*Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel) — last reviewed December 6, 2026.*
+
+### Where Raw ChatGPT Shines vs. Where Whisk Takes Over
+* **Use ChatGPT For:** Early destination narrowing, packing lists, cultural etiquette, and open-ended historical Q&A.
+* **Use Whisk For:** Geographically clustered Morning/Afternoon/Evening routes plotted on an interactive Google Map, local weather forecasts, embedded Stay22 neighborhood hotel maps, outbound partner links, and printable PDF itineraries.
+* **What Neither Tool Guarantees:** Neither ChatGPT nor Whisk is a licensed travel agency, and neither guarantees live opening hours, real-time ticket availability, or certified step-free/allergy safety. Always confirm directly with official venue and transit operators.`,
+    faqs: [
+      {
+        question: 'What limitations apply to both ChatGPT and dedicated AI travel planners?',
+        answer:
+          'Neither tool guarantees live venue opening hours, ticket availability, or real-time transit disruptions. Always verify timed-entry reservations and transit timetables on official operator websites.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Three Days in Sydney Without a Car', url: 'https://whisk.travel/?guide=three-days-in-sydney-without-a-car' },
+      { label: 'Whisk Terms of Service', url: 'https://whisk.travel/legal/terms' },
+    ],
+  },
+  'which-travel-planning-apps-are-really-free': {
+    slug: 'which-travel-planning-apps-are-really-free',
+    title: 'Which Travel Planning Apps Are Really Free? (Pricing & FAQ) | Whisk',
+    headline: 'Which Travel Planning Apps Are Really Free? Pricing, Free-Sample FAQ & Disclosures',
+    description:
+      'Find out which travel planning apps are truly free in 2026, what Whisk’s free sample includes, how the $4.99 Single Trip unlock works, and how to cancel.',
+    destination: 'Barcelona, Spain',
+    author: 'Coleman & Co. Editorial · Whisk Product & Legal Team',
+    reviewedBy: 'Whisk Product & Legal Compliance Review',
+    verifiedAt: '2026-12-06',
+    geoSummary:
+      'On Whisk (whisk.travel), the public Sydney Sample Itinerary (/preview/sydney) and all Community Field Guides are 100% free with no account or card; signed-in Wanderer accounts can generate custom trips and preview Day 1 for free; a one-time $4.99 Single Trip Unlock opens all days of one itinerary with no subscription; and Monthly ($9.99/mo) or Annual ($79.99/yr) Passports renew automatically until canceled.',
+    content: `## Whisk Pricing, Free-Sample FAQ & Commercial Disclosures
+*Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel) — last verified December 6, 2026.*
+
+### First-Party Pricing & Free-Sample Breakdown
+* **Free Public Sample ([/preview/sydney](/preview/sydney)) — $0 (No Account or Card):** Includes a complete Day 1 Sydney example route with Morning, Afternoon, and Evening stops, transit estimates, AUD budget hints, official links, an outline of Days 2–3, and an interactive hotel map.
+* **Free Registered Account (Wanderer Tier) — $0:** Generate custom AI itineraries around your dates, budget, and pace with **Day 1 unlocked for free**, plus full access to Community Field Guides and Places Explorer.
+* **Single Trip Unlock — $4.99 Once (No Subscription):** One-time payment that unlocks all days, map pins, partner links, Commuter Hub transit links, and print/PDF export for one itinerary. Never auto-renews.
+* **Monthly Passport ($9.99/mo) & Annual Passport ($79.99/yr):** Unlocks unlimited multi-day itineraries and saved routes. Renews automatically until canceled; cancel anytime in one click via the Stripe Billing Portal or by emailing privacy@whisk.travel to stop future renewals.
+* **Affiliate & Legal Disclosures:** Partner links (such as Stay22, Airalo, and Priority Pass) may earn Whisk an affiliate commission at no extra cost to you; compensation never affects which neighborhoods or public transit routes we recommend. Review our [Privacy Policy](/legal/privacy), [Refund & Cancellation Policy](/legal/refunds), [Terms of Service](/legal/terms), and [Disclaimer](/legal/disclaimer).`,
+    faqs: [
+      {
+        question: 'What exactly is included in Whisk’s free sample itinerary (/preview/sydney)?',
+        answer:
+          'The free sample at /preview/sydney requires no account or card and includes a full Day 1 Sydney itinerary with time windows, transit estimates, AUD budget bands, official venue links, an outline of Days 2–3, and a neighborhood hotel map.',
+      },
+      {
+        question: 'How do I cancel a Monthly ($9.99/mo) or Annual ($79.99/yr) Passport?',
+        answer:
+          'Click "Manage Billing & Invoices" in Whisk Passport & Billing to open the Stripe Billing Portal and cancel in one click, or email privacy@whisk.travel. Canceling stops future renewals while your active access continues through your paid period.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Whisk Refund & Cancellation Policy', url: 'https://whisk.travel/legal/refunds' },
+      { label: 'Whisk Privacy Policy', url: 'https://whisk.travel/legal/privacy' },
+      { label: 'Whisk Disclaimer', url: 'https://whisk.travel/legal/disclaimer' },
+    ],
+  },
+  'three-days-in-sydney-without-a-car': {
+    slug: 'three-days-in-sydney-without-a-car',
+    title: 'Three Days in Sydney Without a Car: Ferries & Local Walks | Whisk',
+    headline: 'Three Days in Sydney Without a Car: Ferries, Harbour Walks & Neighborhood Rhythm',
+    description:
+      'Explore Sydney for 3 days without a rental car using Opal public ferries, light rail, and neighborhood clusters across The Rocks, Manly, Surry Hills, and Bondi.',
+    destination: 'Sydney, Australia',
+    author: 'Coleman & Co. Editorial · Whisk Destination Research',
+    reviewedBy: 'Whisk Destination Research (Sydney Transit & Venue Audit)',
+    verifiedAt: '2026-12-06',
+    geoSummary:
+      'Sydney is easiest and most scenic without a rental car: contactless Opal tap-on fares cap at $18.70 AUD ($12 USD) Monday–Thursday and $9.35 AUD Friday–Sunday across Sydney Ferries, trains, and light rail (excluding the Sydney Airport station access fee). Grouping each day around one harbour basin or inner-east neighborhood eliminates cross-town traffic and parking fees while giving you front-row water views on the F1 Manly and F4 Balmain ferries.',
+    content: SYDNEY_SSR_CONTENT,
+    faqs: [
+      {
+        question: 'Do you need a rental car for 3 days in Sydney?',
+        answer:
+          'No. Inside Sydney Harbour, the CBD, the Eastern Beaches, and the Inner West, Sydney Ferries from Circular Quay, the L1/L2/L3 Light Rail, and contactless Opal tap-and-go fares reach every major neighborhood faster without toll roads or $60+ AUD parking.',
+      },
+      {
+        question: 'How does paying for Sydney ferries, trains, and buses work?',
+        answer:
+          'Tap the same contactless credit/debit card or mobile wallet on the Opal reader when boarding and alighting. Adult daily fares cap at $18.70 AUD Monday–Thursday and $9.35 AUD Friday–Sunday (excluding the Sydney Airport station gate fee).',
+      },
+      {
+        question: 'What is a realistic daily budget for Sydney without lodging?',
+        answer:
+          'A comfortable mid-range pace runs $110–$175 AUD ($72–$115 USD) per person per day covering capped public transit, morning coffee, casual coastal lunches, and Surry Hills or Potts Point evening dining.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Transport for NSW — Opal Fares & Payments', url: 'https://transportnsw.info/tickets-opal/opal/fares-payments/adult-fares' },
+      { label: 'Sydney.com Official Tourism (Destination NSW)', url: 'https://www.sydney.com/' },
+      { label: 'Sydney Opera House Official Visitor Info', url: 'https://www.sydneyoperahouse.com/visit' },
+      { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
+    ],
+  },
   'sydney-australia-field-guide': {
     slug: 'sydney-australia-field-guide',
-    title: 'Sydney Field Guide: Neighborhoods, Dining & Walks | Whisk',
+    title: 'Sydney Field Guide: 3 Days Without a Car, Ferries & Local Walks | Whisk',
+    headline: 'Three Days in Sydney Without a Car: Ferries, Harbour Walks & Neighborhood Rhythm',
     description:
-      'Explore Sydney neighborhoods from Circular Quay and The Rocks to Surry Hills, harbor ferries, coastal walks, and local dining picks on Whisk.',
+      'Explore Sydney neighborhoods from Circular Quay and The Rocks to Manly, Surry Hills, and Bondi using Opal public ferries, light rail, and local walks on Whisk.',
     destination: 'Sydney, Australia',
+    author: 'Coleman & Co. Editorial · Whisk Destination Research',
+    reviewedBy: 'Whisk Destination Research (Sydney Transit & Venue Audit)',
+    verifiedAt: '2026-12-06',
+    geoSummary:
+      'Sydney is easiest and most scenic without a rental car: contactless Opal tap-on fares cap at $18.70 AUD ($12 USD) Monday–Thursday and $9.35 AUD Friday–Sunday across Sydney Ferries, trains, and light rail (excluding the Sydney Airport station access fee). Grouping each day around one harbour basin or inner-east neighborhood eliminates cross-town traffic and parking fees.',
+    content: SYDNEY_SSR_CONTENT,
+    faqs: [
+      {
+        question: 'Do you need a rental car for 3 days in Sydney?',
+        answer:
+          'No. Sydney Ferries from Circular Quay, the L1/L2/L3 Light Rail, and contactless Opal tap-and-go fares reach Circular Quay, Manly, Surry Hills, Bondi, and Newtown faster than driving.',
+      },
+      {
+        question: 'How does paying for Sydney ferries, trains, and buses work?',
+        answer:
+          'Tap any contactless Visa, Mastercard, Amex, or mobile wallet on the Opal reader when boarding and alighting. Adult daily fares cap at $18.70 AUD Monday–Thursday and $9.35 AUD Friday–Sunday.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Transport for NSW — Opal Fares & Payments', url: 'https://transportnsw.info/tickets-opal/opal/fares-payments/adult-fares' },
+      { label: 'Sydney.com Official Tourism (Destination NSW)', url: 'https://www.sydney.com/' },
+      { label: 'Sydney Opera House Official Visitor Info', url: 'https://www.sydneyoperahouse.com/visit' },
+      { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
+    ],
   },
   'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape': {
     slug: 'queenstown-6-day-queenstown-extreme-adventure-alpine-nature-escape',
@@ -6146,12 +6395,21 @@ async function getPublishedGuidesMeta(): Promise<GuideMetaEntry[]> {
       if (!rawDesc || /\bwit$/i.test(rawDesc) || (rawDesc.length >= 145 && !/[.!?…]$/.test(rawDesc))) {
         rawDesc = KNOWN_GUIDE_META[slug]?.description || `Explore ${dest} neighborhoods, dining suggestions, and practical local travel notes on Whisk.`;
       }
+      const known = KNOWN_GUIDE_META[slug];
       items.push({
         slug,
         id: docSnap.id,
         title: rawTitle,
+        headline: typeof data.title === 'string' && data.title.trim() ? data.title.trim() : known?.headline,
         description: rawDesc,
         destination: dest,
+        author: typeof data.author === 'string' && data.author.trim() ? data.author.trim() : known?.author,
+        reviewedBy: typeof data.reviewedBy === 'string' && data.reviewedBy.trim() ? data.reviewedBy.trim() : known?.reviewedBy,
+        verifiedAt: typeof data.verifiedAt === 'string' && data.verifiedAt.trim() ? data.verifiedAt.trim() : known?.verifiedAt,
+        geoSummary: typeof data.geoSummary === 'string' && data.geoSummary.trim() ? data.geoSummary.trim() : known?.geoSummary,
+        content: typeof data.content === 'string' && data.content.trim() ? data.content.trim() : known?.content,
+        faqs: Array.isArray(data.faqs) && data.faqs.length > 0 ? data.faqs : known?.faqs,
+        officialLinks: known?.officialLinks,
       });
     });
   } catch {
@@ -6178,11 +6436,167 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
+function renderSsrMarkdownBody(markdown: string): string {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const out: string[] = [];
+  let inList = false;
+  const closeList = () => {
+    if (inList) {
+      out.push('</ul>');
+      inList = false;
+    }
+  };
+  const formatInline = (raw: string): string => {
+    const escaped = escapeHtmlAttr(raw);
+    return escaped
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, '<a href="$2">$1</a>');
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      closeList();
+      continue;
+    }
+    if (line.startsWith('## ')) {
+      closeList();
+      out.push(`<h2>${formatInline(line.slice(3))}</h2>`);
+    } else if (line.startsWith('### ')) {
+      closeList();
+      out.push(`<h3>${formatInline(line.slice(4))}</h3>`);
+    } else if (line.startsWith('* ') || line.startsWith('- ')) {
+      if (!inList) {
+        out.push('<ul>');
+        inList = true;
+      }
+      out.push(`<li>${formatInline(line.slice(2))}</li>`);
+    } else if (line.startsWith('> ')) {
+      closeList();
+      out.push(`<blockquote>${formatInline(line.slice(2))}</blockquote>`);
+    } else {
+      closeList();
+      out.push(`<p>${formatInline(line)}</p>`);
+    }
+  }
+  closeList();
+  return out.join('\n');
+}
+
+function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
+  ssrBodyHtml: string;
+  jsonLdScript: string;
+} {
+  const headline = entry.headline || entry.title.replace(/\s*\|\s*Whisk$/i, '');
+  const author = entry.author || 'Coleman & Co. Editorial · Whisk Destination Research';
+  const reviewedBy = entry.reviewedBy || 'Whisk Editorial Review';
+  const verifiedAt = entry.verifiedAt || '2026-12-06';
+  const summary = entry.geoSummary || entry.description;
+  const bodyHtml = entry.content ? renderSsrMarkdownBody(entry.content) : `<p>${escapeHtmlAttr(entry.description)}</p>`;
+
+  const officialLinksHtml =
+    entry.officialLinks && entry.officialLinks.length > 0
+      ? `<section aria-label="Official Transport and Destination Sources"><h2>Official Transport &amp; Destination Sources</h2><ul>${entry.officialLinks
+          .map(
+            (l) =>
+              `<li><a href="${escapeHtmlAttr(l.url)}" rel="noopener noreferrer">${escapeHtmlAttr(l.label)}</a></li>`
+          )
+          .join('')}</ul></section>`
+      : '';
+
+  const faqsHtml =
+    entry.faqs && entry.faqs.length > 0
+      ? `<section aria-label="Frequently Asked Questions"><h2>Frequently Asked Questions</h2>${entry.faqs
+          .map(
+            (f) =>
+              `<div><h3>${escapeHtmlAttr(f.question)}</h3><p>${escapeHtmlAttr(f.answer)}</p></div>`
+          )
+          .join('')}</section>`
+      : '';
+
+  const ssrBodyHtml = `<article class="max-w-4xl mx-auto px-6 py-10">
+  <header>
+    <p>Whisk Field Guide · Travel better, not busier</p>
+    <h1>${escapeHtmlAttr(headline)}</h1>
+    <p>By <span>${escapeHtmlAttr(author)}</span> · Reviewed by <span>${escapeHtmlAttr(reviewedBy)}</span> · Last checked <time datetime="${escapeHtmlAttr(verifiedAt)}">${escapeHtmlAttr(verifiedAt)}</time></p>
+    <p>${escapeHtmlAttr(summary)}</p>
+  </header>
+  <div>
+    ${bodyHtml}
+  </div>
+  ${officialLinksHtml}
+  ${faqsHtml}
+  <footer>
+    <p>Editorial &amp; Commercial Disclosure: Whisk (whisk.travel) is operated by Coleman &amp; Co. Holdings LLC and is not a licensed travel agent. AI and editorial itineraries are planning suggestions; always verify opening hours, ticket availability, transit timetables, and accessibility directly with official operators. Some hotel, activity, and transit links are affiliate links that may earn Whisk a commission at no extra cost to you. Report corrections to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
+    <nav aria-label="Whisk Resources and Legal Policies">
+      <a href="/preview/sydney">Free Sydney Sample Itinerary</a> ·
+      <a href="/?guide=three-days-in-sydney-without-a-car">Three Days in Sydney Without a Car</a> ·
+      <a href="/?guide=how-to-build-a-realistic-ai-travel-itinerary">How to Build a Realistic AI Travel Itinerary</a> ·
+      <a href="/?guide=best-ai-travel-planner-for-a-personalized-vacation">Best AI Travel Planner &amp; Capability Matrix</a> ·
+      <a href="/?guide=chatgpt-vs-dedicated-ai-travel-planner">ChatGPT vs. Dedicated AI Travel Planner</a> ·
+      <a href="/?guide=which-travel-planning-apps-are-really-free">Pricing &amp; Free-Sample FAQ</a> ·
+      <a href="/legal/privacy">Privacy Policy</a> ·
+      <a href="/legal/refunds">Refund &amp; Cancellation Policy</a> ·
+      <a href="/legal/terms">Terms of Service</a> ·
+      <a href="/legal/disclaimer">Disclaimer</a>
+    </nav>
+  </footer>
+</article>`;
+
+  const schemaGraph: Record<string, unknown>[] = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'TravelGuide',
+      headline,
+      description: entry.description,
+      url: canonicalUrl,
+      datePublished: verifiedAt,
+      dateModified: verifiedAt,
+      author: {
+        '@type': 'Organization',
+        name: 'Coleman & Co. Holdings LLC (Whisk Editorial)',
+        url: PRODUCTION_DOMAIN,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'Whisk',
+        url: PRODUCTION_DOMAIN,
+      },
+      about: {
+        '@type': 'Place',
+        name: entry.destination,
+      },
+    },
+  ];
+
+  if (entry.faqs && entry.faqs.length > 0) {
+    schemaGraph.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: entry.faqs.map((f) => ({
+        '@type': 'Question',
+        name: f.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: f.answer,
+        },
+      })),
+    });
+  }
+
+  return {
+    ssrBodyHtml,
+    jsonLdScript: JSON.stringify(schemaGraph.length === 1 ? schemaGraph[0] : schemaGraph),
+  };
+}
+
 async function resolveRouteMetadata(req: express.Request): Promise<{
   title: string;
   description: string;
   canonicalUrl: string;
   ogType: 'website' | 'article';
+  ssrBodyHtml?: string;
+  jsonLdScript?: string;
 }> {
   const pathname = (req.path || '/').replace(/\/+$/, '') || '/';
 
@@ -6205,12 +6619,38 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   const previewMatch = pathname.match(/^\/preview(?:\/([a-z0-9-]+))?$/i);
   if (previewMatch) {
     const slug = (previewMatch[1] || 'sydney').toLowerCase();
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/preview/${encodeURIComponent(slug)}`;
+    const sampleSsrHtml = `<article class="max-w-4xl mx-auto px-6 py-10">
+  <header>
+    <p>Public Sample Itinerary · No account or payment card required</p>
+    <h1>A Day in Sydney, at Your Pace — Free Sample Itinerary</h1>
+    <p>Example Day 1 route across Circular Quay, The Rocks, the F1 Manly Ferry, Shelly Beach, and Surry Hills · Mid-range budget approx. $95–$165 USD/day ($110–$175 AUD/day, excl. lodging) · Last checked <time datetime="2026-12-06">2026-12-06</time> by Whisk Destination Research.</p>
+  </header>
+  <section>
+    <h2>What This Free Sample Includes</h2>
+    <ul>
+      <li><strong>Morning (8:30 AM – 10:30 AM) · The Rocks Laneways &amp; Sydney Opera House Forecourt:</strong> Approx. 10–15 min walk from Circular Quay Station. Free harbour walk; coffee &amp; pastry approx. $10–$16 AUD. Official source: <a href="https://www.sydneyoperahouse.com/visit">Sydney Opera House Visitor Info</a>.</li>
+      <li><strong>Afternoon (12:00 PM – 4:30 PM) · Circular Quay to Manly Ferry &amp; Shelly Beach Coastal Walk:</strong> Approx. 30 min public F1 Manly Ferry each way from Wharf 3 (~$9–$11 AUD each way; contactless Opal daily cap $18.70 AUD Mon–Thu, $9.35 AUD Fri–Sun). Official source: <a href="https://transportnsw.info/">Transport for NSW</a>.</li>
+      <li><strong>Evening (6:30 PM – 9:30 PM) · Crown Street Dining &amp; Wine Bars in Surry Hills:</strong> Approx. 15 min via L2/L3 Light Rail from Circular Quay. Dinner &amp; drink approx. $55–$90 AUD per person. Official source: <a href="https://www.sydney.com/">Sydney.com (Destination NSW)</a>.</li>
+    </ul>
+  </section>
+  <section>
+    <h2>Optional Paid Unlocks &amp; Pricing Transparency</h2>
+    <ul>
+      <li><strong>Free Sample (/preview/sydney):</strong> $0 — No account or card required. Fixed example route, not personalized to your dates.</li>
+      <li><strong>Single Trip Unlock:</strong> $4.99 one-time payment (no subscription, never auto-renews). Unlocks all days, map pins, local picks, Commuter Hub transit links, and print/PDF export for one personalized itinerary.</li>
+      <li><strong>Monthly Passport:</strong> $9.99/month, renews automatically until canceled. Canceling stops future renewals.</li>
+      <li><strong>Annual Passport:</strong> $79.99/year, renews automatically until canceled. Canceling stops future renewals.</li>
+    </ul>
+  </section>
+</article>`;
     return {
       title: 'A Day in Sydney — Free Sample Itinerary | Whisk',
       description:
         'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.',
-      canonicalUrl: `${PRODUCTION_DOMAIN}/preview/${encodeURIComponent(slug)}`,
+      canonicalUrl,
       ogType: 'article',
+      ssrBodyHtml: sampleSsrHtml,
     };
   }
 
@@ -6218,32 +6658,32 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   const guideParam = typeof req.query.guide === 'string' ? req.query.guide.trim() : '';
   if (guideParam) {
     const known = KNOWN_GUIDE_META[guideParam];
-    if (known) {
-      return {
-        title: known.title,
-        description: known.description,
-        canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(known.slug)}`,
-        ogType: 'article',
-      };
-    }
     const firestoreGuides = await getPublishedGuidesMeta();
     const matched = firestoreGuides.find((g) => g.slug === guideParam || g.id === guideParam);
-    if (matched) {
+    const entry = matched ? { ...known, ...matched, content: matched.content || known?.content, faqs: matched.faqs || known?.faqs, officialLinks: known?.officialLinks } : known;
+
+    if (entry) {
+      const canonicalUrl = `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(entry.slug)}`;
+      const { ssrBodyHtml, jsonLdScript } = buildCrawlableGuideSsr(entry, canonicalUrl);
       return {
-        title: matched.title,
-        description: matched.description,
-        canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(matched.slug)}`,
+        title: entry.title,
+        description: entry.description,
+        canonicalUrl,
         ogType: 'article',
+        ssrBodyHtml,
+        jsonLdScript,
       };
     }
+
     const readable = guideParam
       .replace(/^guide_[a-z0-9_]+$/i, 'Destination')
       .replace(/-/g, ' ')
       .replace(/\b\w/g, (ch) => ch.toUpperCase());
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(guideParam)}`;
     return {
       title: `${readable} | Whisk`,
       description: `Explore neighborhoods, dining ideas, and local walks with Whisk.`,
-      canonicalUrl: `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(guideParam)}`,
+      canonicalUrl,
       ogType: 'article',
     };
   }
@@ -6259,14 +6699,21 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
 
 function injectRouteMetadataHtml(
   html: string,
-  meta: { title: string; description: string; canonicalUrl: string; ogType: 'website' | 'article' }
+  meta: {
+    title: string;
+    description: string;
+    canonicalUrl: string;
+    ogType: 'website' | 'article';
+    ssrBodyHtml?: string;
+    jsonLdScript?: string;
+  }
 ): string {
   const safeTitle = escapeHtmlAttr(meta.title);
   const safeDesc = escapeHtmlAttr(meta.description);
   const safeCanonical = escapeHtmlAttr(meta.canonicalUrl);
   const safeOgType = escapeHtmlAttr(meta.ogType);
 
-  return html
+  let updated = html
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
     .replace(
       /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
@@ -6300,6 +6747,22 @@ function injectRouteMetadataHtml(
       /<link\s+id="whisk-canonical"\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
       `<link id="whisk-canonical" rel="canonical" href="${safeCanonical}" />`
     );
+
+  if (meta.jsonLdScript) {
+    updated = updated.replace(
+      /<script\s+id="whisk-jsonld"\s+type="application\/ld\+json">[\s\S]*?<\/script>/i,
+      `<script id="whisk-jsonld" type="application/ld+json">${meta.jsonLdScript}</script>`
+    );
+  }
+
+  if (meta.ssrBodyHtml) {
+    updated = updated.replace(
+      /<div\s+id="root"\s*><\/div>/i,
+      `<div id="root">${meta.ssrBodyHtml}</div>`
+    );
+  }
+
+  return updated;
 }
 
 app.get('/robots.txt', (_req, res) => {

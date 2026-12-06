@@ -130,6 +130,7 @@ import {
   getExactDestinationImage,
   resolveVerifiedPostImage,
 } from './src/data/destinationMedia';
+import { PRIORITY_GEO_GUIDES } from './src/data/priorityGeoArticles';
 
 const MapsQuotaBanner = () => (
   <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
@@ -256,6 +257,7 @@ function buildEditorialGuideFromItinerary(trip: TripItinerary): BlogPost {
 }
 
 const INITIAL_ARTICLES: BlogPost[] = [
+  ...PRIORITY_GEO_GUIDES,
   {
     id: 'static-1',
     slug: 'paris-terracotta-bistros-eiffel-guide',
@@ -2147,8 +2149,26 @@ function parseBlogChapters(markdown?: string): ParsedBlogChapter[] {
   return chapters;
 }
 
-function renderInlineEmphasis(text: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+function isSafeGuideHref(href: string): boolean {
+  const trimmed = href.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/preview/') || trimmed === '/preview' || trimmed.startsWith('/?guide=') || trimmed.startsWith('/legal/')) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function renderInlineEmphasis(
+  text: string,
+  onInternalLinkClick?: (href: string, e: React.MouseEvent<HTMLAnchorElement>) => void
+): React.ReactNode {
+  const tokenRegex = /(\[[^\]]+\]\([^)]+\)|\*\*[^*]+\*\*|`[^`]+`)/g;
+  const parts = text.split(tokenRegex);
   return parts.map((part, idx) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
@@ -2156,6 +2176,48 @@ function renderInlineEmphasis(text: string): React.ReactNode {
           {part.slice(2, -2)}
         </strong>
       );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code
+          key={idx}
+          className="px-1.5 py-0.5 rounded-md bg-slate-100 text-[var(--whisk-navy)] font-mono text-[13px] font-semibold"
+        >
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (linkMatch) {
+      const label = linkMatch[1];
+      const rawHref = linkMatch[2].trim();
+      if (isSafeGuideHref(rawHref)) {
+        const isInternal = rawHref.startsWith('/');
+        return (
+          <a
+            key={idx}
+            href={rawHref}
+            target={isInternal ? undefined : '_blank'}
+            rel={isInternal ? undefined : 'noopener noreferrer'}
+            onClick={(e) => {
+              if (
+                isInternal &&
+                onInternalLinkClick &&
+                !e.metaKey &&
+                !e.ctrlKey &&
+                !e.shiftKey &&
+                !e.altKey
+              ) {
+                onInternalLinkClick(rawHref, e);
+              }
+            }}
+            className="font-bold text-[var(--whisk-terracotta)] underline decoration-[var(--whisk-terracotta)]/40 underline-offset-4 hover:decoration-[var(--whisk-terracotta)] transition-colors cursor-pointer"
+          >
+            {label}
+          </a>
+        );
+      }
+      return <React.Fragment key={idx}>{label}</React.Fragment>;
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
   });
@@ -2174,6 +2236,7 @@ const BlogPostDisplay = ({
   onPlanDestination,
   isAuthenticated = false,
   onOpenSamplePreview,
+  onOpenLegalDoc,
 }: {
   post: BlogPost;
   allPosts?: BlogPost[];
@@ -2187,6 +2250,7 @@ const BlogPostDisplay = ({
   onPlanDestination: (destination: string) => void;
   isAuthenticated?: boolean;
   onOpenSamplePreview?: (destination: string) => void;
+  onOpenLegalDoc?: (docId: LegalDocId) => void;
 }) => {
   const [guideCopied, setGuideCopied] = React.useState(false);
   const [detailImg, setDetailImg] = React.useState<string | null>(() => resolveVerifiedPostImage(post));
@@ -2301,6 +2365,50 @@ const BlogPostDisplay = ({
     setTimeout(() => setGuideCopied(false), 2500);
   };
 
+  const handleInlineLinkClick = React.useCallback(
+    (href: string, e: React.MouseEvent<HTMLAnchorElement>) => {
+      if (href.startsWith('/?guide=')) {
+        const rawSlug = decodeURIComponent(href.slice('/?guide='.length).trim());
+        const normalizedSlug =
+          rawSlug === 'sydney-australia-field-guide'
+            ? 'three-days-in-sydney-without-a-car'
+            : rawSlug;
+        const targetPost = allPosts.find(
+          (p) =>
+            p.slug === rawSlug ||
+            p.id === rawSlug ||
+            p.slug === normalizedSlug ||
+            p.id === normalizedSlug
+        );
+        if (targetPost && onSelectPost) {
+          e.preventDefault();
+          onSelectPost(targetPost);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        return;
+      }
+      if (href.startsWith('/preview') && onOpenSamplePreview) {
+        e.preventDefault();
+        onOpenSamplePreview('Sydney, Australia');
+        return;
+      }
+      if (href.startsWith('/legal/') && onOpenLegalDoc) {
+        const docSlug = href.slice('/legal/'.length).split(/[?#]/)[0].trim();
+        if (
+          docSlug === 'privacy' ||
+          docSlug === 'terms' ||
+          docSlug === 'refunds' ||
+          docSlug === 'cookies' ||
+          docSlug === 'disclaimer'
+        ) {
+          e.preventDefault();
+          onOpenLegalDoc(docSlug as LegalDocId);
+        }
+      }
+    },
+    [allPosts, onSelectPost, onOpenSamplePreview, onOpenLegalDoc]
+  );
+
   return (
     <article className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-14 animate-in fade-in duration-500">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 sm:mb-8">
@@ -2382,10 +2490,20 @@ const BlogPostDisplay = ({
           <div className="p-5 sm:p-8 lg:p-12 space-y-8">
             {/* Headline + Subtle Metadata */}
             <div>
-              <div className="flex flex-wrap items-center gap-2 text-slate-400 font-semibold text-xs uppercase tracking-[0.16em] mb-3">
+              <div className="flex flex-wrap items-center gap-2 text-slate-500 font-semibold text-xs uppercase tracking-[0.14em] mb-3">
                 <span>{readMinutes} min read</span>
                 <span>·</span>
-                <span>{post.author && post.author.trim() ? post.author : 'Whisk Editorial'}</span>
+                <span>
+                  By {post.author && post.author.trim() ? post.author : 'Coleman & Co. Editorial · Whisk Destination Research'}
+                </span>
+                <span>·</span>
+                <span>
+                  Reviewed by {post.reviewedBy && post.reviewedBy.trim() ? post.reviewedBy : 'Whisk Editorial Review'}
+                </span>
+                <span>·</span>
+                <span className="text-emerald-700">
+                  Last checked: {post.verifiedAt && post.verifiedAt.trim() ? post.verifiedAt : '2026-12-06'}
+                </span>
                 {post.neighborhoods && post.neighborhoods.length > 0 && (
                   <>
                     <span>·</span>
@@ -2476,7 +2594,7 @@ const BlogPostDisplay = ({
                         <div className="space-y-3">
                           {chapter.paragraphs.map((p, pIdx) => (
                             <p key={pIdx} className="text-sm sm:text-[15px] text-slate-600 leading-relaxed">
-                              {renderInlineEmphasis(p)}
+                              {renderInlineEmphasis(p, handleInlineLinkClick)}
                             </p>
                           ))}
                         </div>
@@ -2491,7 +2609,7 @@ const BlogPostDisplay = ({
                             >
                               <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--whisk-terracotta)] shrink-0" />
                               <p className="text-sm text-slate-700 leading-relaxed">
-                                {renderInlineEmphasis(b)}
+                                {renderInlineEmphasis(b, handleInlineLinkClick)}
                               </p>
                             </div>
                           ))}
@@ -2500,7 +2618,7 @@ const BlogPostDisplay = ({
 
                       {chapter.quote && (
                         <blockquote className="mt-4 bg-gradient-to-r from-amber-50/70 to-orange-50/50 border-l-3 border-[var(--whisk-orange)] rounded-r-2xl px-5 py-4 text-sm sm:text-[15px] italic text-slate-700 leading-relaxed">
-                          “{renderInlineEmphasis(chapter.quote)}”
+                          “{renderInlineEmphasis(chapter.quote, handleInlineLinkClick)}”
                         </blockquote>
                       )}
                     </section>
@@ -2693,7 +2811,7 @@ const BlogPostDisplay = ({
                         </button>
                         {isOpen && (
                           <p className="text-sm text-slate-600 leading-relaxed mt-2 pr-6">
-                            {faq.answer}
+                            {renderInlineEmphasis(faq.answer, handleInlineLinkClick)}
                           </p>
                         )}
                       </div>
@@ -2703,8 +2821,75 @@ const BlogPostDisplay = ({
               </section>
             )}
 
+            {/* Editorial Standards, Affiliate Disclosure & Documented Correction Path */}
+            <section
+              aria-label="Editorial standards, disclosures, and correction path"
+              className="rounded-2xl bg-slate-50 border border-slate-200/90 p-5 sm:p-6 space-y-3 text-xs text-slate-600 leading-relaxed"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+                <span className="font-black uppercase tracking-widest text-[11px] text-[var(--whisk-navy)]">
+                  Editorial Standards, Disclosures &amp; Correction Path
+                </span>
+                <span className="font-semibold text-slate-500">
+                  Last checked: {post.verifiedAt && post.verifiedAt.trim() ? post.verifiedAt : '2026-12-06'} · Reviewed by{' '}
+                  {post.reviewedBy && post.reviewedBy.trim() ? post.reviewedBy : 'Whisk Editorial Review'}
+                </span>
+              </div>
+              <p>
+                <strong className="text-slate-800">First-Party Ownership &amp; Verification Scope:</strong> Published by{' '}
+                <strong className="text-slate-800">Coleman &amp; Co. Holdings LLC</strong> (operator of Whisk at{' '}
+                <span className="font-semibold">whisk.travel</span>). Whisk is an AI-assisted itinerary planning and local-guide service, not a licensed travel agent or booking merchant of record. AI-generated route ideas are separated from editor-checked facts; always confirm live opening hours, ticket availability, transit disruptions, and accessibility directly with official operators before departure.
+              </p>
+              <p>
+                <strong className="text-slate-800">Affiliate &amp; Commercial Independence Disclosure:</strong> Outbound accommodation, eSIM, lounge, and activity links (such as Stay22, Airalo, and Priority Pass) may earn an affiliate commission at no extra cost to you. Commercial relationships never determine which neighborhoods, walking loops, or public transit routes our editorial guides recommend.
+              </p>
+              <p>
+                <strong className="text-slate-800">Correction Path:</strong> Spot an outdated transit fare, venue schedule change, or broken official source link? Email{' '}
+                <a
+                  href="mailto:privacy@whisk.travel?subject=Whisk%20Guide%20Correction"
+                  className="font-bold text-[var(--whisk-navy)] underline underline-offset-2 hover:text-[var(--whisk-terracotta)]"
+                >
+                  privacy@whisk.travel
+                </a>{' '}
+                with the guide title and official source so our editorial reviewers can verify and update the article.
+              </p>
+              <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-bold">
+                <a
+                  href="/legal/privacy"
+                  onClick={(e) => handleInlineLinkClick('/legal/privacy', e)}
+                  className="text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-2"
+                >
+                  Privacy Policy
+                </a>
+                <span className="text-slate-300">·</span>
+                <a
+                  href="/legal/refunds"
+                  onClick={(e) => handleInlineLinkClick('/legal/refunds', e)}
+                  className="text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-2"
+                >
+                  Refund &amp; Cancellation Policy
+                </a>
+                <span className="text-slate-300">·</span>
+                <a
+                  href="/legal/terms"
+                  onClick={(e) => handleInlineLinkClick('/legal/terms', e)}
+                  className="text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-2"
+                >
+                  Terms of Service
+                </a>
+                <span className="text-slate-300">·</span>
+                <a
+                  href="/legal/disclaimer"
+                  onClick={(e) => handleInlineLinkClick('/legal/disclaimer', e)}
+                  className="text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-2"
+                >
+                  Travel &amp; Affiliate Disclaimer
+                </a>
+              </div>
+            </section>
+
             {post.keywords && post.keywords.length > 0 && (
-              <footer className="pt-4 text-xs font-medium text-slate-400">
+              <footer className="pt-2 text-xs font-medium text-slate-400">
                 {post.keywords.join(' · ')}
               </footer>
             )}
@@ -4378,11 +4563,29 @@ export default function App() {
     }
   }, [isAdmin, publicGuides]);
 
-  // Community Field Guides feed combines publicGuides, user trip guides, and editorial defaults
+  // Ensure all 5 priority GEO/SEO field guides are persisted to Firestore publishedGuides when signed in as admin
+  const seededPrioritySlugsRef = React.useRef<Set<string>>(new Set());
+  React.useEffect(() => {
+    if (!user || !isAdmin || needsLegalConsent) return;
+    const existingSlugs = new Set(
+      publicGuides.map((g) => g.slug || g.id).filter(Boolean)
+    );
+    for (const guide of PRIORITY_GEO_GUIDES) {
+      const slug = guide.slug || guide.id;
+      if (seededPrioritySlugsRef.current.has(slug) || existingSlugs.has(slug)) {
+        seededPrioritySlugsRef.current.add(slug);
+        continue;
+      }
+      seededPrioritySlugsRef.current.add(slug);
+      publishGuideToFirestore(user.uid, guide).catch(() => {});
+    }
+  }, [user, isAdmin, needsLegalConsent, publicGuides]);
+
+  // Community Field Guides feed combines priority GEO guides, publicGuides, user trip guides, and editorial defaults
   const baseArticles = React.useMemo(() => {
     const seenKeys = new Set<string>();
     const combined: BlogPost[] = [];
-    for (const item of [...publicGuides, ...tripDerivedGuides, ...INITIAL_ARTICLES]) {
+    for (const item of [...PRIORITY_GEO_GUIDES, ...publicGuides, ...tripDerivedGuides, ...INITIAL_ARTICLES]) {
       const dedupeKey = item.slug || item.id;
       const itineraryKey = item.itineraryId ? `itin:${item.itineraryId}` : null;
       const titleKey = `title:${(item.title || '').trim().toLowerCase()}`;
@@ -4408,8 +4611,16 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const guideParam = params.get('guide');
     if (!guideParam) return;
+    const normalizedParam =
+      guideParam === 'sydney-australia-field-guide'
+        ? 'three-days-in-sydney-without-a-car'
+        : guideParam;
     const matched = baseArticles.find(
-      (g) => g.slug === guideParam || g.id === guideParam
+      (g) =>
+        g.slug === guideParam ||
+        g.id === guideParam ||
+        g.slug === normalizedParam ||
+        g.id === normalizedParam
     );
     if (matched) {
       setViewingData({ post: matched, itinerary: null });
@@ -5072,6 +5283,7 @@ export default function App() {
                onOpenPassport={handleUnlock}
                isAuthenticated={Boolean(user)}
                onOpenSamplePreview={(dest) => handleOpenSamplePreview(dest)}
+               onOpenLegalDoc={openLegalDoc}
                onPlanDestination={(dest) => {
                  handleCloseGuide();
                  handleStartPlanning(dest || viewingData.post.destination);

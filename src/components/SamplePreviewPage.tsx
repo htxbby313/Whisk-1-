@@ -412,6 +412,10 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
               </div>
             </div>
 
+            <p className="text-xs text-slate-500 leading-relaxed">
+              <strong className="text-slate-700">Scope &amp; Affiliate Disclosure:</strong> This free sample displays a fixed Day 1 Sydney route and Days 2–3 outline (last checked December 6, 2026); it is not personalized to your travel dates until you generate a trip. Whisk is not a licensed travel agent. Outbound Stay22 hotel map and partner links may earn an affiliate commission at no extra cost to you without affecting which neighborhoods or public transit routes are recommended.
+            </p>
+
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500">
               <div className="flex items-center gap-1.5 font-medium">
                 <Lock className="w-3.5 h-3.5 text-slate-400" />
@@ -438,6 +442,13 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                   className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
                 >
                   Privacy Policy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenLegalDoc('disclaimer')}
+                  className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
+                >
+                  Disclaimer
                 </button>
               </div>
             </div>

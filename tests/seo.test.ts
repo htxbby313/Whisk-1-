@@ -91,6 +91,32 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
       'sitemap.xml must include exact https://whisk.travel/legal/privacy URL'
     );
 
+    const priorityGuideSlugs = [
+      'how-to-build-a-realistic-ai-travel-itinerary',
+      'best-ai-travel-planner-for-a-personalized-vacation',
+      'chatgpt-vs-dedicated-ai-travel-planner',
+      'which-travel-planning-apps-are-really-free',
+      'three-days-in-sydney-without-a-car',
+    ];
+    for (const slug of priorityGuideSlugs) {
+      assert.equal(
+        locs.some((loc) => {
+          try {
+            const parsed = new URL(loc);
+            return (
+              parsed.origin === EXPECTED_ORIGIN &&
+              parsed.pathname === '/' &&
+              parsed.searchParams.get('guide') === slug
+            );
+          } catch {
+            return false;
+          }
+        }),
+        true,
+        `sitemap.xml must include priority GEO guide slug: ${slug}`
+      );
+    }
+
     const robotsRes = await fetch(new URL('/robots.txt', liveBaseUrl));
     assert.equal(robotsRes.status, 200);
     const robotsTxt = await robotsRes.text();
@@ -101,5 +127,26 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.ok(sitemapLine, 'robots.txt must declare a Sitemap directive');
     const declaredSitemapUrl = sitemapLine.slice('sitemap:'.length).trim();
     assert.equal(isExactWhiskUrl(declaredSitemapUrl, '/sitemap.xml'), true);
+
+    // Verify both Sydney guide slugs and /preview/sydney deliver substantive crawlable SSR <article> HTML
+    for (const sydneyPath of [
+      '/?guide=three-days-in-sydney-without-a-car',
+      '/?guide=sydney-australia-field-guide',
+    ]) {
+      const sydneyRes = await fetch(new URL(sydneyPath, liveBaseUrl));
+      assert.equal(sydneyRes.status, 200);
+      const sydneyHtml = await sydneyRes.text();
+      assert.match(sydneyHtml, /<article[^>]*data-ssr-guide=/i);
+      assert.match(sydneyHtml, /Three Days in Sydney Without a Car/i);
+      assert.match(sydneyHtml, /2026-12-06/);
+      assert.match(sydneyHtml, /transportnsw\.info/i);
+      assert.match(sydneyHtml, /privacy@whisk\.travel/i);
+    }
+
+    const previewRes = await fetch(new URL('/preview/sydney', liveBaseUrl));
+    assert.equal(previewRes.status, 200);
+    const previewHtml = await previewRes.text();
+    assert.match(previewHtml, /<article[^>]*data-ssr-guide="preview-sydney"/i);
+    assert.match(previewHtml, /2026-12-06/);
   }
 });

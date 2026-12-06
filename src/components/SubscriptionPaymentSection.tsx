@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { MembershipTier } from '../../types';
 import { LegalDocId } from '../legal/catalog';
+import { WHISK_CAPABILITY_MATRIX } from '../data/priorityGeoArticles';
 import {
   BillingStatusResponse,
   createStripeBillingPortalSession,
@@ -795,6 +796,112 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
           </div>
         )}
 
+        {!compact && (
+          <div className="mt-8 pt-6 border-t border-slate-100 space-y-6">
+            {/* Pricing & Free-Sample FAQ */}
+            <section aria-labelledby="whisk-pricing-faq-heading" className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3
+                  id="whisk-pricing-faq-heading"
+                  className="text-base sm:text-lg font-black text-[var(--whisk-navy)] tracking-tight"
+                >
+                  Pricing, Free Sample &amp; Renewal FAQ
+                </h3>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  Last checked: December 6, 2026
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs text-slate-600 leading-relaxed">
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
+                  <div className="font-extrabold text-[var(--whisk-navy)]">
+                    What does the Free Sample (/preview/sydney) include?
+                  </div>
+                  <p>
+                    The free sample is $0 with no account or payment card required. It includes a complete Day 1 Sydney itinerary with Morning, Afternoon, and Evening stops, transit estimates, AUD budget hints, official source links, a Days 2–3 route outline, and an interactive Stay22 hotel map. Because it is a fixed example route, it is not personalized to your travel dates until you generate your own trip.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
+                  <div className="font-extrabold text-[var(--whisk-navy)]">
+                    What does the $4.99 Single Trip Unlock open?
+                  </div>
+                  <p>
+                    A one-time $4.99 payment (no subscription, never auto-renews) unlocks every day, neighborhood walking loop, map pin, dining and hotel recommendation, Commuter Hub transit link, and print/PDF export for one tailored itinerary.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
+                  <div className="font-extrabold text-[var(--whisk-navy)]">
+                    How do Monthly ($9.99/mo) &amp; Annual ($79.99/yr) Passports renew and cancel?
+                  </div>
+                  <p>
+                    Passport plans unlock unlimited multi-day itineraries and renew automatically via Stripe at the end of each monthly or annual billing cycle until canceled. Cancel anytime in one click via &ldquo;Manage Billing &amp; Invoices&rdquo; or by emailing <a href="mailto:privacy@whisk.travel" className="font-bold text-[var(--whisk-navy)] underline">privacy@whisk.travel</a>; canceling stops future charges while keeping active access through the end of your paid period.
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
+                  <div className="font-extrabold text-[var(--whisk-navy)]">
+                    How do Commuter Hub &amp; partner booking links work?
+                  </div>
+                  <p>
+                    Whisk is an itinerary planning and local-guide service, not a licensed travel agent or real-time transit telemetry feed. Commuter Hub provides outbound links to transit and airport transfer resources. Partner links (Stay22, Airalo, Priority Pass) may earn an affiliate commission at no extra cost to you without influencing which neighborhoods or public transit routes we recommend.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            {/* Public Capability Matrix */}
+            <details className="group rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 sm:p-5">
+              <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer list-none">
+                <div>
+                  <span className="text-sm font-black text-[var(--whisk-navy)]">
+                    Public Capability Matrix — What Whisk Supports Today
+                  </span>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Transparent verification of Supported, Partner Link Only, Unsupported, and Not Yet Verified features (checked 2026-12-06).
+                  </p>
+                </div>
+                <span className="text-xs font-bold text-[var(--whisk-terracotta)] group-open:rotate-180 transition-transform">
+                  ▼
+                </span>
+              </summary>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
+                      <th className="py-2 pr-3">Capability</th>
+                      <th className="py-2 pr-3">Status</th>
+                      <th className="py-2">Verification &amp; Scope Note</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/70 text-slate-600">
+                    {WHISK_CAPABILITY_MATRIX.map((row) => (
+                      <tr key={row.capability}>
+                        <td className="py-2.5 pr-3 font-bold text-[var(--whisk-navy)] align-top">
+                          {row.capability}
+                        </td>
+                        <td className="py-2.5 pr-3 align-top whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-md font-bold text-[11px] ${
+                              row.status === 'Supported'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : row.status === 'Partner Link Only'
+                                ? 'bg-sky-100 text-sky-800'
+                                : row.status === 'Not Yet Verified'
+                                ? 'bg-amber-100 text-amber-900'
+                                : 'bg-slate-200 text-slate-700'
+                            }`}
+                          >
+                            {row.status}
+                          </span>
+                        </td>
+                        <td className="py-2.5 align-top leading-relaxed">{row.details}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+        )}
+
         <div className="mt-7 pt-5 border-t border-slate-100 space-y-2.5 text-xs text-slate-500 font-medium">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="flex items-center gap-2">
@@ -827,6 +934,14 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
               >
                 Privacy Policy
               </button>
+              {' · '}
+              <button
+                type="button"
+                onClick={() => onOpenLegalDoc('disclaimer')}
+                className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
+              >
+                Disclaimer
+              </button>
             </div>
           </div>
           <p className="text-[11px] text-slate-500 leading-relaxed">
@@ -837,6 +952,14 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
               className="underline font-semibold text-slate-700 hover:text-[var(--whisk-terracotta)] cursor-pointer"
             >
               Refund &amp; Cancellation Policy
+            </button>{' '}
+            and{' '}
+            <button
+              type="button"
+              onClick={() => onOpenLegalDoc('disclaimer')}
+              className="underline font-semibold text-slate-700 hover:text-[var(--whisk-terracotta)] cursor-pointer"
+            >
+              Travel &amp; Affiliate Disclaimer
             </button>{' '}
             for details.
           </p>
