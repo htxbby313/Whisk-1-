@@ -2,6 +2,7 @@
 import * as React from 'react';
 import { 
   Compass, 
+  Search,
   MapPin, 
   Calendar, 
   Sparkles, 
@@ -1257,7 +1258,7 @@ const HeroMosaic = () => {
   );
 };
 
-const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, onMyTrips, onOpenAdmin, onSignIn, onLogOut, activeTab, onUpgrade }: any) => {
+const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, onOpenBlog, isBlogRoute, onMyTrips, onOpenAdmin, onSignIn, onLogOut, activeTab, onUpgrade }: any) => {
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -1309,13 +1310,31 @@ const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, on
             <button
               onClick={onHome}
               className={`text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'home'
+                activeTab === 'home' && !isBlogRoute
                   ? 'text-[var(--whisk-terracotta)] underline underline-offset-8 decoration-2'
                   : 'text-slate-600 hover:text-[var(--whisk-navy)]'
               }`}
             >
               Discover
             </button>
+            {onOpenBlog && (
+              <a
+                href="/blog"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onOpenBlog();
+                  }
+                }}
+                className={`text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer no-underline ${
+                  isBlogRoute
+                    ? 'text-[var(--whisk-terracotta)] underline underline-offset-8 decoration-2'
+                    : 'text-slate-600 hover:text-[var(--whisk-navy)]'
+                }`}
+              >
+                Blog &amp; Guides
+              </a>
+            )}
             <button
               type="button"
               onClick={handlePassportNavClick}
@@ -1616,28 +1635,26 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
 
 const GUIDE_ROTATION_INTERVAL_MS = 5500;
 
-const BlogFeed = ({ 
+const BlogFeed = ({
   posts,
   totalCount,
   startIndex,
   onPrev,
   onNext,
-  onView, 
-  showAll, 
-  onToggleShowAll, 
-  hasMultiple, 
-  title = "The Whisk Journal" 
-}: { 
-  posts: BlogPost[], 
-  totalCount: number,
-  startIndex: number,
-  onPrev: () => void,
-  onNext: () => void,
-  onView: (post: BlogPost) => void, 
-  showAll: boolean,
-  onToggleShowAll: () => void,
-  hasMultiple: boolean,
-  title?: string 
+  onView,
+  onOpenBlogPage,
+  hasMultiple,
+  title = "The Whisk Journal",
+}: {
+  posts: BlogPost[];
+  totalCount: number;
+  startIndex: number;
+  onPrev: () => void;
+  onNext: () => void;
+  onView: (post: BlogPost) => void;
+  onOpenBlogPage: () => void;
+  hasMultiple: boolean;
+  title?: string;
 }) => {
   const [isPaused, setIsPaused] = React.useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
@@ -1652,14 +1669,16 @@ const BlogFeed = ({
   }, []);
 
   React.useEffect(() => {
-    if (isPaused || showAll || !hasMultiple || prefersReducedMotion) return;
+    if (isPaused || !hasMultiple || prefersReducedMotion) return;
     const timer = window.setInterval(() => {
       onNext();
     }, GUIDE_ROTATION_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [isPaused, showAll, hasMultiple, prefersReducedMotion, onNext]);
+  }, [isPaused, hasMultiple, prefersReducedMotion, onNext]);
 
-  const endNum = Math.min(startIndex + posts.length, totalCount);
+  // Strictly display at most 3 guides on the homepage
+  const threeGuides = posts.slice(0, 3);
+  const endNum = Math.min(startIndex + threeGuides.length, totalCount);
   const startNum = totalCount > 0 ? startIndex + 1 : 0;
 
   return (
@@ -1684,7 +1703,7 @@ const BlogFeed = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center md:justify-end gap-2.5 sm:gap-3">
-            {hasMultiple && !showAll && (
+            {hasMultiple && (
               <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-2xl p-1">
                 <button
                   type="button"
@@ -1701,33 +1720,223 @@ const BlogFeed = ({
                   type="button"
                   onClick={onNext}
                   aria-label="Next field guides"
-                  className="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-[var(--whisk-navy)] border border-slate-200/70 flex items-center justify-center transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 h-9 rounded-xl bg-white hover:bg-slate-100 text-[var(--whisk-navy)] border border-slate-200/70 text-xs font-bold transition-colors cursor-pointer"
                 >
+                  <span>Next</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
             )}
-            {hasMultiple && (
-              <button 
-                onClick={onToggleShowAll}
-                className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0"
-                id="btn-toggle-articles"
-              >
-                {showAll ? "Show Carousel" : `See All ${totalCount}`}
-              </button>
-            )}
+            <a
+              href="/blog"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenBlogPage();
+                }
+              }}
+              className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0 no-underline"
+              id="btn-toggle-articles"
+            >
+              <span>See All ({totalCount})</span>
+              <ChevronRight className="w-4 h-4" />
+            </a>
           </div>
         </div>
         <div
-          key={showAll ? 'all-guides' : `page-${startIndex}`}
+          key={`page-${startIndex}`}
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 animate-in fade-in duration-500"
         >
-          {posts.map((post: BlogPost) => (
+          {threeGuides.map((post: BlogPost) => (
             <BlogFeedCard key={post.id} post={post} onView={onView} />
           ))}
         </div>
       </div>
     </section>
+  );
+};
+
+const WhiskBlogPage = ({
+  posts,
+  onViewPost,
+  onBackHome,
+  onOpenSamplePreview,
+  onStartPlanning,
+}: {
+  posts: BlogPost[];
+  onViewPost: (post: BlogPost) => void;
+  onBackHome: () => void;
+  onOpenSamplePreview: () => void;
+  onStartPlanning: () => void;
+}) => {
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [categoryFilter, setCategoryFilter] = React.useState<'all' | 'research' | 'destinations'>('all');
+
+  const isResearchGuide = React.useCallback((post: BlogPost) => {
+    const slug = (post.slug || post.id || '').toLowerCase();
+    return (
+      slug === 'how-to-build-a-realistic-ai-travel-itinerary' ||
+      slug === 'best-ai-travel-planner-for-a-personalized-vacation' ||
+      slug === 'chatgpt-vs-dedicated-ai-travel-planner' ||
+      slug === 'which-travel-planning-apps-are-really-free'
+    );
+  }, []);
+
+  const filteredPosts = React.useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return posts.filter((post) => {
+      if (categoryFilter === 'research' && !isResearchGuide(post)) return false;
+      if (categoryFilter === 'destinations' && isResearchGuide(post)) return false;
+      if (!query) return true;
+      const haystack = [
+        post.title,
+        post.destination,
+        post.metaDescription,
+        post.geoSummary,
+        ...(post.neighborhoods || []),
+        ...(post.keywords || []),
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
+  }, [posts, searchQuery, categoryFilter, isResearchGuide]);
+
+  return (
+    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-14 space-y-8 sm:space-y-10 animate-in fade-in duration-500">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={onBackHome}
+          className="inline-flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-widest text-[var(--whisk-orange)] hover:-translate-x-1 transition-transform cursor-pointer"
+        >
+          <ChevronLeft className="w-5 h-5" /> Back to Homepage
+        </button>
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-slate-200/80 text-xs font-bold text-slate-600 shadow-2xs">
+          <BookOpen className="w-3.5 h-3.5 text-[var(--whisk-terracotta)]" />
+          <span>{posts.length} Published Guides &amp; Articles</span>
+        </div>
+      </div>
+
+      {/* Blog Page Header Card */}
+      <header className="bg-white rounded-3xl sm:rounded-[2.75rem] p-6 sm:p-10 lg:p-12 shadow-xl border border-slate-200/80 space-y-6">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="space-y-3 max-w-3xl">
+            <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em]">
+              <BookOpen className="w-4 h-4" /> The Whisk Journal · Blog &amp; Field Guides
+            </div>
+            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[var(--whisk-navy)] leading-tight text-balance">
+              Stories, Local Field Guides &amp; Travel Research
+            </h1>
+            <p className="text-slate-600 text-sm sm:text-base font-medium leading-relaxed">
+              Travel better, not busier. Browse our complete library of neighborhood-first destination guides, public transit routes, and transparent AI travel-planning research.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a
+              href="/preview/sydney"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenSamplePreview();
+                }
+              }}
+              className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[var(--whisk-navy)] text-xs font-bold transition-colors no-underline cursor-pointer"
+            >
+              Free Sydney Sample
+            </a>
+            <button
+              type="button"
+              onClick={onStartPlanning}
+              className="vibrant-gradient text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md hover:opacity-95 transition-opacity cursor-pointer inline-flex items-center gap-2"
+            >
+              <Plane className="w-3.5 h-3.5" />
+              <span>Plan a Trip</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Search & Category Filter Controls */}
+        <div className="pt-4 border-t border-slate-100 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('all')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                categoryFilter === 'all'
+                  ? 'bg-[var(--whisk-navy)] text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              All Guides ({posts.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('destinations')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                categoryFilter === 'destinations'
+                  ? 'bg-[var(--whisk-navy)] text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Destination Field Guides ({posts.filter((p) => !isResearchGuide(p)).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('research')}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                categoryFilter === 'research'
+                  ? 'bg-[var(--whisk-navy)] text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Planning &amp; Pricing Guides ({posts.filter((p) => isResearchGuide(p)).length})
+            </button>
+          </div>
+
+          <div className="relative w-full md:w-80">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search city, neighborhood, or topic..."
+              aria-label="Search blog guides"
+              className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200 bg-slate-50/80 text-xs sm:text-sm font-medium text-[var(--whisk-navy)] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-[var(--whisk-terracotta)]"
+            />
+          </div>
+        </div>
+      </header>
+
+      {/* Complete Blog Grid */}
+      {filteredPosts.length > 0 ? (
+        <section aria-label="Published blog guides" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+          {filteredPosts.map((post) => (
+            <BlogFeedCard key={post.id} post={post} onView={onViewPost} />
+          ))}
+        </section>
+      ) : (
+        <div className="bg-white rounded-3xl p-10 text-center border border-slate-200/80 shadow-md space-y-3">
+          <p className="text-base font-bold text-[var(--whisk-navy)]">
+            No guides matched &ldquo;{searchQuery}&rdquo;
+          </p>
+          <p className="text-xs sm:text-sm text-slate-500">
+            Try searching for another city, neighborhood, or travel topic, or reset the filter.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setSearchQuery('');
+              setCategoryFilter('all');
+            }}
+            className="px-4 py-2 rounded-xl bg-[var(--whisk-navy)] text-white text-xs font-bold cursor-pointer"
+          >
+            Show All Guides
+          </button>
+        </div>
+      )}
+    </main>
   );
 };
 
@@ -2237,6 +2446,7 @@ const BlogPostDisplay = ({
   isAuthenticated = false,
   onOpenSamplePreview,
   onOpenLegalDoc,
+  onOpenBlog,
 }: {
   post: BlogPost;
   allPosts?: BlogPost[];
@@ -2251,6 +2461,7 @@ const BlogPostDisplay = ({
   isAuthenticated?: boolean;
   onOpenSamplePreview?: (destination: string) => void;
   onOpenLegalDoc?: (docId: LegalDocId) => void;
+  onOpenBlog?: () => void;
 }) => {
   const [guideCopied, setGuideCopied] = React.useState(false);
   const [detailImg, setDetailImg] = React.useState<string | null>(() => resolveVerifiedPostImage(post));
@@ -2412,9 +2623,28 @@ const BlogPostDisplay = ({
   return (
     <article className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-14 animate-in fade-in duration-500">
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6 sm:mb-8">
-        <button onClick={onBack} className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-widest text-[var(--whisk-orange)] hover:-translate-x-1 transition-transform cursor-pointer">
-          <ChevronLeft className="w-5 h-5" /> Back to Explore
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button onClick={onBack} className="flex items-center gap-2 font-black text-xs sm:text-sm uppercase tracking-widest text-[var(--whisk-orange)] hover:-translate-x-1 transition-transform cursor-pointer">
+            <ChevronLeft className="w-5 h-5" /> Back
+          </button>
+          <span className="text-slate-300">·</span>
+          <a
+            href="/blog"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                if (onOpenBlog) {
+                  onOpenBlog();
+                } else {
+                  onBack();
+                }
+              }
+            }}
+            className="text-xs font-bold uppercase tracking-wider text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-4 no-underline"
+          >
+            All Blog Guides ({allPosts.length})
+          </a>
+        </div>
 
         {allPosts.length > 1 && onSelectPost && prevGuide && nextGuide && (
           <div className="inline-flex items-center gap-1.5 bg-white/95 border border-slate-200/80 rounded-2xl p-1 shadow-xs">
@@ -4325,11 +4555,16 @@ export default function App() {
   });
 
   const [shuffledArticles, setShuffledArticles] = React.useState<BlogPost[]>([]);
-  const [showAllArticles, setShowAllArticles] = React.useState(false);
+  const [openedGuideFromBlog, setOpenedGuideFromBlog] = React.useState(false);
 
   const openLegalDoc = React.useCallback((docId: LegalDocId) => {
     setActiveLegalDocId(docId);
-    if (typeof window !== 'undefined' && !window.location.search.includes('guide=') && !window.location.pathname.startsWith('/preview')) {
+    if (
+      typeof window !== 'undefined' &&
+      !window.location.search.includes('guide=') &&
+      !window.location.pathname.startsWith('/preview') &&
+      !window.location.pathname.startsWith('/blog')
+    ) {
       window.history.replaceState(null, '', `/legal/${docId}`);
       setCurrentPath(`/legal/${docId}`);
     }
@@ -4346,22 +4581,33 @@ export default function App() {
   const previewMatch = currentPath.match(/^\/preview(?:\/([a-z0-9-]+))?\/?$/i);
   const isPreviewRoute = Boolean(previewMatch);
   const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
+  const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
 
   React.useEffect(() => {
     if (user && !needsLegalConsent && pendingPlannerAfterAuth) {
       setIsProfileGateOpen(false);
       setPendingPlannerAfterAuth(false);
-      if (!isPreviewRoute) {
+      if (!isPreviewRoute && !isBlogRoute) {
         setShowForm(true);
       }
     }
-  }, [user, needsLegalConsent, pendingPlannerAfterAuth, isPreviewRoute]);
+  }, [user, needsLegalConsent, pendingPlannerAfterAuth, isPreviewRoute, isBlogRoute]);
 
   const openAuthModal = React.useCallback((mode?: 'signin' | 'signup') => {
     clearAuthError();
     setAuthModalInitialMode(mode === 'signup' ? 'signup' : 'signin');
     setIsProfileGateOpen(true);
   }, [clearAuthError]);
+
+  const handleOpenBlog = React.useCallback(() => {
+    setViewingData(null);
+    setOpenedGuideFromBlog(false);
+    setItinerary(null);
+    setShowForm(false);
+    setActiveTab('home');
+    navigateTo('/blog');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigateTo]);
 
   const handleOpenSamplePreview = React.useCallback(
     (requestedDestination?: string) => {
@@ -4370,6 +4616,7 @@ export default function App() {
         setPlannerPrefillDestination(requestedDestination.trim());
       }
       setViewingData(null);
+      setOpenedGuideFromBlog(false);
       setItinerary(null);
       setShowForm(false);
       setActiveTab('home');
@@ -4395,7 +4642,15 @@ export default function App() {
     setActiveTab('home');
     setItinerary(null);
     setViewingData(null);
-    if (typeof window !== 'undefined' && (window.location.search.includes('guide=') || window.location.pathname.startsWith('/preview'))) {
+    setOpenedGuideFromBlog(false);
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('guide=') ||
+        window.location.pathname.startsWith('/preview') ||
+        window.location.pathname.startsWith('/blog') ||
+        window.location.pathname.startsWith('/guides') ||
+        window.location.pathname.startsWith('/journal'))
+    ) {
       navigateTo('/', true);
     }
     setShowForm(true);
@@ -4747,6 +5002,39 @@ export default function App() {
       return;
     }
 
+    // 3.5. Dedicated Blog & Field Guides webpage (/blog)
+    if (isBlogRoute) {
+      const blogTitle = 'The Whisk Journal — Destination Field Guides & Travel Blog | Whisk';
+      const blogDesc =
+        'Browse Whisk’s complete library of neighborhood-first destination field guides, public transit itineraries, and transparent AI travel-planning research.';
+      const blogUrl = `${CANONICAL_ORIGIN}/blog`;
+
+      document.title = blogTitle;
+      setMetaTag('meta[name="description"]', blogDesc);
+      setMetaTag('meta[property="og:type"]', 'website');
+      setMetaTag('meta[property="og:title"]', blogTitle);
+      setMetaTag('meta[property="og:description"]', blogDesc);
+      setMetaTag('meta[property="og:url"]', blogUrl);
+      setMetaTag('meta[name="twitter:title"]', blogTitle);
+      setMetaTag('meta[name="twitter:description"]', blogDesc);
+      if (canonicalEl) canonicalEl.setAttribute('href', blogUrl);
+      if (jsonLdEl) {
+        jsonLdEl.textContent = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'Blog',
+          name: 'The Whisk Journal',
+          url: blogUrl,
+          description: blogDesc,
+          publisher: {
+            '@type': 'Organization',
+            name: 'Coleman & Co. Holdings LLC',
+            url: CANONICAL_ORIGIN,
+          },
+        });
+      }
+      return;
+    }
+
     // 4. Home default
     const defaultTitle = 'Whisk — Personalized Travel Itineraries & Local Guides';
     const defaultDesc =
@@ -4771,7 +5059,7 @@ export default function App() {
         description: defaultDesc,
       });
     }
-  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug]);
+  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isBlogRoute]);
 
   React.useEffect(() => {
     if (baseArticles.length > 0 && shuffledArticles.length === 0) {
@@ -4810,7 +5098,7 @@ export default function App() {
   }, [shuffledArticles.length]);
 
   const visibleArticles = React.useMemo(() => {
-    if (showAllArticles || shuffledArticles.length <= 3) {
+    if (shuffledArticles.length <= 3) {
       return shuffledArticles;
     }
     const page: BlogPost[] = [];
@@ -4818,7 +5106,7 @@ export default function App() {
       page.push(shuffledArticles[(guideStartIndex + i) % shuffledArticles.length]);
     }
     return page;
-  }, [shuffledArticles, showAllArticles, guideStartIndex]);
+  }, [shuffledArticles, guideStartIndex]);
 
   const persistTrip = async (trip: TripItinerary) => {
     if (user) {
@@ -4939,6 +5227,9 @@ export default function App() {
   };
 
   const handleViewPost = (post: BlogPost) => {
+    if (isBlogRoute) {
+      setOpenedGuideFromBlog(true);
+    }
     setViewingData({ post, itinerary: null });
     if (typeof window !== 'undefined') {
       const guideKey = post.slug || post.id;
@@ -4966,6 +5257,12 @@ export default function App() {
 
   const handleCloseGuide = () => {
     setViewingData(null);
+    if (openedGuideFromBlog) {
+      setOpenedGuideFromBlog(false);
+      navigateTo('/blog');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
     if (typeof window !== 'undefined' && window.location.search.includes('guide=')) {
       window.history.replaceState(null, '', window.location.pathname);
     }
@@ -4974,8 +5271,13 @@ export default function App() {
   const handleReturnHome = () => {
     setItinerary(null);
     setShowForm(false);
-    handleCloseGuide();
-    if (isPreviewRoute) {
+    setOpenedGuideFromBlog(false);
+    setViewingData(null);
+    if (
+      isPreviewRoute ||
+      isBlogRoute ||
+      (typeof window !== 'undefined' && window.location.search.includes('guide='))
+    ) {
       navigateTo('/');
     }
     setActiveTab('home');
@@ -5203,6 +5505,8 @@ export default function App() {
               isAdmin={isAdmin}
               signingIn={signingIn}
               onHome={handleReturnHome}
+              onOpenBlog={handleOpenBlog}
+              isBlogRoute={isBlogRoute}
               onMyTrips={() => {
                 if (user) {
                   navigateTo('/');
@@ -5270,7 +5574,7 @@ export default function App() {
          {mapsQuotaExceeded && <MapsQuotaBanner />}
          <div className="relative z-10 flex flex-col min-h-screen justify-between">
            <div>
-             <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); handleCloseGuide(); }} onOpenAdmin={handleOpenAdmin} onSignIn={() => openAuthModal('signin')} onLogOut={handleLogOut} activeTab={'home'} onUpgrade={handleUnlock} />
+             <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onOpenBlog={handleOpenBlog} isBlogRoute={false} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); handleCloseGuide(); }} onOpenAdmin={handleOpenAdmin} onSignIn={() => openAuthModal('signin')} onLogOut={handleLogOut} activeTab={'home'} onUpgrade={handleUnlock} />
              <BlogPostDisplay
                post={viewingData.post}
                allPosts={baseArticles}
@@ -5284,6 +5588,7 @@ export default function App() {
                isAuthenticated={Boolean(user)}
                onOpenSamplePreview={(dest) => handleOpenSamplePreview(dest)}
                onOpenLegalDoc={openLegalDoc}
+               onOpenBlog={handleOpenBlog}
                onPlanDestination={(dest) => {
                  handleCloseGuide();
                  handleStartPlanning(dest || viewingData.post.destination);
@@ -5326,6 +5631,84 @@ export default function App() {
     );
   }
 
+  if (isBlogRoute) {
+    return (
+      <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative whisk-ombre-bg transition-all duration-700">
+        {mapsQuotaExceeded && <MapsQuotaBanner />}
+        <div className="relative z-10 flex flex-col min-h-screen justify-between">
+          <div>
+            <Navbar
+              user={user}
+              username={username}
+              membershipTier={membershipTier}
+              isAdmin={isAdmin}
+              signingIn={signingIn}
+              onHome={handleReturnHome}
+              onOpenBlog={handleOpenBlog}
+              isBlogRoute={true}
+              onMyTrips={() => {
+                if (user) {
+                  navigateTo('/');
+                  setActiveTab('my-trips');
+                  setItinerary(null);
+                } else {
+                  openAuthModal('signin');
+                }
+              }}
+              onOpenAdmin={handleOpenAdmin}
+              onSignIn={() => openAuthModal('signin')}
+              onLogOut={handleLogOut}
+              activeTab={'home'}
+              onUpgrade={handleUnlock}
+            />
+            <WhiskBlogPage
+              posts={baseArticles}
+              onViewPost={handleViewPost}
+              onBackHome={handleReturnHome}
+              onOpenSamplePreview={() => handleOpenSamplePreview()}
+              onStartPlanning={() => handleStartPlanning()}
+            />
+          </div>
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} />
+        </div>
+        <AuthModal
+          isOpen={isProfileGateOpen && !user}
+          initialMode={authModalInitialMode}
+          onOpenLegalDoc={openLegalDoc}
+          onClose={() => {
+            setIsProfileGateOpen(false);
+            setPendingPlannerAfterAuth(false);
+            clearAuthError();
+          }}
+        />
+        <LegalConsentModal
+          isOpen={Boolean(user && needsLegalConsent)}
+          onOpenLegalDoc={openLegalDoc}
+        />
+        <LegalModal
+          activeDocId={activeLegalDocId}
+          onSelectDoc={openLegalDoc}
+          onClose={closeLegalDoc}
+        />
+        <WhiskPassportModal
+          isOpen={isMembershipModalOpen}
+          onClose={() => {
+            setIsMembershipModalOpen(false);
+            setPassportPromptReason(null);
+          }}
+          user={user}
+          membershipTier={membershipTier}
+          isAdmin={isAdmin}
+          itineraryId={itinerary?.id || null}
+          onRequireAuth={openAuthModal}
+          onOpenLegalDoc={openLegalDoc}
+          onPaymentVerified={applyVerifiedCheckoutResult}
+          promptReason={passportPromptReason}
+        />
+      </div>
+    );
+  }
+
   const totalRememberedSpots = new Set([
     ...savedPlaces.map((p) => p.name.toLowerCase()),
     ...exploredSpots.map((s) => s.name.toLowerCase()),
@@ -5334,7 +5717,7 @@ export default function App() {
   return (
     <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative transition-all duration-700 whisk-ombre-bg">
       {mapsQuotaExceeded && <MapsQuotaBanner />}
-      <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); setShowForm(false); }} onOpenAdmin={handleOpenAdmin} onSignIn={openAuthModal} onLogOut={handleLogOut} activeTab={activeTab} onUpgrade={handleUnlock} />
+      <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onOpenBlog={handleOpenBlog} isBlogRoute={isBlogRoute} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); setShowForm(false); }} onOpenAdmin={handleOpenAdmin} onSignIn={openAuthModal} onLogOut={handleLogOut} activeTab={activeTab} onUpgrade={handleUnlock} />
 
       {checkoutBanner && (
         <div className="max-w-4xl mx-auto px-6 mt-6 relative z-30">
@@ -5481,8 +5864,7 @@ export default function App() {
             onPrev={handlePrevGuides}
             onNext={handleNextGuides}
             onView={handleViewPost} 
-            showAll={showAllArticles}
-            onToggleShowAll={() => setShowAllArticles(prev => !prev)}
+            onOpenBlogPage={handleOpenBlog}
             hasMultiple={shuffledArticles.length > 3}
           />
           <section id="whisk-passport" aria-label="Whisk Passport subscriptions and payments" className="relative z-10 py-10 sm:py-14">

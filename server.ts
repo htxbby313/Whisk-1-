@@ -6514,7 +6514,7 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
           .join('')}</section>`
       : '';
 
-  const ssrBodyHtml = `<article class="max-w-4xl mx-auto px-6 py-10">
+  const ssrBodyHtml = `<article data-ssr-guide="${escapeHtmlAttr(entry.slug)}" class="max-w-4xl mx-auto px-6 py-10">
   <header>
     <p>Whisk Field Guide · Travel better, not busier</p>
     <h1>${escapeHtmlAttr(headline)}</h1>
@@ -6620,7 +6620,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   if (previewMatch) {
     const slug = (previewMatch[1] || 'sydney').toLowerCase();
     const canonicalUrl = `${PRODUCTION_DOMAIN}/preview/${encodeURIComponent(slug)}`;
-    const sampleSsrHtml = `<article class="max-w-4xl mx-auto px-6 py-10">
+    const sampleSsrHtml = `<article data-ssr-guide="preview-sydney" class="max-w-4xl mx-auto px-6 py-10">
   <header>
     <p>Public Sample Itinerary · No account or payment card required</p>
     <h1>A Day in Sydney, at Your Pace — Free Sample Itinerary</h1>
@@ -6651,6 +6651,56 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       canonicalUrl,
       ogType: 'article',
       ssrBodyHtml: sampleSsrHtml,
+    };
+  }
+
+  // 2.5. Dedicated Blog & Field Guides index (/blog, /guides, /journal)
+  if (/^\/(?:blog|guides|journal)$/i.test(pathname)) {
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/blog`;
+    const blogTitle = 'The Whisk Journal — Destination Field Guides & Travel Blog | Whisk';
+    const blogDesc =
+      'Browse Whisk’s complete library of neighborhood-first destination field guides, public transit itineraries, and transparent AI travel-planning research.';
+    const guideItemsHtml = Object.values(KNOWN_GUIDE_META)
+      .filter((entry, idx, arr) => arr.findIndex((e) => e.slug === entry.slug) === idx)
+      .map(
+        (entry) =>
+          `<li><a href="/?guide=${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
+            entry.headline || entry.title
+          )}</strong></a> — ${escapeHtmlAttr(entry.description)}</li>`
+      )
+      .join('\n');
+    const blogSsrHtml = `<main data-ssr-blog="whisk-journal" class="max-w-5xl mx-auto px-6 py-10">
+  <header>
+    <p>The Whisk Journal · Blog &amp; Field Guides</p>
+    <h1>Stories, Local Field Guides &amp; Travel Research</h1>
+    <p>${escapeHtmlAttr(blogDesc)}</p>
+  </header>
+  <section aria-label="Published Blog Guides">
+    <h2>All Published Guides</h2>
+    <ul>
+      ${guideItemsHtml}
+    </ul>
+  </section>
+</main>`;
+    const blogJsonLd = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'Blog',
+      name: 'The Whisk Journal',
+      url: canonicalUrl,
+      description: blogDesc,
+      publisher: {
+        '@type': 'Organization',
+        name: 'Coleman & Co. Holdings LLC',
+        url: PRODUCTION_DOMAIN,
+      },
+    });
+    return {
+      title: blogTitle,
+      description: blogDesc,
+      canonicalUrl,
+      ogType: 'website',
+      ssrBodyHtml: blogSsrHtml,
+      jsonLdScript: blogJsonLd,
     };
   }
 
@@ -6782,6 +6832,7 @@ app.get('/sitemap.xml', async (_req, res) => {
 
   const urls = [
     `  <url><loc>${PRODUCTION_DOMAIN}/</loc></url>`,
+    `  <url><loc>${PRODUCTION_DOMAIN}/blog</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/preview/sydney</loc></url>`,
     ...PUBLIC_LEGAL_DOCS.map(
       (docEntry) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}${docEntry.publicPath}`)}</loc></url>`

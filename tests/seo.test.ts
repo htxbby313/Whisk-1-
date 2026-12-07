@@ -148,5 +148,17 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     const previewHtml = await previewRes.text();
     assert.match(previewHtml, /<article[^>]*data-ssr-guide="preview-sydney"/i);
     assert.match(previewHtml, /2026-12-06/);
+
+    assert.equal(
+      locs.some((loc) => isExactWhiskUrl(loc, '/blog')),
+      true,
+      'sitemap.xml must include exact https://whisk.travel/blog URL'
+    );
+
+    const blogRes = await fetch(new URL('/blog', liveBaseUrl));
+    assert.equal(blogRes.status, 200);
+    const blogHtml = await blogRes.text();
+    assert.match(blogHtml, /<main[^>]*data-ssr-blog="whisk-journal"/i);
+    assert.match(blogHtml, /The Whisk Journal/i);
   }
 });
