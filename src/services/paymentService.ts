@@ -18,6 +18,7 @@ export interface PaymentPlanInfo {
 export interface PaymentConfigResponse {
   configured: boolean;
   embeddedEnabled: boolean;
+  elementsEnabled?: boolean;
   publishableKey: string | null;
   provider: 'stripe';
   plans: PaymentPlanInfo[];
@@ -39,7 +40,7 @@ export interface BillingStatusResponse {
 }
 
 export interface CreateCheckoutResponse {
-  uiMode: 'embedded' | 'hosted';
+  uiMode: 'elements' | 'embedded' | 'hosted';
   url?: string;
   clientSecret?: string;
   sessionId: string;
@@ -126,6 +127,7 @@ export async function fetchPaymentConfig(): Promise<PaymentConfigResponse> {
     return {
       configured: false,
       embeddedEnabled: false,
+      elementsEnabled: false,
       publishableKey: null,
       provider: 'stripe',
       plans: [],
@@ -150,7 +152,7 @@ export async function fetchBillingStatus(): Promise<BillingStatusResponse | null
 export async function createStripeCheckoutSession(params: {
   plan: PassportPlan;
   itineraryId?: string | null;
-  uiMode?: 'embedded' | 'hosted';
+  uiMode?: 'elements' | 'embedded' | 'hosted';
 }): Promise<CreateCheckoutResponse> {
   const headers = await getAuthHeaders();
   const res = await fetch('/api/payments/create-checkout-session', {
@@ -159,7 +161,7 @@ export async function createStripeCheckoutSession(params: {
     body: JSON.stringify({
       plan: params.plan,
       itineraryId: params.itineraryId || undefined,
-      uiMode: params.uiMode || 'hosted',
+      uiMode: params.uiMode || 'elements',
     }),
   });
   const payload = await res.json().catch(() => ({}));

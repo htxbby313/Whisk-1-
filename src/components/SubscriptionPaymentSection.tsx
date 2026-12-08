@@ -1,6 +1,17 @@
 import * as React from 'react';
-import { loadStripe, Stripe } from '@stripe/stripe-js';
-import { EmbeddedCheckout, EmbeddedCheckoutProvider } from '@stripe/react-stripe-js';
+import {
+  loadStripe,
+  Stripe,
+  StripeCheckoutElementsSdkOptions,
+  StripeExpressCheckoutElementConfirmEvent,
+} from '@stripe/stripe-js';
+import {
+  CheckoutElementsProvider,
+  CurrencySelectorElement,
+  ExpressCheckoutElement,
+  PaymentElement,
+  useCheckoutElements,
+} from '@stripe/react-stripe-js/checkout';
 import {
   AlertCircle,
   ArrowLeft,
@@ -14,10 +25,11 @@ import {
   Lock,
   MapPin,
   ShieldCheck,
+  Tag,
+  X,
 } from 'lucide-react';
 import { MembershipTier } from '../../types';
 import { LegalDocId } from '../legal/catalog';
-import { WHISK_CAPABILITY_MATRIX } from '../data/priorityGeoArticles';
 import {
   BillingStatusResponse,
   createStripeBillingPortalSession,
@@ -41,6 +53,337 @@ function getStripePromise(publishableKey: string): Promise<Stripe | null> {
   return existing;
 }
 
+const WHISK_ELEMENTS_APPEARANCE = {
+  theme: 'stripe' as const,
+  variables: {
+    colorPrimary: '#0F172A',
+    colorBackground: '#FFFFFF',
+    colorText: '#0F172A',
+    colorDanger: '#DC2626',
+    fontFamily: '"Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif',
+    spacingUnit: '4px',
+    borderRadius: '12px',
+  },
+};
+
+interface WhiskElementsCheckoutFormProps {
+  planName: string;
+  planPrice: string;
+  planCadence: string;
+  billingDisclosure: string;
+  onPaymentSuccess: () => Promise<void>;
+  onSwitchToHosted: () => void;
+  submittingHosted: boolean;
+}
+
+const WhiskElementsCheckoutForm: React.FC<WhiskElementsCheckoutFormProps> = ({
+  planName,
+  planPrice,
+  planCadence,
+  billingDisclosure,
+  onPaymentSuccess,
+  onSwitchToHosted,
+  submittingHosted,
+}) => {
+  const checkoutState = useCheckoutElements();
+  const [confirming, setConfirming] = React.useState(false);
+  const [formError, setFormError] = React.useState<string | null>(null);
+  const [expressReady, setExpressReady] = React.useState(false);
+  const [stripePromoInput, setStripePromoInput] = React.useState('');
+  const [applyingStripePromo, setApplyingStripePromo] = React.useState(false);
+  const [stripePromoError, setStripePromoError] = React.useState<string | null>(null);
+
+  if (checkoutState.type === 'loading') {
+    return (
+      <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-600">
+        <Loader2 className="w-7 h-7 animate-spin text-[var(--whisk-terracotta)]" />
+        <div className="text-sm font-bold text-[var(--whisk-navy)]">
+          Loading secure Stripe payment form...
+        </div>
+      </div>
+    );
+  }
+
+  if (checkoutState.type === 'error') {
+    return (
+      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800 space-y-3">
+        <div className="flex items-start gap-2.5 font-semibold">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+          <span>{checkoutState.error.message || 'Unable to load Stripe Elements checkout.'}</span>
+        </div>
+        <button
+          type="button"
+          onClick={onSwitchToHosted}
+          disabled={submittingHosted}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--whisk-navy)] text-white text-xs font-bold cursor-pointer hover:bg-slate-800 disabled:opacity-60"
+        >
+          <span>Continue on Stripe-Hosted Checkout</span>
+          <ExternalLink className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    );
+  }
+
+  const { checkout } = checkoutState;
+  const totalAmount = checkout.total?.total?.amount || planPrice;
+  const subtotalAmount = checkout.total?.subtotal?.amount || planPrice;
+  const discountAmount = checkout.total?.discount;
+  const taxExclusiveAmount = checkout.total?.taxExclusive;
+  const activeDiscount = checkout.discountAmounts?.[0] || null;
+  const hasCurrencyOptions = Boolean(checkout.currencyOptions && checkout.currencyOptions.length > 1);
+
+  const handleConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+    setConfirming(true);
+    try {
+      const result = await checkout.confirm({ redirect: 'if_required' });
+      if (result.type === 'error') {
+        setFormError(result.error.message || 'Your payment could not be confirmed. Please check your details.');
+        return;
+      }
+      await onPaymentSuccess();
+    } catch (err: any) {
+      setFormError(err?.message || 'Unable to complete payment right now. Please try again.');
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const handleExpressConfirm = async (event: StripeExpressCheckoutElementConfirmEvent) => {
+    setFormError(null);
+    setConfirming(true);
+    try {
+      const result = await checkout.confirm({
+        expressCheckoutConfirmEvent: event,
+        redirect: 'if_required',
+      });
+      if (result.type === 'error') {
+        setFormError(result.error.message || 'Express payment could not be completed.');
+        return;
+      }
+      await onPaymentSuccess();
+    } catch (err: any) {
+      setFormError(err?.message || 'Unable to complete express payment right now.');
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  const handleApplyStripePromo = async () => {
+    const code = stripePromoInput.trim();
+    if (!code) return;
+    setStripePromoError(null);
+    setApplyingStripePromo(true);
+    try {
+      const res = await checkout.applyPromotionCode(code);
+      if (res.type === 'error') {
+        setStripePromoError(res.error.message || 'That promotion code is not valid.');
+      } else {
+        setStripePromoInput('');
+      }
+    } catch (err: any) {
+      setStripePromoError(err?.message || 'Could not apply promotion code.');
+    } finally {
+      setApplyingStripePromo(false);
+    }
+  };
+
+  const handleRemoveStripePromo = async () => {
+    setStripePromoError(null);
+    setApplyingStripePromo(true);
+    try {
+      await checkout.removePromotionCode();
+    } catch {
+      // Non-fatal
+    } finally {
+      setApplyingStripePromo(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      {/* Left: Stripe Web Elements Payment Form */}
+      <form
+        onSubmit={handleConfirm}
+        className="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 space-y-5"
+      >
+        <div className={expressReady ? 'space-y-3' : 'hidden'}>
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            Express Checkout
+          </div>
+          <ExpressCheckoutElement
+            onReady={({ availablePaymentMethods }) => {
+              setExpressReady(Boolean(availablePaymentMethods && Object.values(availablePaymentMethods).some(Boolean)));
+            }}
+            onConfirm={handleExpressConfirm}
+          />
+          <div className="relative py-1">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-200" />
+            </div>
+            <div className="relative flex justify-center text-[11px] font-semibold uppercase tracking-wider">
+              <span className="bg-white px-3 text-slate-400">Or pay with card / Link</span>
+            </div>
+          </div>
+        </div>
+
+        {hasCurrencyOptions && (
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
+              Choose Currency
+            </div>
+            <CurrencySelectorElement />
+          </div>
+        )}
+
+        <div>
+          <PaymentElement
+            options={{
+              layout: 'tabs',
+            }}
+          />
+        </div>
+
+        {(formError || checkout.lastPaymentError?.message) && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 flex items-start gap-2.5 text-xs font-medium text-rose-800"
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
+            <span>{formError || checkout.lastPaymentError?.message}</span>
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={confirming || !checkout.canConfirm}
+          className="w-full py-3.5 px-5 rounded-2xl vibrant-gradient text-white font-extrabold text-sm tracking-wide shadow-md hover:opacity-95 transition-opacity cursor-pointer disabled:opacity-55 flex items-center justify-center gap-2"
+        >
+          {confirming ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Confirming Secure Payment...</span>
+            </>
+          ) : (
+            <>
+              <Lock className="w-4 h-4" />
+              <span>Pay {totalAmount}</span>
+            </>
+          )}
+        </button>
+
+        <p className="text-[11px] text-slate-500 leading-relaxed text-center">
+          {billingDisclosure} Encrypted and processed by Stripe.
+        </p>
+      </form>
+
+      {/* Right: Live Order Summary & Stripe Promotion Codes */}
+      <div className="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
+        <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-[var(--whisk-terracotta)] mb-1">
+              Order Summary
+            </div>
+            <div className="text-base font-black text-[var(--whisk-navy)]">{planName}</div>
+            <div className="text-xs font-medium text-slate-500 mt-0.5">{planCadence}</div>
+          </div>
+          <div className="text-right">
+            <div className="text-lg font-black text-[var(--whisk-navy)] tabular-nums">
+              {subtotalAmount}
+            </div>
+          </div>
+        </div>
+
+        {/* Stripe Promotion Code Input */}
+        <div className="space-y-2">
+          {activeDiscount ? (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-900">
+              <span className="inline-flex items-center gap-1.5 font-bold">
+                <Tag className="w-3.5 h-3.5 text-emerald-600" />
+                {activeDiscount.displayName || activeDiscount.promotionCode || 'Discount applied'}
+              </span>
+              <button
+                type="button"
+                onClick={handleRemoveStripePromo}
+                disabled={applyingStripePromo}
+                className="text-emerald-700 hover:text-emerald-950 p-0.5 cursor-pointer"
+                aria-label="Remove promotion code"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={stripePromoInput}
+                onChange={(e) => {
+                  setStripePromoInput(e.target.value);
+                  if (stripePromoError) setStripePromoError(null);
+                }}
+                placeholder="Stripe promo code"
+                aria-label="Stripe promotion code"
+                disabled={applyingStripePromo}
+                className="flex-1 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white text-xs font-semibold text-[var(--whisk-navy)] focus:outline-none focus:ring-2 focus:ring-[var(--whisk-navy)]/15"
+              />
+              <button
+                type="button"
+                onClick={handleApplyStripePromo}
+                disabled={applyingStripePromo || !stripePromoInput.trim()}
+                className="h-9 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-[var(--whisk-navy)] transition-colors cursor-pointer disabled:opacity-50"
+              >
+                {applyingStripePromo ? 'Applying...' : 'Apply'}
+              </button>
+            </div>
+          )}
+          {stripePromoError && (
+            <p className="text-[11px] font-medium text-rose-600">{stripePromoError}</p>
+          )}
+        </div>
+
+        <div className="space-y-2 pt-2 border-t border-slate-100 text-xs">
+          <div className="flex items-center justify-between text-slate-600 font-medium">
+            <span>Subtotal</span>
+            <span className="tabular-nums">{subtotalAmount}</span>
+          </div>
+          {discountAmount && discountAmount.minorUnitsAmount > 0 && (
+            <div className="flex items-center justify-between text-emerald-700 font-semibold">
+              <span>Discount</span>
+              <span className="tabular-nums">-{discountAmount.amount}</span>
+            </div>
+          )}
+          {taxExclusiveAmount && taxExclusiveAmount.minorUnitsAmount > 0 && (
+            <div className="flex items-center justify-between text-slate-600 font-medium">
+              <span>Tax</span>
+              <span className="tabular-nums">{taxExclusiveAmount.amount}</span>
+            </div>
+          )}
+          <div className="flex items-center justify-between pt-2.5 border-t border-slate-100 text-sm font-black text-[var(--whisk-navy)]">
+            <span>Total due today</span>
+            <span className="tabular-nums text-[var(--whisk-terracotta)]">{totalAmount}</span>
+          </div>
+        </div>
+
+        <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span className="inline-flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>Powered by Stripe Elements</span>
+          </span>
+          <button
+            type="button"
+            onClick={onSwitchToHosted}
+            disabled={submittingHosted}
+            className="font-bold text-slate-600 hover:text-[var(--whisk-navy)] underline cursor-pointer"
+          >
+            Hosted page
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 interface SubscriptionPaymentSectionProps {
   user: { uid: string; email?: string | null; displayName?: string | null } | null;
   membershipTier: MembershipTier;
@@ -50,6 +393,7 @@ interface SubscriptionPaymentSectionProps {
   compact?: boolean;
   onRequireAuth: () => void;
   onOpenLegalDoc: (docId: LegalDocId) => void;
+  onOpenFaq?: () => void;
   onPaymentVerified?: (result: VerifyCheckoutResponse) => Promise<void> | void;
   onClose?: () => void;
 }
@@ -124,6 +468,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
   compact = false,
   onRequireAuth,
   onOpenLegalDoc,
+  onOpenFaq,
   onPaymentVerified,
 }) => {
   const [stripeConfigured, setStripeConfigured] = React.useState<boolean | null>(null);
@@ -146,6 +491,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
   const [readyPortalUrl, setReadyPortalUrl] = React.useState<string | null>(null);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [promoCodeInput, setPromoCodeInput] = React.useState('');
+  const [showPromoEntry, setShowPromoEntry] = React.useState(false);
   const [redeemingPromo, setRedeemingPromo] = React.useState(false);
   const [promoError, setPromoError] = React.useState<string | null>(null);
 
@@ -240,9 +586,9 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
         const session = await createStripeCheckoutSession({
           plan: planKey,
           itineraryId,
-          uiMode: 'embedded',
+          uiMode: 'elements',
         });
-        if (session.uiMode === 'embedded' && session.clientSecret) {
+        if (session.uiMode === 'elements' && session.clientSecret) {
           setEmbeddedSession({
             plan: planKey,
             clientSecret: session.clientSecret,
@@ -258,10 +604,10 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
           }
           return;
         }
-        throw new Error('Unable to initialize embedded checkout. Please try again.');
+        throw new Error('Unable to initialize Stripe Elements checkout. Please try again.');
       } catch (err: any) {
         setErrorMessage(
-          err?.message || 'Unable to launch embedded checkout right now. Please try again.'
+          err?.message || 'Unable to launch on-page checkout right now. Please try again.'
         );
       } finally {
         setSubmittingPlan(null);
@@ -298,13 +644,16 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
     }
   }, [embeddedSession, onPaymentVerified]);
 
-  const embeddedOptions = React.useMemo(() => {
+  const elementsCheckoutOptions = React.useMemo<StripeCheckoutElementsSdkOptions | null>(() => {
     if (!embeddedSession) return null;
     return {
       clientSecret: embeddedSession.clientSecret,
-      onComplete: handleEmbeddedComplete,
+      elementsOptions: {
+        appearance: WHISK_ELEMENTS_APPEARANCE,
+      },
+      ...(user?.email ? { defaultValues: { email: user.email } } : {}),
     };
-  }, [embeddedSession, handleEmbeddedComplete]);
+  }, [embeddedSession, user?.email]);
 
   const handleOpenPortal = async () => {
     setErrorMessage(null);
@@ -493,6 +842,38 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
           </div>
         )}
 
+        {/* Past-Due Payment Recovery Alert */}
+        {user && billingStatus?.status === 'past_due' && (
+          <div className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <div className="text-sm font-extrabold text-amber-950">
+                  Action needed: subscription renewal payment failed
+                </div>
+                <div className="text-xs font-medium text-amber-900">
+                  Update your payment method in the Stripe Billing Portal to keep uninterrupted Whisk Passport access.
+                </div>
+              </div>
+            </div>
+            {billingStatus.hasStripeCustomer && (
+              <button
+                type="button"
+                onClick={handleOpenPortal}
+                disabled={openingPortal}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+              >
+                {openingPortal ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <CreditCard className="w-3.5 h-3.5" />
+                )}
+                <span>Update Payment Method</span>
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Inline Embedded Checkout / Promo Code Completion Banner */}
         {completedEmbedded && (
           <div className="mb-6 rounded-2xl bg-emerald-600 text-white px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-lg">
@@ -608,10 +989,10 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
           </div>
         )}
 
-        {/* Full Embedded Stripe Checkout Container */}
-        {embeddedSession && stripePromise && embeddedOptions ? (
+        {/* Stripe Web Elements Checkout (Checkout Sessions API with ui_mode: 'elements') */}
+        {embeddedSession && stripePromise && elementsCheckoutOptions && selectedPlanDetails ? (
           <div className="rounded-3xl border border-slate-200 bg-slate-50/70 p-4 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-4 border-b border-slate-200/80">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-200/80">
               <div className="flex items-center gap-3">
                 <button
                   type="button"
@@ -624,15 +1005,13 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>Change Plan</span>
                 </button>
-                {selectedPlanDetails && (
-                  <div className="text-xs sm:text-sm font-bold text-[var(--whisk-navy)]">
-                    {selectedPlanDetails.name} ·{' '}
-                    <span className="text-[var(--whisk-terracotta)]">
-                      {selectedPlanDetails.price}
-                    </span>{' '}
-                    <span className="text-slate-500 font-medium">{selectedPlanDetails.cadence}</span>
-                  </div>
-                )}
+                <div className="text-xs sm:text-sm font-bold text-[var(--whisk-navy)]">
+                  {selectedPlanDetails.name} ·{' '}
+                  <span className="text-[var(--whisk-terracotta)]">
+                    {selectedPlanDetails.price}
+                  </span>{' '}
+                  <span className="text-slate-500 font-medium">{selectedPlanDetails.cadence}</span>
+                </div>
               </div>
 
               <button
@@ -641,7 +1020,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                 disabled={submittingPlan !== null}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[var(--whisk-navy)] underline cursor-pointer self-start sm:self-auto"
               >
-                <span>Open Stripe in a new tab instead</span>
+                <span>Open Stripe-hosted page instead</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -654,14 +1033,22 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                 </div>
               </div>
             ) : (
-              <div id="checkout" className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-100 overflow-hidden">
-                <EmbeddedCheckoutProvider
+              <div id="checkout">
+                <CheckoutElementsProvider
                   key={embeddedSession.sessionId}
                   stripe={stripePromise}
-                  options={embeddedOptions}
+                  options={elementsCheckoutOptions}
                 >
-                  <EmbeddedCheckout />
-                </EmbeddedCheckoutProvider>
+                  <WhiskElementsCheckoutForm
+                    planName={selectedPlanDetails.name}
+                    planPrice={selectedPlanDetails.price}
+                    planCadence={selectedPlanDetails.cadence}
+                    billingDisclosure={selectedPlanDetails.billingDisclosure}
+                    onPaymentSuccess={handleEmbeddedComplete}
+                    onSwitchToHosted={() => launchHostedCheckout(embeddedSession.plan)}
+                    submittingHosted={submittingPlan !== null}
+                  />
+                </CheckoutElementsProvider>
               </div>
             )}
           </div>
@@ -732,54 +1119,50 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
           </div>
         )}
 
-        {/* Beta Tester & Promo Code Redemption */}
-        {!embeddedSession && (
-          <div className="mt-6 rounded-2xl border border-slate-200/90 bg-slate-50/80 p-4 sm:p-5">
+        {/* Subtle collapsible promo/invite code entry (expanded only on click) */}
+        {!embeddedSession && showPromoEntry && (
+          <div className="mt-5 pt-4 border-t border-slate-100">
             <form
               onSubmit={handleRedeemPromo}
-              className="flex flex-col md:flex-row md:items-center justify-between gap-3.5"
+              className="flex flex-col sm:flex-row sm:items-center gap-2.5 max-w-md"
             >
-              <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-xl bg-[var(--whisk-navy)] text-white flex items-center justify-center shrink-0 mt-0.5">
-                  <Gift className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="text-sm font-extrabold text-[var(--whisk-navy)]">
-                    Have a Beta Tester or Lifetime Perk Code?
-                  </div>
-                  <p className="text-xs text-slate-600 font-medium">
-                    Enter your tester code to unlock your tier or claim free lifetime access — no card required.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full md:w-auto md:min-w-[360px]">
-                <input
-                  type="text"
-                  value={promoCodeInput}
-                  onChange={(e) => {
-                    setPromoCodeInput(e.target.value.toUpperCase());
-                    if (promoError) setPromoError(null);
-                  }}
-                  placeholder="WHISK-BETA-..."
-                  aria-label="Beta tester or promo code"
-                  maxLength={48}
-                  autoCapitalize="characters"
-                  spellCheck={false}
-                  disabled={redeemingPromo}
-                  className="flex-1 h-11 px-3.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-mono font-bold tracking-wider uppercase text-[var(--whisk-navy)] placeholder:text-slate-400 placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-[var(--whisk-navy)]/20"
-                />
+              <input
+                type="text"
+                value={promoCodeInput}
+                onChange={(e) => {
+                  setPromoCodeInput(e.target.value.toUpperCase());
+                  if (promoError) setPromoError(null);
+                }}
+                placeholder="Enter invite or access code"
+                aria-label="Invite or access code"
+                maxLength={48}
+                autoCapitalize="characters"
+                spellCheck={false}
+                disabled={redeemingPromo}
+                className="flex-1 h-9 px-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs font-mono font-semibold tracking-wider uppercase text-[var(--whisk-navy)] placeholder:text-slate-400 placeholder:font-sans placeholder:normal-case placeholder:tracking-normal focus:outline-none focus:ring-2 focus:ring-[var(--whisk-navy)]/15"
+              />
+              <div className="flex items-center gap-2">
                 <button
                   type="submit"
                   disabled={redeemingPromo}
-                  className="h-11 px-5 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-xs font-bold tracking-wide inline-flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-60 transition-colors shrink-0"
+                  className="h-9 px-4 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer disabled:opacity-60 transition-colors"
                 >
                   {redeemingPromo ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
-                    <Gift className="w-4 h-4" />
+                    <Gift className="w-3.5 h-3.5" />
                   )}
-                  <span>{redeemingPromo ? 'Applying...' : 'Apply Code'}</span>
+                  <span>{redeemingPromo ? 'Applying...' : 'Apply'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPromoEntry(false);
+                    setPromoError(null);
+                  }}
+                  className="h-9 px-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  Cancel
                 </button>
               </div>
             </form>
@@ -787,118 +1170,12 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
             {promoError && (
               <div
                 role="alert"
-                className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-rose-800"
+                className="mt-2.5 max-w-md rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 flex items-center gap-2 text-xs font-medium text-rose-800"
               >
-                <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 text-rose-600" />
                 <span>{promoError}</span>
               </div>
             )}
-          </div>
-        )}
-
-        {!compact && (
-          <div className="mt-8 pt-6 border-t border-slate-100 space-y-6">
-            {/* Pricing & Free-Sample FAQ */}
-            <section aria-labelledby="whisk-pricing-faq-heading" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3
-                  id="whisk-pricing-faq-heading"
-                  className="text-base sm:text-lg font-black text-[var(--whisk-navy)] tracking-tight"
-                >
-                  Pricing, Free Sample &amp; Renewal FAQ
-                </h3>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Last checked: December 6, 2026
-                </span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 text-xs text-slate-600 leading-relaxed">
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
-                  <div className="font-extrabold text-[var(--whisk-navy)]">
-                    What does the Free Sample (/preview/sydney) include?
-                  </div>
-                  <p>
-                    The free sample is $0 with no account or payment card required. It includes a complete Day 1 Sydney itinerary with Morning, Afternoon, and Evening stops, transit estimates, AUD budget hints, official source links, a Days 2–3 route outline, and an interactive Stay22 hotel map. Because it is a fixed example route, it is not personalized to your travel dates until you generate your own trip.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
-                  <div className="font-extrabold text-[var(--whisk-navy)]">
-                    What does the $4.99 Single Trip Unlock open?
-                  </div>
-                  <p>
-                    A one-time $4.99 payment (no subscription, never auto-renews) unlocks every day, neighborhood walking loop, map pin, dining and hotel recommendation, Commuter Hub transit link, and print/PDF export for one tailored itinerary.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
-                  <div className="font-extrabold text-[var(--whisk-navy)]">
-                    How do Monthly ($9.99/mo) &amp; Annual ($79.99/yr) Passports renew and cancel?
-                  </div>
-                  <p>
-                    Passport plans unlock unlimited multi-day itineraries and renew automatically via Stripe at the end of each monthly or annual billing cycle until canceled. Cancel anytime in one click via &ldquo;Manage Billing &amp; Invoices&rdquo; or by emailing <a href="mailto:privacy@whisk.travel" className="font-bold text-[var(--whisk-navy)] underline">privacy@whisk.travel</a>; canceling stops future charges while keeping active access through the end of your paid period.
-                  </p>
-                </div>
-                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-1.5">
-                  <div className="font-extrabold text-[var(--whisk-navy)]">
-                    How do Commuter Hub &amp; partner booking links work?
-                  </div>
-                  <p>
-                    Whisk is an itinerary planning and local-guide service, not a licensed travel agent or real-time transit telemetry feed. Commuter Hub provides outbound links to transit and airport transfer resources. Partner links (Stay22, Airalo, Priority Pass) may earn an affiliate commission at no extra cost to you without influencing which neighborhoods or public transit routes we recommend.
-                  </p>
-                </div>
-              </div>
-            </section>
-
-            {/* Public Capability Matrix */}
-            <details className="group rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4 sm:p-5">
-              <summary className="flex flex-wrap items-center justify-between gap-2 cursor-pointer list-none">
-                <div>
-                  <span className="text-sm font-black text-[var(--whisk-navy)]">
-                    Public Capability Matrix — What Whisk Supports Today
-                  </span>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Transparent verification of Supported, Partner Link Only, Unsupported, and Not Yet Verified features (checked 2026-12-06).
-                  </p>
-                </div>
-                <span className="text-xs font-bold text-[var(--whisk-terracotta)] group-open:rotate-180 transition-transform">
-                  ▼
-                </span>
-              </summary>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-[11px] font-black uppercase tracking-wider text-slate-500">
-                      <th className="py-2 pr-3">Capability</th>
-                      <th className="py-2 pr-3">Status</th>
-                      <th className="py-2">Verification &amp; Scope Note</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200/70 text-slate-600">
-                    {WHISK_CAPABILITY_MATRIX.map((row) => (
-                      <tr key={row.capability}>
-                        <td className="py-2.5 pr-3 font-bold text-[var(--whisk-navy)] align-top">
-                          {row.capability}
-                        </td>
-                        <td className="py-2.5 pr-3 align-top whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-md font-bold text-[11px] ${
-                              row.status === 'Supported'
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : row.status === 'Partner Link Only'
-                                ? 'bg-sky-100 text-sky-800'
-                                : row.status === 'Not Yet Verified'
-                                ? 'bg-amber-100 text-amber-900'
-                                : 'bg-slate-200 text-slate-700'
-                            }`}
-                          >
-                            {row.status}
-                          </span>
-                        </td>
-                        <td className="py-2.5 align-top leading-relaxed">{row.details}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
           </div>
         )}
 
@@ -910,7 +1187,24 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                 Major cards, Apple Pay &amp; Google Pay accepted via Stripe · Whisk is operated by Coleman &amp; Co. Holdings LLC.
               </span>
             </div>
-            <div className="text-left sm:text-right shrink-0">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-left sm:text-right shrink-0">
+              {onOpenFaq && (
+                <>
+                  <a
+                    href="/faq"
+                    onClick={(e) => {
+                      if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                        e.preventDefault();
+                        onOpenFaq();
+                      }
+                    }}
+                    className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
+                  >
+                    Pricing &amp; Capability FAQ
+                  </a>
+                  <span className="text-slate-300">·</span>
+                </>
+              )}
               <button
                 type="button"
                 onClick={() => onOpenLegalDoc('terms')}
@@ -918,23 +1212,23 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
               >
                 Terms
               </button>
-              {' · '}
+              <span className="text-slate-300">·</span>
               <button
                 type="button"
                 onClick={() => onOpenLegalDoc('refunds')}
                 className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
               >
-                Refund &amp; Cancellation Policy
+                Refund Policy
               </button>
-              {' · '}
+              <span className="text-slate-300">·</span>
               <button
                 type="button"
                 onClick={() => onOpenLegalDoc('privacy')}
                 className="underline font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] cursor-pointer"
               >
-                Privacy Policy
+                Privacy
               </button>
-              {' · '}
+              <span className="text-slate-300">·</span>
               <button
                 type="button"
                 onClick={() => onOpenLegalDoc('disclaimer')}
@@ -944,25 +1238,20 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
               </button>
             </div>
           </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Single Trip ($4.99) is a one-time payment with no subscription. Monthly ($9.99/month) and Annual ($79.99/year) Passports renew automatically until canceled; canceling stops future renewals. See our{' '}
-            <button
-              type="button"
-              onClick={() => onOpenLegalDoc('refunds')}
-              className="underline font-semibold text-slate-700 hover:text-[var(--whisk-terracotta)] cursor-pointer"
-            >
-              Refund &amp; Cancellation Policy
-            </button>{' '}
-            and{' '}
-            <button
-              type="button"
-              onClick={() => onOpenLegalDoc('disclaimer')}
-              className="underline font-semibold text-slate-700 hover:text-[var(--whisk-terracotta)] cursor-pointer"
-            >
-              Travel &amp; Affiliate Disclaimer
-            </button>{' '}
-            for details.
-          </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              Single Trip ($4.99) is a one-time payment with no subscription. Monthly ($9.99/month) and Annual ($79.99/year) Passports renew automatically until canceled; canceling stops future renewals.
+            </p>
+            {!embeddedSession && !showPromoEntry && (
+              <button
+                type="button"
+                onClick={() => setShowPromoEntry(true)}
+                className="text-[11px] font-medium text-slate-400 hover:text-slate-600 underline underline-offset-2 cursor-pointer whitespace-nowrap self-start sm:self-auto"
+              >
+                Have an access code?
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

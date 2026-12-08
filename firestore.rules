@@ -381,7 +381,11 @@ service cloud.firestore {
 
     // Public SEO & GEO Field Guides Collection (Non-PII organic discovery catalog + Admin moderation)
     match /publishedGuides/{guideId} {
-      allow get: if isValidId(guideId) && (resource.data.isPublished == true || isAdmin());
+      allow get: if isValidId(guideId) && (
+        (resource == null && isVerifiedUser())
+        || (resource != null && resource.data.isPublished == true)
+        || isAdmin()
+      );
       allow list: if resource.data.isPublished == true || isAdmin();
       allow create: if isValidId(guideId)
         && isVerifiedUser()

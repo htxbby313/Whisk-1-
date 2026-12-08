@@ -711,13 +711,103 @@ export function subscribeChatMessages(
 // --- Public SEO & GEO Field Guides (Organic Marketing Catalog) ---
 export async function publishGuideToFirestore(
   uid: string,
-  post: BlogPost
+  post: BlogPost,
+  options?: { skipIfExists?: boolean; isAdmin?: boolean }
 ): Promise<void> {
   const guideId = sanitizeId(post.id || `guide_${Date.now()}`);
-  const itineraryId = sanitizeId(post.itineraryId || `trip_${Date.now()}`);
+  const itineraryId = sanitizeId(post.itineraryId || guideId);
   const path = `publishedGuides/${guideId}`;
+  const guideRef = doc(db, 'publishedGuides', guideId);
+  let activeOp: OperationType = OperationType.WRITE;
 
   try {
+    activeOp = OperationType.GET;
+    const existingSnap = await getDoc(guideRef);
+
+    if (existingSnap.exists()) {
+      if (options?.skipIfExists) {
+        return;
+      }
+
+      const existingData = existingSnap.data() || {};
+      const isDocOwner = existingData.ownerId === uid;
+      const canAdminUpdate = Boolean(options?.isAdmin);
+      if (!isDocOwner && !canAdminUpdate) {
+        return;
+      }
+
+      const cleanKeywords = Array.isArray(post.keywords)
+        ? post.keywords.slice(0, 20).map((k) => safeStr(k, 80)).filter(Boolean)
+        : [];
+      const cleanNeighborhoods = Array.isArray(post.neighborhoods)
+        ? post.neighborhoods.slice(0, 15).map((n) => safeStr(n, 80)).filter(Boolean)
+        : undefined;
+      const cleanFaqs = Array.isArray(post.faqs)
+        ? post.faqs
+            .slice(0, 10)
+            .filter((f) => f && typeof f.question === 'string' && typeof f.answer === 'string')
+            .map((f) => ({
+              question: safeStr(f.question, 240),
+              answer: safeStr(f.answer, 800),
+            }))
+        : undefined;
+      const cleanCoords =
+        post.geoCoordinates &&
+        typeof post.geoCoordinates.latitude === 'number' &&
+        typeof post.geoCoordinates.longitude === 'number'
+          ? {
+              latitude: post.geoCoordinates.latitude,
+              longitude: post.geoCoordinates.longitude,
+            }
+          : undefined;
+      const safeDestination = safeStr(post.destination, 150, 'Destination');
+      const safeMeta = safeStr(
+        post.metaDescription,
+        320,
+        `Local travel guide and neighborhood picks for ${safeDestination}.`
+      );
+      const safeContent = safeStr(
+        post.content,
+        20000,
+        `## Exploring ${safeDestination}\n${safeMeta}`
+      );
+
+      const baseUpdate: Record<string, any> = {
+        slug: post.slug ? safeStr(post.slug, 180) : undefined,
+        title: safeStr(post.title, 200, `Explore ${safeDestination}`),
+        seoTitle: post.seoTitle ? safeStr(post.seoTitle, 120) : undefined,
+        metaDescription: safeMeta,
+        geoSummary: post.geoSummary ? safeStr(post.geoSummary, 1200) : undefined,
+        content: safeContent,
+        keywords: cleanKeywords,
+        neighborhoods: cleanNeighborhoods,
+        faqs: cleanFaqs,
+        geoCoordinates: cleanCoords,
+        updatedAt: serverTimestamp(),
+      };
+
+      if (canAdminUpdate) {
+        let verifiedImageUrl = resolveVerifiedPostImage({
+          ...post,
+          destination: safeDestination,
+        });
+        if (!verifiedImageUrl) {
+          verifiedImageUrl = await fetchVerifiedDestinationPhoto(safeDestination, {
+            neighborhoods: cleanNeighborhoods,
+          });
+        }
+        baseUpdate.destination = safeDestination;
+        if (verifiedImageUrl) {
+          baseUpdate.imageUrl = safeStr(verifiedImageUrl, 500);
+        }
+        baseUpdate.isPublished = post.isPublished ?? true;
+      }
+
+      activeOp = OperationType.UPDATE;
+      await updateDoc(guideRef, stripUndefined(baseUpdate));
+      return;
+    }
+
     const cleanKeywords = Array.isArray(post.keywords)
       ? post.keywords.slice(0, 20).map((k) => safeStr(k, 80)).filter(Boolean)
       : [];
@@ -791,9 +881,10 @@ export async function publishGuideToFirestore(
       updatedAt: serverTimestamp(),
     });
 
-    await setDoc(doc(db, 'publishedGuides', guideId), payload);
+    activeOp = OperationType.CREATE;
+    await setDoc(guideRef, payload);
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, activeOp, path);
   }
 }
 

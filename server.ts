@@ -475,12 +475,20 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
   }
 
   try {
-    if (event.type === 'checkout.session.completed') {
+    if (
+      event.type === 'checkout.session.completed' ||
+      event.type === 'checkout.session.async_payment_succeeded'
+    ) {
       const session = event.data.object as Stripe.Checkout.Session;
       const uid = session.client_reference_id || session.metadata?.uid;
       const planRaw = session.metadata?.plan as PassportPlanKey | undefined;
       const itineraryId = session.metadata?.itineraryId || null;
-      if (uid && session.payment_status === 'paid') {
+      const isSettled =
+        event.type === 'checkout.session.async_payment_succeeded' ||
+        session.payment_status === 'paid' ||
+        session.payment_status === 'no_payment_required';
+
+      if (uid && isSettled) {
         const receiptRecipient = session.customer_details?.email || session.customer_email;
         const resolvedPlan = planRaw && planRaw in PASSPORT_PLANS ? planRaw : null;
         await applyVerifiedBillingUpdate({
@@ -508,6 +516,36 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
             console.warn('Non-fatal webhook receipt email warning:', mailErr);
           });
         }
+      }
+    } else if (event.type === 'checkout.session.async_payment_failed') {
+      const session = event.data.object as Stripe.Checkout.Session;
+      console.warn('Stripe async payment failed for checkout session:', session.id);
+    } else if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
+      const invoice = event.data.object as Stripe.Invoice;
+      const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
+      const rawSub =
+        (invoice as any).subscription ||
+        (invoice as any).parent?.subscription_details?.subscription;
+      const subscriptionId = typeof rawSub === 'string' ? rawSub : rawSub?.id;
+      const store = loadBillingStore();
+      const matched = Object.values(store).find(
+        (rec) =>
+          (customerId && rec.stripeCustomerId === customerId) ||
+          (subscriptionId && rec.stripeSubscriptionId === subscriptionId)
+      );
+      if (matched) {
+        const linePeriodEnd = invoice.lines?.data?.[0]?.period?.end;
+        await applyVerifiedBillingUpdate({
+          uid: matched.uid,
+          email: invoice.customer_email || matched.email,
+          stripeCustomerId: customerId || matched.stripeCustomerId,
+          stripeSubscriptionId: subscriptionId || matched.stripeSubscriptionId,
+          status: event.type === 'invoice.paid' ? 'active' : 'past_due',
+          currentPeriodEnd:
+            typeof linePeriodEnd === 'number'
+              ? new Date(linePeriodEnd * 1000).toISOString()
+              : matched.currentPeriodEnd || null,
+        });
       }
     } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
       const sub = event.data.object as Stripe.Subscription;
@@ -4466,6 +4504,7 @@ app.get('/api/payments/config', (_req, res) => {
   res.json({
     configured,
     embeddedEnabled: Boolean(configured && publishableKey),
+    elementsEnabled: Boolean(configured && publishableKey),
     publishableKey: publishableKey || null,
     provider: 'stripe',
     plans: Object.values(PASSPORT_PLANS).map((p) => ({
@@ -4616,8 +4655,19 @@ app.post('/api/payments/create-checkout-session', apiLimiter, requireAuth, async
       return res.status(400).json({ error: 'Please choose a valid Whisk Passport plan.' });
     }
 
-    const requestedUiMode = req.body?.uiMode === 'embedded' ? 'embedded' : 'hosted';
-    const useEmbedded = requestedUiMode === 'embedded' && Boolean(getSanitizedStripePublishableKey());
+    const requestedUiMode =
+      req.body?.uiMode === 'elements'
+        ? 'elements'
+        : req.body?.uiMode === 'embedded'
+        ? 'embedded'
+        : 'hosted';
+    const hasPublishableKey = Boolean(getSanitizedStripePublishableKey());
+    const resolvedUiMode: 'elements' | 'embedded' | 'hosted' =
+      requestedUiMode === 'elements' && hasPublishableKey
+        ? 'elements'
+        : requestedUiMode === 'embedded' && hasPublishableKey
+        ? 'embedded'
+        : 'hosted';
 
     const itineraryIdRaw = typeof req.body?.itineraryId === 'string' ? req.body.itineraryId.trim() : '';
     const itineraryId =
@@ -4678,7 +4728,12 @@ app.post('/api/payments/create-checkout-session', apiLimiter, requireAuth, async
         plan: plan.key,
         ...(itineraryId ? { itineraryId } : {}),
       },
-      ...(useEmbedded
+      ...(resolvedUiMode === 'elements'
+        ? {
+            ui_mode: 'elements',
+            return_url: `${baseUrl}/?checkout=return&session_id={CHECKOUT_SESSION_ID}`,
+          }
+        : resolvedUiMode === 'embedded'
         ? {
             ui_mode: 'embedded_page',
             return_url: `${baseUrl}/?checkout=return&session_id={CHECKOUT_SESSION_ID}`,
@@ -4707,12 +4762,12 @@ app.post('/api/payments/create-checkout-session', apiLimiter, requireAuth, async
       session = await stripe.checkout.sessions.create(buildSessionParams(inlineLineItem, undefined));
     }
 
-    if (useEmbedded) {
+    if (resolvedUiMode === 'elements' || resolvedUiMode === 'embedded') {
       if (!session.client_secret) {
-        return res.status(500).json({ error: 'Stripe did not return an embedded checkout secret. Please try again.' });
+        return res.status(500).json({ error: 'Stripe did not return a checkout client secret. Please try again.' });
       }
       return res.json({
-        uiMode: 'embedded',
+        uiMode: resolvedUiMode,
         clientSecret: session.client_secret,
         sessionId: session.id,
         plan: plan.key,
@@ -4801,11 +4856,14 @@ app.post('/api/payments/verify-session', apiLimiter, requireAuth, async (req: Au
       return res.status(403).json({ error: 'This checkout session belongs to a different account.' });
     }
 
-    const isPaid = session.payment_status === 'paid' || session.status === 'complete';
+    const isPaid =
+      session.payment_status === 'paid' || session.payment_status === 'no_payment_required';
     if (!isPaid) {
       return res.status(402).json({
         error:
-          session.status === 'open'
+          session.status === 'complete'
+            ? 'Your payment is still processing with your bank or payment provider. Access will unlock automatically once payment settles.'
+            : session.status === 'open'
             ? 'Checkout was not completed yet — your card was not charged.'
             : 'Payment has not completed yet.',
         status: session.status,
@@ -6704,6 +6762,146 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     };
   }
 
+  // 2.6. Dedicated Pricing, Free Sample & Capability FAQ page (/faq, /faqs)
+  if (/^\/faqs?$/i.test(pathname)) {
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/faq`;
+    const faqTitle = 'Pricing, Free Sample & Capability FAQ | Whisk';
+    const faqDesc =
+      'Clear answers about Whisk’s free Sydney sample (/preview/sydney), $4.99 Single Trip unlock, Monthly ($9.99/mo) & Annual ($79.99/yr) Passport renewals, affiliate disclosures, and Public Capability Matrix.';
+    const faqEntries = [
+      {
+        q: 'What does the Free Sample (/preview/sydney) include?',
+        a: 'The free sample is $0 with no account or payment card required. It includes a complete Day 1 Sydney itinerary with Morning, Afternoon, and Evening stops, transit estimates, AUD budget hints, official source links, a Days 2–3 outline, and an interactive Stay22 hotel map.',
+      },
+      {
+        q: 'What does the $4.99 Single Trip Unlock open?',
+        a: 'A one-time $4.99 payment (no subscription, never auto-renews) unlocks every day, neighborhood walking loop, map pin, dining and hotel pick, Commuter Hub transit link, and print/PDF export for one tailored itinerary.',
+      },
+      {
+        q: 'How do Monthly ($9.99/mo) and Annual ($79.99/yr) Passports renew and cancel?',
+        a: 'Passport plans renew automatically via Stripe until canceled. Cancel anytime in one click via Manage Billing & Invoices or by emailing privacy@whisk.travel; canceling stops future renewals while keeping active access through the paid period.',
+      },
+      {
+        q: 'Is Whisk a travel agent, and how do affiliate links work?',
+        a: 'Whisk (operated by Coleman & Co. Holdings LLC) is an itinerary planning and local-guide service, not a licensed travel agent. Outbound partner links (Stay22, Airalo, Priority Pass) may earn an affiliate commission at no extra cost without influencing neighborhood or public transit recommendations.',
+      },
+    ];
+    const faqSsrHtml = `<main data-ssr-faq="whisk-faq" class="max-w-5xl mx-auto px-6 py-10">
+  <header>
+    <p>Whisk Help &amp; Transparency · Last checked <time datetime="2026-12-06">2026-12-06</time></p>
+    <h1>Pricing, Free Sample &amp; Capability FAQ</h1>
+    <p>${escapeHtmlAttr(faqDesc)}</p>
+  </header>
+  <section aria-label="Frequently Asked Questions">
+    <h2>Frequently Asked Questions</h2>
+    ${faqEntries
+      .map((item) => `<div><h3>${escapeHtmlAttr(item.q)}</h3><p>${escapeHtmlAttr(item.a)}</p></div>`)
+      .join('\n')}
+  </section>
+  <footer>
+    <p>Report corrections or request billing help via <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>. Operated by Coleman &amp; Co. Holdings LLC.</p>
+    <nav aria-label="Whisk Policies and Resources">
+      <a href="/blog">Blog &amp; Field Guides</a> ·
+      <a href="/preview/sydney">Free Sydney Sample</a> ·
+      <a href="/legal/privacy">Privacy Policy</a> ·
+      <a href="/legal/refunds">Refund &amp; Cancellation Policy</a> ·
+      <a href="/legal/terms">Terms of Service</a> ·
+      <a href="/legal/disclaimer">Disclaimer</a>
+    </nav>
+  </footer>
+</main>`;
+    const faqJsonLd = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqEntries.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    });
+    return {
+      title: faqTitle,
+      description: faqDesc,
+      canonicalUrl,
+      ogType: 'website',
+      ssrBodyHtml: faqSsrHtml,
+      jsonLdScript: faqJsonLd,
+    };
+  }
+
+  // 2.6. Dedicated Pricing, Free Sample & Capability FAQ page (/faq, /faqs)
+  if (/^\/faqs?$/i.test(pathname)) {
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/faq`;
+    const faqTitle = 'Pricing, Free Sample & Capability FAQ | Whisk';
+    const faqDesc =
+      'Clear answers about Whisk’s free Sydney sample (/preview/sydney), $4.99 Single Trip unlock, Monthly ($9.99/mo) & Annual ($79.99/yr) Passport renewals, affiliate disclosures, and Public Capability Matrix.';
+    const faqEntries = [
+      {
+        q: 'What does the Free Sample (/preview/sydney) include?',
+        a: 'The free sample is $0 with no account or payment card required. It includes a complete Day 1 Sydney itinerary with Morning, Afternoon, and Evening stops, transit estimates, AUD budget hints, official source links, a Days 2–3 outline, and an interactive Stay22 hotel map.',
+      },
+      {
+        q: 'What does the $4.99 Single Trip Unlock open?',
+        a: 'A one-time $4.99 payment (no subscription, never auto-renews) unlocks every day, neighborhood walking loop, map pin, dining and hotel pick, Commuter Hub transit link, and print/PDF export for one tailored itinerary.',
+      },
+      {
+        q: 'How do Monthly ($9.99/mo) and Annual ($79.99/yr) Passports renew and cancel?',
+        a: 'Passport plans renew automatically via Stripe until canceled. Cancel anytime in one click via Manage Billing & Invoices or by emailing privacy@whisk.travel; canceling stops future renewals while keeping active access through the paid period.',
+      },
+      {
+        q: 'Is Whisk a travel agent, and how do affiliate links work?',
+        a: 'Whisk (operated by Coleman & Co. Holdings LLC) is an itinerary planning and local-guide service, not a licensed travel agent. Outbound partner links (Stay22, Airalo, Priority Pass) may earn an affiliate commission at no extra cost without influencing neighborhood or public transit recommendations.',
+      },
+    ];
+    const faqSsrHtml = `<main data-ssr-faq="whisk-faq" class="max-w-5xl mx-auto px-6 py-10">
+  <header>
+    <p>Whisk Help &amp; Transparency · Last checked <time datetime="2026-12-06">2026-12-06</time></p>
+    <h1>Pricing, Free Sample &amp; Capability FAQ</h1>
+    <p>${escapeHtmlAttr(faqDesc)}</p>
+  </header>
+  <section aria-label="Frequently Asked Questions">
+    <h2>Frequently Asked Questions</h2>
+    ${faqEntries
+      .map((item) => `<div><h3>${escapeHtmlAttr(item.q)}</h3><p>${escapeHtmlAttr(item.a)}</p></div>`)
+      .join('\n')}
+  </section>
+  <footer>
+    <p>Report corrections or request billing help via <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>. Operated by Coleman &amp; Co. Holdings LLC.</p>
+    <nav aria-label="Whisk Policies and Resources">
+      <a href="/blog">Blog &amp; Field Guides</a> ·
+      <a href="/preview/sydney">Free Sydney Sample</a> ·
+      <a href="/legal/privacy">Privacy Policy</a> ·
+      <a href="/legal/refunds">Refund &amp; Cancellation Policy</a> ·
+      <a href="/legal/terms">Terms of Service</a> ·
+      <a href="/legal/disclaimer">Disclaimer</a>
+    </nav>
+  </footer>
+</main>`;
+    const faqJsonLd = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqEntries.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.a,
+        },
+      })),
+    });
+    return {
+      title: faqTitle,
+      description: faqDesc,
+      canonicalUrl,
+      ogType: 'website',
+      ssrBodyHtml: faqSsrHtml,
+      jsonLdScript: faqJsonLd,
+    };
+  }
+
   // 3. Field guide query deep-links (/?guide=<slug>)
   const guideParam = typeof req.query.guide === 'string' ? req.query.guide.trim() : '';
   if (guideParam) {
@@ -6833,6 +7031,7 @@ app.get('/sitemap.xml', async (_req, res) => {
   const urls = [
     `  <url><loc>${PRODUCTION_DOMAIN}/</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/blog</loc></url>`,
+    `  <url><loc>${PRODUCTION_DOMAIN}/faq</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/preview/sydney</loc></url>`,
     ...PUBLIC_LEGAL_DOCS.map(
       (docEntry) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}${docEntry.publicPath}`)}</loc></url>`

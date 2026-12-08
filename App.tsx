@@ -117,6 +117,7 @@ import { AdminDashboard } from './src/components/AdminDashboard';
 import { WhiskLogo } from './src/components/WhiskLogo';
 import { DateRangeCalendarPicker } from './src/components/DateRangeCalendarPicker';
 import { SubscriptionPaymentSection } from './src/components/SubscriptionPaymentSection';
+import { WhiskFaqPage, WHISK_FAQ_ITEMS } from './src/components/WhiskFaqPage';
 import {
   fetchBillingStatus,
   PassportPlan,
@@ -1258,7 +1259,7 @@ const HeroMosaic = () => {
   );
 };
 
-const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, onOpenBlog, isBlogRoute, onMyTrips, onOpenAdmin, onSignIn, onLogOut, activeTab, onUpgrade }: any) => {
+const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, onOpenBlog, isBlogRoute, onOpenFaq, isFaqRoute, onMyTrips, onOpenAdmin, onSignIn, onLogOut, activeTab, onUpgrade }: any) => {
   const [profileMenuOpen, setProfileMenuOpen] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -1310,7 +1311,7 @@ const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, on
             <button
               onClick={onHome}
               className={`text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'home' && !isBlogRoute
+                activeTab === 'home' && !isBlogRoute && !isFaqRoute
                   ? 'text-[var(--whisk-terracotta)] underline underline-offset-8 decoration-2'
                   : 'text-slate-600 hover:text-[var(--whisk-navy)]'
               }`}
@@ -1333,6 +1334,24 @@ const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, on
                 }`}
               >
                 Blog &amp; Guides
+              </a>
+            )}
+            {onOpenFaq && (
+              <a
+                href="/faq"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onOpenFaq();
+                  }
+                }}
+                className={`text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer no-underline ${
+                  isFaqRoute
+                    ? 'text-[var(--whisk-terracotta)] underline underline-offset-8 decoration-2'
+                    : 'text-slate-600 hover:text-[var(--whisk-navy)]'
+                }`}
+              >
+                FAQ
               </a>
             )}
             <button
@@ -3289,6 +3308,7 @@ const WhiskPassportModal = ({
   itineraryId,
   onRequireAuth,
   onOpenLegalDoc,
+  onOpenFaq,
   onPaymentVerified,
   promptReason,
 }: {
@@ -3300,6 +3320,7 @@ const WhiskPassportModal = ({
   itineraryId?: string | null;
   onRequireAuth: () => void;
   onOpenLegalDoc: (docId: LegalDocId) => void;
+  onOpenFaq?: () => void;
   onPaymentVerified?: (result: VerifyCheckoutResponse) => Promise<void> | void;
   promptReason?: string | null;
 }) => {
@@ -3328,6 +3349,14 @@ const WhiskPassportModal = ({
             onRequireAuth();
           }}
           onOpenLegalDoc={onOpenLegalDoc}
+          onOpenFaq={
+            onOpenFaq
+              ? () => {
+                  onClose();
+                  onOpenFaq();
+                }
+              : undefined
+          }
           onPaymentVerified={onPaymentVerified}
           onClose={onClose}
         />
@@ -3339,10 +3368,14 @@ const WhiskPassportModal = ({
 const LegalFooter = ({
   onOpenLegalDoc,
   onOpenAdmin,
+  onOpenBlog,
+  onOpenFaq,
   compact = false,
 }: {
   onOpenLegalDoc: (docId: LegalDocId) => void;
   onOpenAdmin?: () => void;
+  onOpenBlog?: () => void;
+  onOpenFaq?: () => void;
   compact?: boolean;
 }) => (
   <footer className={`bg-[var(--whisk-navy)] text-white ${compact ? 'py-12 sm:py-16 mt-14 sm:mt-20' : 'py-14 sm:py-20 lg:py-24'}`}>
@@ -3356,6 +3389,34 @@ const LegalFooter = ({
         aria-label="Legal and Privacy"
         className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-6 gap-y-2.5 sm:gap-y-3 text-xs font-bold text-slate-300"
       >
+        {onOpenBlog && (
+          <a
+            href="/blog"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onOpenBlog();
+              }
+            }}
+            className="hover:text-white underline-offset-4 hover:underline transition-colors py-1"
+          >
+            Blog &amp; Guides
+          </a>
+        )}
+        {onOpenFaq && (
+          <a
+            href="/faq"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onOpenFaq();
+              }
+            }}
+            className="hover:text-white underline-offset-4 hover:underline transition-colors py-1"
+          >
+            FAQ &amp; Capabilities
+          </a>
+        )}
         {LEGAL_DOCUMENTS.map((docItem) => (
           <a
             key={docItem.id}
@@ -4477,6 +4538,7 @@ export default function App() {
   const {
     user,
     authReady,
+    roleResolved,
     isAdmin,
     membershipTier,
     username,
@@ -4519,6 +4581,7 @@ export default function App() {
   const [activeTab, setActiveTab] = React.useState<'home' | 'my-trips'>('home');
   const [recentTrips, setRecentTrips] = React.useState<TripItinerary[]>([]);
   const [publicGuides, setPublicGuides] = React.useState<BlogPost[]>([]);
+  const [publicGuidesLoaded, setPublicGuidesLoaded] = React.useState(false);
   const [savedPlaces, setSavedPlaces] = React.useState<SavedPlace[]>([]);
   const [exploredSpots, setExploredSpots] = React.useState<DiscoveredSpot[]>(() => {
     if (typeof window === 'undefined') return [];
@@ -4563,7 +4626,8 @@ export default function App() {
       typeof window !== 'undefined' &&
       !window.location.search.includes('guide=') &&
       !window.location.pathname.startsWith('/preview') &&
-      !window.location.pathname.startsWith('/blog')
+      !window.location.pathname.startsWith('/blog') &&
+      !window.location.pathname.startsWith('/faq')
     ) {
       window.history.replaceState(null, '', `/legal/${docId}`);
       setCurrentPath(`/legal/${docId}`);
@@ -4582,16 +4646,17 @@ export default function App() {
   const isPreviewRoute = Boolean(previewMatch);
   const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
+  const isFaqRoute = /^\/faqs?\/?$/i.test(currentPath);
 
   React.useEffect(() => {
     if (user && !needsLegalConsent && pendingPlannerAfterAuth) {
       setIsProfileGateOpen(false);
       setPendingPlannerAfterAuth(false);
-      if (!isPreviewRoute && !isBlogRoute) {
+      if (!isPreviewRoute && !isBlogRoute && !isFaqRoute) {
         setShowForm(true);
       }
     }
-  }, [user, needsLegalConsent, pendingPlannerAfterAuth, isPreviewRoute, isBlogRoute]);
+  }, [user, needsLegalConsent, pendingPlannerAfterAuth, isPreviewRoute, isBlogRoute, isFaqRoute]);
 
   const openAuthModal = React.useCallback((mode?: 'signin' | 'signup') => {
     clearAuthError();
@@ -4606,6 +4671,16 @@ export default function App() {
     setShowForm(false);
     setActiveTab('home');
     navigateTo('/blog');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [navigateTo]);
+
+  const handleOpenFaq = React.useCallback(() => {
+    setViewingData(null);
+    setOpenedGuideFromBlog(false);
+    setItinerary(null);
+    setShowForm(false);
+    setActiveTab('home');
+    navigateTo('/faq');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [navigateTo]);
 
@@ -4648,6 +4723,7 @@ export default function App() {
       (window.location.search.includes('guide=') ||
         window.location.pathname.startsWith('/preview') ||
         window.location.pathname.startsWith('/blog') ||
+        window.location.pathname.startsWith('/faq') ||
         window.location.pathname.startsWith('/guides') ||
         window.location.pathname.startsWith('/journal'))
     ) {
@@ -4666,6 +4742,7 @@ export default function App() {
   React.useEffect(() => {
     const unsubPublic = subscribePublicGuides((guides) => {
       setPublicGuides(guides);
+      setPublicGuidesLoaded(true);
     });
     return () => unsubPublic();
   }, []);
@@ -4767,7 +4844,7 @@ export default function App() {
   // Backfill any user-generated trips into Firestore publishedGuides if they were never published
   const backfilledTripIdsRef = React.useRef<Set<string>>(new Set());
   React.useEffect(() => {
-    if (!user || needsLegalConsent || recentTrips.length === 0) return;
+    if (!authReady || !roleResolved || !publicGuidesLoaded || !user || needsLegalConsent || recentTrips.length === 0) return;
     const publishedItineraryIds = new Set(
       publicGuides.map((g) => g.itineraryId).filter((id): id is string => Boolean(id))
     );
@@ -4791,16 +4868,16 @@ export default function App() {
 
       backfilledTripIdsRef.current.add(trip.id);
       const guideToPublish = buildEditorialGuideFromItinerary(trip);
-      publishGuideToFirestore(user.uid, guideToPublish).catch(() => {
+      publishGuideToFirestore(user.uid, guideToPublish, { skipIfExists: true, isAdmin }).catch(() => {
         // Non-fatal background sync
       });
     }
-  }, [user, needsLegalConsent, recentTrips, publicGuides]);
+  }, [authReady, roleResolved, publicGuidesLoaded, user, isAdmin, needsLegalConsent, recentTrips, publicGuides]);
 
   // If signed in as admin, silently repair any legacy Firestore guides whose stored imageUrl was rejected as mismatched
   const repairedGuideIdsRef = React.useRef<Set<string>>(new Set());
   React.useEffect(() => {
-    if (!isAdmin || publicGuides.length === 0) return;
+    if (!authReady || !roleResolved || !publicGuidesLoaded || !isAdmin || publicGuides.length === 0) return;
     for (const guide of publicGuides) {
       if (!guide.id || repairedGuideIdsRef.current.has(guide.id)) continue;
       if (resolveVerifiedPostImage(guide)) {
@@ -4816,25 +4893,30 @@ export default function App() {
         }
       });
     }
-  }, [isAdmin, publicGuides]);
+  }, [authReady, roleResolved, publicGuidesLoaded, isAdmin, publicGuides]);
 
-  // Ensure all 5 priority GEO/SEO field guides are persisted to Firestore publishedGuides when signed in as admin
+  // Ensure all 5 priority GEO/SEO field guides are persisted to Firestore publishedGuides once auth, profile, and initial catalog have loaded
   const seededPrioritySlugsRef = React.useRef<Set<string>>(new Set());
   React.useEffect(() => {
-    if (!user || !isAdmin || needsLegalConsent) return;
+    if (!authReady || !roleResolved || !publicGuidesLoaded || !user || !isAdmin || needsLegalConsent) return;
+    const existingIds = new Set(publicGuides.map((g) => g.id).filter(Boolean));
     const existingSlugs = new Set(
       publicGuides.map((g) => g.slug || g.id).filter(Boolean)
     );
     for (const guide of PRIORITY_GEO_GUIDES) {
       const slug = guide.slug || guide.id;
-      if (seededPrioritySlugsRef.current.has(slug) || existingSlugs.has(slug)) {
+      if (
+        seededPrioritySlugsRef.current.has(slug) ||
+        existingIds.has(guide.id) ||
+        existingSlugs.has(slug)
+      ) {
         seededPrioritySlugsRef.current.add(slug);
         continue;
       }
       seededPrioritySlugsRef.current.add(slug);
-      publishGuideToFirestore(user.uid, guide).catch(() => {});
+      publishGuideToFirestore(user.uid, guide, { skipIfExists: true, isAdmin: true }).catch(() => {});
     }
-  }, [user, isAdmin, needsLegalConsent, publicGuides]);
+  }, [authReady, roleResolved, publicGuidesLoaded, user, isAdmin, needsLegalConsent, publicGuides]);
 
   // Community Field Guides feed combines priority GEO guides, publicGuides, user trip guides, and editorial defaults
   const baseArticles = React.useMemo(() => {
@@ -5035,6 +5117,39 @@ export default function App() {
       return;
     }
 
+    // 3.6. Dedicated FAQ & Capability Matrix webpage (/faq)
+    if (isFaqRoute) {
+      const faqTitle = 'Pricing, Free Sample & Capability FAQ | Whisk';
+      const faqDesc =
+        'Find answers about Whisk’s free Sydney sample, $4.99 Single Trip unlock, Monthly & Annual Passport renewals, affiliate disclosures, and our Public Capability Matrix.';
+      const faqUrl = `${CANONICAL_ORIGIN}/faq`;
+
+      document.title = faqTitle;
+      setMetaTag('meta[name="description"]', faqDesc);
+      setMetaTag('meta[property="og:type"]', 'website');
+      setMetaTag('meta[property="og:title"]', faqTitle);
+      setMetaTag('meta[property="og:description"]', faqDesc);
+      setMetaTag('meta[property="og:url"]', faqUrl);
+      setMetaTag('meta[name="twitter:title"]', faqTitle);
+      setMetaTag('meta[name="twitter:description"]', faqDesc);
+      if (canonicalEl) canonicalEl.setAttribute('href', faqUrl);
+      if (jsonLdEl) {
+        jsonLdEl.textContent = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: WHISK_FAQ_ITEMS.map((item) => ({
+            '@type': 'Question',
+            name: item.question,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: item.answer,
+            },
+          })),
+        });
+      }
+      return;
+    }
+
     // 4. Home default
     const defaultTitle = 'Whisk — Personalized Travel Itineraries & Local Guides';
     const defaultDesc =
@@ -5059,7 +5174,7 @@ export default function App() {
         description: defaultDesc,
       });
     }
-  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isBlogRoute]);
+  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isBlogRoute, isFaqRoute]);
 
   React.useEffect(() => {
     if (baseArticles.length > 0 && shuffledArticles.length === 0) {
@@ -5276,6 +5391,7 @@ export default function App() {
     if (
       isPreviewRoute ||
       isBlogRoute ||
+      isFaqRoute ||
       (typeof window !== 'undefined' && window.location.search.includes('guide='))
     ) {
       navigateTo('/');
@@ -5507,6 +5623,8 @@ export default function App() {
               onHome={handleReturnHome}
               onOpenBlog={handleOpenBlog}
               isBlogRoute={isBlogRoute}
+              onOpenFaq={handleOpenFaq}
+              isFaqRoute={isFaqRoute}
               onMyTrips={() => {
                 if (user) {
                   navigateTo('/');
@@ -5543,7 +5661,7 @@ export default function App() {
               onOpenLegalDoc={openLegalDoc}
             />
           </div>
-          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} compact />
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} compact />
         </div>
         <AuthModal
           isOpen={isProfileGateOpen && !user}
@@ -5574,7 +5692,7 @@ export default function App() {
          {mapsQuotaExceeded && <MapsQuotaBanner />}
          <div className="relative z-10 flex flex-col min-h-screen justify-between">
            <div>
-             <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onOpenBlog={handleOpenBlog} isBlogRoute={false} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); handleCloseGuide(); }} onOpenAdmin={handleOpenAdmin} onSignIn={() => openAuthModal('signin')} onLogOut={handleLogOut} activeTab={'home'} onUpgrade={handleUnlock} />
+             <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onOpenBlog={handleOpenBlog} isBlogRoute={false} onOpenFaq={handleOpenFaq} isFaqRoute={false} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); handleCloseGuide(); }} onOpenAdmin={handleOpenAdmin} onSignIn={() => openAuthModal('signin')} onLogOut={handleLogOut} activeTab={'home'} onUpgrade={handleUnlock} />
              <BlogPostDisplay
                post={viewingData.post}
                allPosts={baseArticles}
@@ -5595,7 +5713,7 @@ export default function App() {
                }}
              />
            </div>
-           <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} compact />
+           <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} compact />
          </div>
          <AuthModal
            isOpen={isProfileGateOpen && !user}
@@ -5625,6 +5743,7 @@ export default function App() {
            itineraryId={viewingData?.itinerary?.id || null}
            onRequireAuth={() => openAuthModal('signin')}
            onOpenLegalDoc={openLegalDoc}
+           onOpenFaq={handleOpenFaq}
            promptReason={passportPromptReason}
          />
        </div>
@@ -5646,6 +5765,8 @@ export default function App() {
               onHome={handleReturnHome}
               onOpenBlog={handleOpenBlog}
               isBlogRoute={true}
+              onOpenFaq={handleOpenFaq}
+              isFaqRoute={false}
               onMyTrips={() => {
                 if (user) {
                   navigateTo('/');
@@ -5669,7 +5790,7 @@ export default function App() {
               onStartPlanning={() => handleStartPlanning()}
             />
           </div>
-          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} />
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
         </div>
         <AuthModal
           isOpen={isProfileGateOpen && !user}
@@ -5702,6 +5823,88 @@ export default function App() {
           itineraryId={itinerary?.id || null}
           onRequireAuth={openAuthModal}
           onOpenLegalDoc={openLegalDoc}
+          onOpenFaq={handleOpenFaq}
+          onPaymentVerified={applyVerifiedCheckoutResult}
+          promptReason={passportPromptReason}
+        />
+      </div>
+    );
+  }
+
+  if (isFaqRoute) {
+    return (
+      <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative whisk-ombre-bg transition-all duration-700">
+        {mapsQuotaExceeded && <MapsQuotaBanner />}
+        <div className="relative z-10 flex flex-col min-h-screen justify-between">
+          <div>
+            <Navbar
+              user={user}
+              username={username}
+              membershipTier={membershipTier}
+              isAdmin={isAdmin}
+              signingIn={signingIn}
+              onHome={handleReturnHome}
+              onOpenBlog={handleOpenBlog}
+              isBlogRoute={false}
+              onOpenFaq={handleOpenFaq}
+              isFaqRoute={true}
+              onMyTrips={() => {
+                if (user) {
+                  navigateTo('/');
+                  setActiveTab('my-trips');
+                  setItinerary(null);
+                } else {
+                  openAuthModal('signin');
+                }
+              }}
+              onOpenAdmin={handleOpenAdmin}
+              onSignIn={() => openAuthModal('signin')}
+              onLogOut={handleLogOut}
+              activeTab={'home'}
+              onUpgrade={handleUnlock}
+            />
+            <WhiskFaqPage
+              onBackHome={handleReturnHome}
+              onOpenBlog={handleOpenBlog}
+              onOpenSamplePreview={() => handleOpenSamplePreview()}
+              onStartPlanning={() => handleStartPlanning()}
+              onOpenLegalDoc={openLegalDoc}
+            />
+          </div>
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
+        </div>
+        <AuthModal
+          isOpen={isProfileGateOpen && !user}
+          initialMode={authModalInitialMode}
+          onOpenLegalDoc={openLegalDoc}
+          onClose={() => {
+            setIsProfileGateOpen(false);
+            setPendingPlannerAfterAuth(false);
+            clearAuthError();
+          }}
+        />
+        <LegalConsentModal
+          isOpen={Boolean(user && needsLegalConsent)}
+          onOpenLegalDoc={openLegalDoc}
+        />
+        <LegalModal
+          activeDocId={activeLegalDocId}
+          onSelectDoc={openLegalDoc}
+          onClose={closeLegalDoc}
+        />
+        <WhiskPassportModal
+          isOpen={isMembershipModalOpen}
+          onClose={() => {
+            setIsMembershipModalOpen(false);
+            setPassportPromptReason(null);
+          }}
+          user={user}
+          membershipTier={membershipTier}
+          isAdmin={isAdmin}
+          itineraryId={itinerary?.id || null}
+          onRequireAuth={openAuthModal}
+          onOpenLegalDoc={openLegalDoc}
+          onOpenFaq={handleOpenFaq}
           onPaymentVerified={applyVerifiedCheckoutResult}
           promptReason={passportPromptReason}
         />
@@ -5717,7 +5920,7 @@ export default function App() {
   return (
     <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative transition-all duration-700 whisk-ombre-bg">
       {mapsQuotaExceeded && <MapsQuotaBanner />}
-      <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onOpenBlog={handleOpenBlog} isBlogRoute={isBlogRoute} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); setShowForm(false); }} onOpenAdmin={handleOpenAdmin} onSignIn={openAuthModal} onLogOut={handleLogOut} activeTab={activeTab} onUpgrade={handleUnlock} />
+      <Navbar user={user} username={username} membershipTier={membershipTier} isAdmin={isAdmin} signingIn={signingIn} onHome={handleReturnHome} onOpenBlog={handleOpenBlog} isBlogRoute={isBlogRoute} onOpenFaq={handleOpenFaq} isFaqRoute={isFaqRoute} onMyTrips={() => { if(user) setActiveTab('my-trips'); setItinerary(null); setShowForm(false); }} onOpenAdmin={handleOpenAdmin} onSignIn={openAuthModal} onLogOut={handleLogOut} activeTab={activeTab} onUpgrade={handleUnlock} />
 
       {checkoutBanner && (
         <div className="max-w-4xl mx-auto px-6 mt-6 relative z-30">
@@ -5875,6 +6078,7 @@ export default function App() {
               itineraryId={itinerary?.id || null}
               onRequireAuth={openAuthModal}
               onOpenLegalDoc={openLegalDoc}
+              onOpenFaq={handleOpenFaq}
               onPaymentVerified={applyVerifiedCheckoutResult}
             />
           </section>
@@ -6019,10 +6223,11 @@ export default function App() {
         itineraryId={itinerary?.id || null}
         onRequireAuth={openAuthModal}
         onOpenLegalDoc={openLegalDoc}
+        onOpenFaq={handleOpenFaq}
         onPaymentVerified={applyVerifiedCheckoutResult}
         promptReason={passportPromptReason}
       />
-      <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} />
+      <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
     </div>
   );
 }

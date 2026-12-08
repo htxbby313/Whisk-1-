@@ -160,5 +160,17 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     const blogHtml = await blogRes.text();
     assert.match(blogHtml, /<main[^>]*data-ssr-blog="whisk-journal"/i);
     assert.match(blogHtml, /The Whisk Journal/i);
+
+    assert.equal(
+      locs.some((loc) => isExactWhiskUrl(loc, '/faq')),
+      true,
+      'sitemap.xml must include exact https://whisk.travel/faq URL'
+    );
+
+    const faqRes = await fetch(new URL('/faq', liveBaseUrl));
+    assert.equal(faqRes.status, 200);
+    const faqHtml = await faqRes.text();
+    assert.match(faqHtml, /<main[^>]*data-ssr-faq="whisk-faq"/i);
+    assert.match(faqHtml, /Pricing, Free Sample &amp; Capability FAQ/i);
   }
 });
