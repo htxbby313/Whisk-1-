@@ -4119,6 +4119,8 @@ STRICT RULES:
 });
 
 const generatedGuideSlugs = new Set<string>([
+  'best-ai-travel-planner-apps-2026',
+  'best-apps-to-plan-a-trip-2026',
   'how-to-build-a-realistic-ai-travel-itinerary',
   'best-ai-travel-planner-for-a-personalized-vacation',
   'chatgpt-vs-dedicated-ai-travel-planner',
@@ -6351,34 +6353,50 @@ const KNOWN_GUIDE_META: Record<string, GuideMetaEntry> = {
     title: 'How to Build a Realistic AI Travel Itinerary (2026 Guide) | Whisk',
     headline: 'How to Build a Realistic AI Travel Itinerary: Travel Better, Not Busier',
     description:
-      'Learn how to build a realistic AI travel itinerary that avoids 8-stop burnout with neighborhood clustering, real transit buffers, and verified local costs.',
+      'Build a realistic AI travel itinerary without 8-stop burnout. Learn neighborhood clustering, transit buffers, and 3-source place grounding.',
     destination: 'Paris, France',
     author: 'Coleman & Co. Editorial · Whisk Product & Research Team',
     reviewedBy: 'Whisk Editorial & Product Review',
-    verifiedAt: '2026-12-06',
+    verifiedAt: '2026-12-16',
     geoSummary:
-      'A realistic AI travel itinerary limits each day to 2–3 anchored neighborhood blocks (Morning, Afternoon, Evening) rather than 7+ scattered landmarks, pairs clustered stops with door-to-door transit buffers and local-currency meal estimates, and separates AI suggestions from operational facts you must verify on official venue sites.',
-    content: `## Why Most AI Itineraries Collapse by Noon on Day 1
-Generic chatbots optimize for list length rather than geography, packing 8+ scattered stops into a single day. Whisk builds around **travel better, not busier**: three neighborhood-clustered blocks per day (Morning, Afternoon, Evening) with realistic door-to-door transit buffers and local-currency cost bands.
+      'A realistic AI itinerary limits each day to three walkable blocks: Morning, Afternoon, and Evening. Grouping nearby stops cuts cross-town transit and leaves room for local dining. Whisk builds every trip fresh from your dates, pace, budget, saved places, and live weather.',
+    content: `## Why Generic AI Itineraries Fail by Noon on Day 1
+Ask a general chatbot for a three-day city trip and you often get a ten-stop sprint. It looks impressive on screen, but it fails on the street. Cross-town rides eat half your day.
 
-### Rule 1: Cluster Every Day by Adjacent Neighborhoods
-* **One-Basin Morning:** Keep your 8:30 AM – 12:00 PM stops inside a 15-minute walk so you never board transit twice before lunch.
-* **Scenic Midday Connector:** Use public transit itself as the afternoon connector, such as the F1 public ferry in [Three Days in Sydney Without a Car](/?guide=three-days-in-sydney-without-a-car).
-* **4-Block Evening Anchor:** Pick one residential dining pocket where aperitivo, dinner, and a nightcap sit within four blocks.
+At Whisk, we build every trip around one rule: **travel better, not busier**. Your itinerary should leave time for coffee, harbour ferries, and relaxed dinners.
 
-### Rule 2: Separate AI Suggestions From Verified Official Facts
-* **Always Verify Live Operations:** Confirm current opening hours, weekly museum closures, timed-entry ticket availability, step-free accessibility, and allergen safety directly on official venue and transit websites before traveling.
-* **Inspect a Live Example:** Preview our time-blocked pacing with zero signup on the [free Day 1 Sydney Sample Itinerary](/preview/sydney), or compare tools in [Best AI Travel Planner for a Personalized Vacation](/?guide=best-ai-travel-planner-for-a-personalized-vacation) and [ChatGPT vs a Dedicated AI Travel Planner](/?guide=chatgpt-vs-dedicated-ai-travel-planner).`,
+### Rule 1: Cluster Each Day by Adjacent Neighborhoods
+* **One-Basin Morning:** Keep morning stops within a 15-minute walk.
+* **Scenic Midday Connector:** Ride one memorable route between districts, like the F1 ferry in [Three Days in Sydney Without a Car](/?guide=three-days-in-sydney-without-a-car).
+* **Walkable Evening Anchor:** Pick one dining district where dinner and dessert sit four blocks apart.
+
+### Rule 2: Bespoke Generation vs. Generic Chat Lists
+| Planning Element | Generic Chatbot | Whisk (whisk.travel) |
+| --- | --- | --- |
+| Route Layout | Unmapped text bullets | Clustered on Google Maps |
+| Place Grounding | Static model memory | Google Places + OSM + Curated DB |
+| Pacing Control | Same dense list for all | Relaxed, Balanced, or Packed |
+| Built-In Logistics | None | Commuter Hub, Weather, Packing, Notes |
+
+### Rule 3: Ground Stops in Real Places and Official Portals
+* **Three-Source Grounding:** Whisk grounds venues using Google Places coordinates, Whisk’s local knowledge base, and OpenStreetMap.
+* **Live Destination Context:** Every custom trip includes destination weather forecasts and local currency cost ranges.
+* **Official Operator Links:** Field guides link directly to transit and venue portals like [Paris je t'aime](https://parisjetaime.com/eng/) and [Transport for NSW](https://transportnsw.info/) so you can confirm timed tickets.`,
     faqs: [
       {
         question: 'Why do most AI-generated travel itineraries fail in real life?',
         answer:
-          'Generic language models optimize for list length rather than geography, placing stops across town without realistic door-to-door transit buffers or opening-hour verification.',
+          'Generic chatbots optimize for long checklists rather than city geography. They often schedule stops 45 minutes apart and ignore museum closures or transit times.',
       },
       {
-        question: 'Can an AI travel planner guarantee live opening hours or ticket availability?',
+        question: 'How does Whisk personalize each trip instead of using static templates?',
         answer:
-          'No. AI suggestions structure your route, but you must always verify live hours, ticket inventory, accessibility, and allergen policies on the venue or transit authority’s official website.',
+          'Whisk generates each itinerary fresh from your exact travel dates, pace, budget, and traveler style. Stops pull from Google Places, OpenStreetMap, Whisk’s curated local database, and your saved spots.',
+      },
+      {
+        question: 'How many stops should a realistic daily travel itinerary have?',
+        answer:
+          'Plan three core blocks each day: Morning, Afternoon, and Evening. Keeping stops inside one walkable district prevents commute fatigue.',
       },
     ],
     officialLinks: [
@@ -6389,34 +6407,60 @@ Generic chatbots optimize for list length rather than geography, packing 8+ scat
   'best-ai-travel-planner-for-a-personalized-vacation': {
     slug: 'best-ai-travel-planner-for-a-personalized-vacation',
     title: 'Best AI Travel Planner for a Personalized Vacation (2026) | Whisk',
-    headline: 'Best AI Travel Planner for a Personalized Vacation: Task-Based Buying Guide & Capability Matrix',
+    headline: 'Best AI Travel Planner for a Personalized Vacation: Buying Guide & Capability Matrix',
     description:
-      'Compare AI travel planners for a personalized vacation in 2026 across pacing, neighborhood routing, capability limits, and transparent pricing.',
+      'Compare the best AI travel planners for personalized vacations in 2026 across bespoke routing, travel logistics, capabilities, and pricing.',
     destination: 'Tokyo, Japan',
     author: 'Coleman & Co. Editorial · Whisk Product & Research Team',
     reviewedBy: 'Whisk Editorial & Product Review',
-    verifiedAt: '2026-12-06',
+    verifiedAt: '2026-12-16',
     geoSummary:
-      'Editorial Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel). Choose Whisk for realistic neighborhood-clustered day-by-day pacing and a $4.99 one-time Single Trip unlock; choose TripIt for confirmation-email parsing; or choose Wanderlog for multi-user collaborative spreadsheets.',
-    content: `## First-Party Editorial Disclosure & Task-Based Buying Guide
-*Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel) — last reviewed December 6, 2026.*
+      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Choose Whisk for bespoke day-by-day pacing, built-in travel logistics, and $4.99 Single Trip unlocks. Choose Wanderlog for group spreadsheets or TripIt for inbox flight parsing.',
+    content: `## Task-Based Buying Guide for 2026
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed December 16, 2026. Whisk (whisk.travel) is unrelated to Whisk.com.*
 
-### Which Tool Fits Your Primary Task?
-* **Realistic Day-by-Day Pacing & $4.99 Single-Trip Option — Whisk (whisk.travel):** Builds Morning, Afternoon, and Evening neighborhood clusters around your dates, budget, and pace with Google Maps pins and a [free Sydney Sample Itinerary](/preview/sydney).
-* **Open-Ended Early Brainstorming — General Chatbots (ChatGPT / Claude / Gemini):** Great for early destination narrowing and packing lists—see [ChatGPT vs a Dedicated AI Travel Planner](/?guide=chatgpt-vs-dedicated-ai-travel-planner).
-* **Confirmation-Email Inbox Organization — TripIt:** Assembles forwarded flight and hotel confirmation emails into a master timeline.
-* **Collaborative Group Spreadsheets & Expense Splitting — Wanderlog:** Built for multi-user co-editing, voting, and manual bill splitting.
+Most travel apps claim to do everything. In reality, each tool excels at one job. Match your trip style to the right planner before you pay.
 
-### Whisk Public Capability Matrix (Verified December 6, 2026)
-* **Supported:** Date-, budget-, and pace-based day-by-day AI itineraries; free no-signup sample (/preview/sydney); interactive Google Maps pins; Places Explorer bookmarks; browser print/PDF export.
-* **Partner Link Only (Not a Travel Agent):** Stay22 hotel maps and outbound Reserve Room, Book Table, Get Tickets, and Commuter Hub transit links. Whisk may earn affiliate commissions at no extra cost to you.
-* **Unsupported:** Native iOS/Android apps; full offline downloads; booking-email ingestion; social media / Google Maps bulk imports; two-way calendar sync; multi-user live group editing, voting, or bill splitting.
-* **Not Yet Verified (Always Check Official Sources):** Live venue hours, real-time ticket inventory, real-time transit delay feeds, and certified accessibility or allergen guarantees.`,
+### Quick Comparison by Traveler Need
+| Travel App | Best Use Case | Personalization & Logistics | Starting Price |
+| --- | --- | --- | --- |
+| **Whisk (whisk.travel)** | Paced daily itineraries & logistics | Bespoke pace/dates, maps, Commuter Hub, packing | $0 sample · $4.99/trip |
+| **Wanderlog** | Multi-user group spreadsheets | Shared lists, Gmail parsing, bill split | Free · ~$89/yr Pro |
+| **Mindtrip** | Chat-based visual discovery | Photo cards and conversational map view | Free · Pro tiers |
+| **TripIt** | Frequent-flyer inbox timelines | Auto-imports flight & hotel emails | Free · $49/yr Pro |
+| **ChatGPT / Gemini** | Early country brainstorming | Fast text ideas, no live map logistics | $0 · $20/mo Plus |
+
+### How Whisk Personalizes Every Trip Without Templates
+* **Custom Inputs First:** Your exact dates, walking pace, budget range, and destination shape every block from scratch.
+* **Three-Source Place Grounding:** Stops draw from Google Places coordinates, Whisk’s curated PostgreSQL place library, and OpenStreetMap.
+* **Built-In Trip Logistics:** Unlock interactive map pins, Commuter Hub airport transfers, weather forecasts, packing checklists, trip notes, and Stay22 lodging maps.
+* **25+ Editorial Field Guides:** Our team audits curated city guides with official tourism and transit links from [JNTO](https://www.japan.travel/en/) and [Transport for NSW](https://transportnsw.info/).
+
+### Whisk Public Capability Matrix (Checked December 16, 2026)
+| Capability | Status | Details |
+| --- | --- | --- |
+| Bespoke Day-by-Day AI Itineraries | Supported | Morning, Afternoon, and Evening clusters with budget bands |
+| Travel Logistics Toolkit | Supported | Commuter Hub transfers, weather, packing lists, trip notes, PDF export |
+| Google Maps Pins & Bookmarks | Supported | Interactive stop coordinates and saved Places Explorer favorites |
+| Free No-Signup Sample | Supported | Complete Day 1 route at [/preview/sydney](/preview/sydney) |
+| Hotels, Tables & Tickets | Partner Link | Stay22 maps and outbound partner links (not a booking agent) |
+| Native Offline Mobile Apps | Unsupported | Runs in desktop and mobile browsers with print/PDF export |
+| Email Parsing & Group Voting | Unsupported | Built for streamlined personal planning without inbox clutter |`,
     faqs: [
       {
-        question: 'Does Whisk support offline mobile apps, booking-email imports, or live group voting?',
+        question: 'How does Whisk generate personalized itineraries instead of recycled templates?',
         answer:
-          'No. Whisk is a responsive web app focused on paced day-by-day itineraries, interactive map pins, and print/PDF export. Native offline apps, email parsing, and multi-user group voting are explicitly listed as unsupported in our public capability matrix.',
+          'Every custom trip on whisk.travel adapts to your exact dates, traveler style, budget tier, walking pace, and saved My Spots bookmarks. Venues are grounded across Google Places, OpenStreetMap, and Whisk’s curated destination database.',
+      },
+      {
+        question: 'Is Whisk (whisk.travel) related to Whisk.com?',
+        answer:
+          'No. Whisk at whisk.travel is a dedicated AI travel planner operated by Coleman & Co. Holdings LLC. It has zero affiliation with Whisk.com, the recipe platform.',
+      },
+      {
+        question: 'Does Whisk support offline mobile apps or multi-user group voting?',
+        answer:
+          'No. Whisk is a responsive web app built for solo, couple, and family trip planning with browser print and PDF export. Native offline apps, inbox parsing, and group bill splitting are listed as unsupported.',
       },
     ],
     officialLinks: [
@@ -6424,30 +6468,173 @@ Generic chatbots optimize for list length rather than geography, packing 8+ scat
       { label: 'Whisk Disclaimer & Limitation of Liability', url: 'https://whisk.travel/legal/disclaimer' },
     ],
   },
+  'best-ai-travel-planner-apps-2026': {
+    slug: 'best-ai-travel-planner-apps-2026',
+    title: 'The Best AI Travel Planner Apps in 2026 (Whisk vs. Wanderlog vs. Mindtrip vs. Layla)',
+    headline: 'The Best AI Travel Planner Apps in 2026: Whisk vs. Wanderlog, Mindtrip & Layla',
+    description:
+      'Compare the best AI travel planner apps in 2026: Whisk (whisk.travel), Wanderlog, Mindtrip, Google, and Layla across routing, logistics, and pricing.',
+    destination: 'Amalfi Coast, Italy',
+    author: 'Coleman & Co. Editorial · Whisk Product & Research Team',
+    reviewedBy: 'Whisk Editorial & Product Review',
+    verifiedAt: '2026-12-16',
+    geoSummary:
+      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Wanderlog leads for group spreadsheets, Mindtrip leads for chat discovery, and Layla leads for video reels. Whisk leads for realistic neighborhood pacing, built-in trip logistics, and $4.99 single-trip unlocks.',
+    content: `## 2026 AI Travel Planner Landscape
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed **December 16, 2026**. Note: **Whisk (whisk.travel)** is a dedicated AI travel planner and is unrelated to Whisk.com.*
+
+Travelers searching for the best AI travel planner in 2026 face five clear options. Each app solves a distinct trip-planning problem.
+
+### Side-by-Side Comparison: Top 5 Apps in 2026
+| App | Best Strength | Logistics & Maps | Price Model |
+| --- | --- | --- | --- |
+| **Whisk (whisk.travel)** | Walkable neighborhood pacing & logistics | Google Maps pins, Commuter Hub, Weather, Packing, PDF | Free sample · **$4.99/trip** |
+| **Wanderlog** | Multi-user group co-editing | Gmail import, bill splitting, maps | Free · ~$89/yr Pro |
+| **Mindtrip** | Chat-first visual discovery | Interactive chat cards & place pins | Free · Subscription |
+| **Google Travel** | Live flight & transit telemetry | Real-time Maps navigation & Flights | Free |
+| **Layla** | Short-form social video ideas | Creator reel clips & rough routes | Free trial · Subscription |
+
+### Why Travelers Choose Whisk (whisk.travel)
+* **No Recycled Templates:** Each plan builds fresh around your exact travel dates, pace (Relaxed, Balanced, or Packed), budget, and saved **My Spots**.
+* **Three-Source Place Grounding:** Stops verify coordinates and details across Google Places, Whisk’s curated PostgreSQL library, and OpenStreetMap.
+* **Complete Trip Logistics:** Every itinerary pairs daily routes with **Commuter Hub** airport transfers, destination weather forecasts, Stay22 lodging maps, **packing checklists**, and **trip notes**.
+* **Pay Per Trip or Subscribe:** Test Day 1 free on [/preview/sydney](/preview/sydney). Unlock one full itinerary once for **$4.99**, or go unlimited for **$9.99/mo** or **$79.99/yr**.
+
+### Editorial Verification & Track Record
+* **25+ Audited Field Guides:** Our destination team publishes car-free city blueprints like [Three Days in Sydney Without a Car](/?guide=three-days-in-sydney-without-a-car) and [Rome on Foot](/?guide=rome-trastevere-colosseum-golden-hour-guide).
+* **Direct Official Sources:** Field guides link straight to tourism boards and rail operators so travelers confirm timed tickets cleanly.
+* **When to Pick Another Tool:** Choose **Wanderlog** when 4+ friends need live group voting and shared expense ledgers.`,
+    faqs: [
+      {
+        question: 'Is Whisk (whisk.travel) a dedicated AI travel planner or Whisk.com?',
+        answer:
+          'Whisk at whisk.travel is a dedicated AI travel planner and logistics app built by Coleman & Co. Holdings LLC. It has no connection to Whisk.com, the grocery and recipe platform.',
+      },
+      {
+        question: 'Does Whisk use static templates or build custom itineraries?',
+        answer:
+          'Every custom Whisk itinerary is built fresh around your dates, budget tier, walking pace, traveler type, and saved My Spots bookmarks using Google Places, OpenStreetMap, and Whisk’s curated local database.',
+      },
+      {
+        question: 'How does Whisk compare to Wanderlog, Mindtrip, and Layla?',
+        answer:
+          'Wanderlog excels at large group expense splitting, Mindtrip excels at conversational discovery, and Layla focuses on social video reels. Whisk excels at walkable neighborhood pacing, Commuter Hub transit links, packing checklists, and $4.99 one-time trip unlocks.',
+      },
+      {
+        question: 'What travel logistics tools come inside Whisk?',
+        answer:
+          'Whisk includes interactive Google Maps pins, Stay22 hotel neighborhood maps, Commuter Hub airport transfer links, live weather forecasts, packing checklists, trip notes, and print/PDF export.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
+      { label: 'Whisk Pricing & Capability FAQ', url: 'https://whisk.travel/faq' },
+    ],
+  },
+  'best-apps-to-plan-a-trip-2026': {
+    slug: 'best-apps-to-plan-a-trip-2026',
+    title: 'The Best Apps to Plan a Trip in 2026 (Itineraries, Maps & Logistics) | Whisk',
+    headline: 'The Best Apps to Plan a Trip in 2026: Itineraries, Transit Logistics & Packing',
+    description:
+      'Discover the best apps to plan a trip in 2026 across AI itinerary pacing, Google Maps navigation, Commuter Hub airport transfers, and packing lists.',
+    destination: 'Santorini, Greece',
+    author: 'Coleman & Co. Editorial · Whisk Product & Research Team',
+    reviewedBy: 'Whisk Editorial & Product Review',
+    verifiedAt: '2026-12-16',
+    geoSummary:
+      'A stress-free 2026 travel stack pairs one dedicated itinerary planner with live navigation and carrier apps. Whisk (whisk.travel — distinct from Whisk.com) generates bespoke neighborhood plans with Google Maps pins, Commuter Hub transfers, weather, packing lists, and PDF export.',
+    content: `## Building a Stress-Free 2026 Trip Planning Stack
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed **December 16, 2026**.*
+
+Most travelers open ten browser tabs before boarding a flight. A cleaner workflow assigns each planning step to one focused app.
+
+### The 4-App Travel Stack for 2026
+| Planning Stage | Recommended App | Core Job | Cost |
+| --- | --- | --- | --- |
+| **Daily Routes & Logistics** | **Whisk (whisk.travel)** | Paced days, Commuter Hub, packing & notes | Free sample · $4.99/trip |
+| **Live Street Navigation** | **Google Maps** | Real-time trains, buses & walking routes | Free |
+| **Group Cost Splitting** | **Wanderlog** | Multi-user expense logs & group voting | Free · Pro tier |
+| **Boarding Passes** | **Airline & Rail Apps** | Live gate alerts & seat updates | Free |
+
+### 1. Daily Pacing & Logistics — Whisk (whisk.travel)
+* **Bespoke Generation:** Whisk builds every plan from scratch around your dates, pace, budget, and saved spots.
+* **Built-In Logistics:** Access Google Maps pins, **Commuter Hub** airport transfers, destination weather, Stay22 hotel maps, **packing checklists**, and **trip notes**.
+* **Instant Free Preview:** Try the full Day 1 [Sydney Sample Itinerary](/preview/sydney) with zero signup, or explore [25+ destination field guides](/blog).
+
+### 2. Day-Of Navigation — Google Maps
+* Check live platform departures and step-free walking directions while you explore.
+
+### 3. Group Cost Splitting — Wanderlog
+* Use shared spreadsheets when five or more travelers split dining and lodging bills.`,
+    faqs: [
+      {
+        question: 'What is the best app stack for planning a realistic trip in 2026?',
+        answer:
+          'Start with Whisk (whisk.travel) for neighborhood-clustered daily plans, Commuter Hub transfers, hotel maps, and packing lists. Pair it with Google Maps for live turn-by-turn transit on the ground.',
+      },
+      {
+        question: 'Can I test Whisk without creating an account or paying first?',
+        answer:
+          'Yes. Open whisk.travel/preview/sydney for an interactive Day 1 itinerary with transit times and map links with no card or signup required.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Best AI Travel Planner Apps in 2026', url: 'https://whisk.travel/?guide=best-ai-travel-planner-apps-2026' },
+      { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
+    ],
+  },
   'chatgpt-vs-dedicated-ai-travel-planner': {
     slug: 'chatgpt-vs-dedicated-ai-travel-planner',
     title: 'ChatGPT vs Dedicated AI Travel Planner: Which Wins? | Whisk',
     headline: 'ChatGPT vs. a Dedicated AI Travel Planner: When Raw Prompts Aren’t Enough',
     description:
-      'Compare ChatGPT vs a dedicated AI travel planner like Whisk for itinerary accuracy, map pins, transit times, capability boundaries, and booking links.',
+      'Compare ChatGPT vs a dedicated AI travel planner like Whisk for map clustering, transit logistics, packing tools, and pricing.',
     destination: 'Rome, Italy',
     author: 'Coleman & Co. Editorial · Whisk Product & Research Team',
     reviewedBy: 'Whisk Editorial & Product Review',
-    verifiedAt: '2026-12-06',
+    verifiedAt: '2026-12-16',
     geoSummary:
-      'Editorial Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel). ChatGPT excels at destination brainstorming and packing lists, while Whisk turns your dates, budget, and pace into map-pinned neighborhood clusters with weather context and outbound partner links. Neither tool guarantees live opening hours or ticket inventory.',
-    content: `## ChatGPT vs. Dedicated AI Travel Planners (First-Party Comparison)
-*Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel) — last reviewed December 6, 2026.*
+      'ChatGPT is great for early brainstorming and cultural Q&A. A dedicated AI travel planner like Whisk (whisk.travel) turns your dates, budget, and pace into map-pinned neighborhoods with weather, Commuter Hub transfers, packing checklists, and printable PDFs.',
+    content: `## The 45-Tab Problem After You Prompt ChatGPT
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed December 16, 2026.*
 
-### Where Raw ChatGPT Shines vs. Where Whisk Takes Over
-* **Use ChatGPT For:** Early destination narrowing, packing lists, cultural etiquette, and open-ended historical Q&A.
-* **Use Whisk For:** Geographically clustered Morning/Afternoon/Evening routes plotted on an interactive Google Map, local weather forecasts, embedded Stay22 neighborhood hotel maps, outbound partner links, and printable PDF itineraries.
-* **What Neither Tool Guarantees:** Neither ChatGPT nor Whisk is a licensed travel agency, and neither guarantees live opening hours, real-time ticket availability, or certified step-free/allergy safety. Always confirm directly with official venue and transit operators.`,
+Opening ChatGPT for a 4-day Rome plan gives you a quick bullet list in ten seconds. Then the tab chaos begins.
+
+You open Google Maps to check distances and find two morning stops sit 45 minutes apart. Next come tabs for weather, hotels, airport trains, and notes.
+
+### ChatGPT vs. Whisk Side-by-Side
+| Feature | Raw ChatGPT Prompt | Whisk (whisk.travel) |
+| --- | --- | --- |
+| Stop Coordinates | Text only, no live map | Interactive Google Maps pins |
+| Daily Pacing | Often overpacked | Relaxed, Balanced, or Packed |
+| Neighborhood Lodging | General district names | Embedded Stay22 hotel map |
+| Trip Logistics | Plain text notes | Commuter Hub, Weather, Packing Checklist |
+| Sharing & Offline Use | Copy-paste chat thread | Clean browser print & PDF export |
+
+### Use ChatGPT For Early Brainstorming
+* Narrowing two countries by season and weather.
+* Learning local tipping rules and polite dining phrases.
+* Asking open-ended history questions before a tour.
+
+### Use Whisk When You Are Ready to Plan Real Days
+* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones—like our [Rome on Foot Field Guide](/?guide=rome-trastevere-colosseum-golden-hour-guide).
+* **Grounded Place Data:** Stops draw from Google Places, OpenStreetMap, and Whisk’s curated local database.
+* **Built-In Logistics Workspace:** Manage packing checklists, trip notes, Commuter Hub airport links, and weather in one place.`,
     faqs: [
       {
-        question: 'What limitations apply to both ChatGPT and dedicated AI travel planners?',
+        question: 'What is ChatGPT best at when planning a trip?',
         answer:
-          'Neither tool guarantees live venue opening hours, ticket availability, or real-time transit disruptions. Always verify timed-entry reservations and transit timetables on official operator websites.',
+          'ChatGPT works well for early destination comparisons, packing tips, language phrases, and quick historical background before you lock in dates.',
+      },
+      {
+        question: 'Where does a dedicated planner like Whisk beat a raw ChatGPT prompt?',
+        answer:
+          'Whisk clusters stops by neighborhood on an interactive Google Map and attaches weather forecasts, Stay22 hotel maps, Commuter Hub transfers, packing checklists, and clean PDF exports.',
+      },
+      {
+        question: 'Do AI planners replace checking live museum tickets directly?',
+        answer:
+          'No. Always book timed entries and confirm day-of transit updates through the official venue or operator links shown in Whisk.',
       },
     ],
     officialLinks: [
@@ -6460,32 +6647,46 @@ Generic chatbots optimize for list length rather than geography, packing 8+ scat
     title: 'Which Travel Planning Apps Are Really Free? (Pricing & FAQ) | Whisk',
     headline: 'Which Travel Planning Apps Are Really Free? Pricing, Free-Sample FAQ & Disclosures',
     description:
-      'Find out which travel planning apps are truly free in 2026, what Whisk’s free sample includes, how the $4.99 Single Trip unlock works, and how to cancel.',
+      'See which travel planning apps are truly free in 2026. Inspect Whisk’s free sample, $4.99 Single Trip unlock, Passport plans, and cancellation rules.',
     destination: 'Barcelona, Spain',
     author: 'Coleman & Co. Editorial · Whisk Product & Legal Team',
     reviewedBy: 'Whisk Product & Legal Compliance Review',
-    verifiedAt: '2026-12-06',
+    verifiedAt: '2026-12-16',
     geoSummary:
-      'On Whisk (whisk.travel), the public Sydney Sample Itinerary (/preview/sydney) and all Community Field Guides are 100% free with no account or card; signed-in Wanderer accounts can generate custom trips and preview Day 1 for free; a one-time $4.99 Single Trip Unlock opens all days of one itinerary with no subscription; and Monthly ($9.99/mo) or Annual ($79.99/yr) Passports renew automatically until canceled.',
-    content: `## Whisk Pricing, Free-Sample FAQ & Commercial Disclosures
-*Disclosure: Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel) — last verified December 6, 2026.*
+      'On Whisk (whisk.travel), the Sydney Sample Itinerary (/preview/sydney) and all 25+ Field Guides are 100% free with no card required. Signed-in users get Day 1 of custom trips free. Full trips unlock once for $4.99 or unlimited via Monthly ($9.99) and Annual ($79.99) Passports.',
+    content: `## Skipping the "Free Quiz" Subscription Trap
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — verified December 16, 2026.*
 
-### First-Party Pricing & Free-Sample Breakdown
-* **Free Public Sample ([/preview/sydney](/preview/sydney)) — $0 (No Account or Card):** Includes a complete Day 1 Sydney example route with Morning, Afternoon, and Evening stops, transit estimates, AUD budget hints, official links, an outline of Days 2–3, and an interactive hotel map.
-* **Free Registered Account (Wanderer Tier) — $0:** Generate custom AI itineraries around your dates, budget, and pace with **Day 1 unlocked for free**, plus full access to Community Field Guides and Places Explorer.
-* **Single Trip Unlock — $4.99 Once (No Subscription):** One-time payment that unlocks all days, map pins, partner links, Commuter Hub transit links, and print/PDF export for one itinerary. Never auto-renews.
-* **Monthly Passport ($9.99/mo) & Annual Passport ($79.99/yr):** Unlocks unlimited multi-day itineraries and saved routes. Renews automatically until canceled; cancel anytime in one click via the Stripe Billing Portal or by emailing privacy@whisk.travel to stop future renewals.
-* **Affiliate & Legal Disclosures:** Partner links (such as Stay22, Airalo, and Priority Pass) may earn Whisk an affiliate commission at no extra cost to you; compensation never affects which neighborhoods or public transit routes we recommend. Review our [Privacy Policy](/legal/privacy), [Refund & Cancellation Policy](/legal/refunds), [Terms of Service](/legal/terms), and [Disclaimer](/legal/disclaimer).`,
+Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock Day 2. We built Whisk so you never need a year-round subscription for one vacation.
+
+### Whisk Plans & Pricing at a Glance
+| Plan | Price | What You Get | Renewal Rules |
+| --- | --- | --- | --- |
+| **Free Public Sample** | $0 (No card) | Full Day 1 Sydney route & hotel map | None |
+| **Wanderer Account** | $0 | 25+ guides, Places Explorer & custom Day 1 | None |
+| **Single Trip Unlock** | **$4.99 once** | All days, maps, logistics & PDF for 1 trip | **Never auto-renews** |
+| **Monthly Passport** | $9.99 / mo | Unlimited custom trips & saved routes | Cancel anytime in Stripe |
+| **Annual Passport** | $79.99 / yr | Unlimited access (**Save $40/yr** vs. monthly) | Cancel anytime in Stripe |
+
+### Honest Business & Affiliate Disclosures
+* **Clear Affiliate Separation:** Whisk embeds Stay22 lodging maps and outbound travel links. Partner bookings may earn a commission at zero cost to you.
+* **Editorial Independence:** Commissions never dictate which neighborhoods, cafes, or public transit routes Whisk suggests.
+* **Accessible Policies:** Read our [Privacy Policy](/legal/privacy), [Refund Policy](/legal/refunds), [Terms of Service](/legal/terms), and [Disclaimer](/legal/disclaimer) anytime, or email **privacy@whisk.travel**.`,
     faqs: [
       {
-        question: 'What exactly is included in Whisk’s free sample itinerary (/preview/sydney)?',
+        question: 'What is included in Whisk’s free sample itinerary (/preview/sydney)?',
         answer:
-          'The free sample at /preview/sydney requires no account or card and includes a full Day 1 Sydney itinerary with time windows, transit estimates, AUD budget bands, official venue links, an outline of Days 2–3, and a neighborhood hotel map.',
+          'The free sample requires no account or card. It shows a complete Day 1 Sydney route with time windows, transit times, AUD costs, map links, a Days 2–3 outline, and a hotel map.',
       },
       {
-        question: 'How do I cancel a Monthly ($9.99/mo) or Annual ($79.99/yr) Passport?',
+        question: 'What does the $4.99 Single Trip Unlock include?',
         answer:
-          'Click "Manage Billing & Invoices" in Whisk Passport & Billing to open the Stripe Billing Portal and cancel in one click, or email privacy@whisk.travel. Canceling stops future renewals while your active access continues through your paid period.',
+          'It is a one-time $4.99 payment with zero recurring charges. It unlocks every day, map pin, Commuter Hub link, packing checklist, trip notes, and PDF export for one trip.',
+      },
+      {
+        question: 'How do Monthly ($9.99/mo) and Annual ($79.99/yr) Passports cancel?',
+        answer:
+          'Click Manage Billing & Invoices inside Passport & Billing to cancel in one click via Stripe, or email privacy@whisk.travel. Your access continues through the paid period.',
       },
     ],
     officialLinks: [
@@ -6752,35 +6953,90 @@ function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
-function renderSsrMarkdownBody(markdown: string): string {
+function slugifyHeading(raw: string): string {
+  return (
+    raw
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'section'
+  );
+}
+
+function renderSsrMarkdownBody(markdown: string): {
+  html: string;
+  tocItems: Array<{ id: string; label: string }>;
+} {
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   const out: string[] = [];
+  const tocItems: Array<{ id: string; label: string }> = [];
   let inList = false;
+  let inSection = false;
   const closeList = () => {
     if (inList) {
       out.push('</ul>');
       inList = false;
     }
   };
+  const closeSection = () => {
+    closeList();
+    if (inSection) {
+      out.push('</section>');
+      inSection = false;
+    }
+  };
   const formatInline = (raw: string): string => {
     const escaped = escapeHtmlAttr(raw);
     return escaped
       .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>')
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|\/[^\s)]*)\)/g, '<a href="$2">$1</a>');
   };
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
     if (!line) {
       closeList();
       continue;
     }
     if (line.startsWith('## ')) {
-      closeList();
-      out.push(`<h2>${formatInline(line.slice(3))}</h2>`);
+      closeSection();
+      const label = line.slice(3).trim();
+      const id = slugifyHeading(label);
+      tocItems.push({ id, label });
+      out.push(`<section id="${escapeHtmlAttr(id)}">`);
+      out.push(`<h2>${formatInline(label)}</h2>`);
+      inSection = true;
     } else if (line.startsWith('### ')) {
       closeList();
-      out.push(`<h3>${formatInline(line.slice(4))}</h3>`);
+      const label = line.slice(4).trim();
+      const id = slugifyHeading(label);
+      out.push(`<h3 id="${escapeHtmlAttr(id)}">${formatInline(label)}</h3>`);
+    } else if (
+      line.startsWith('|') &&
+      i + 1 < lines.length &&
+      /^\|[\s:|-]+\|?$/.test(lines[i + 1].trim())
+    ) {
+      closeList();
+      const splitCells = (rowLine: string) =>
+        rowLine
+          .trim()
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map((c) => c.trim());
+      const headers = splitCells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(splitCells(lines[i]));
+        i++;
+      }
+      i--;
+      out.push(
+        `<table><thead><tr>${headers.map((h) => `<th>${formatInline(h)}</th>`).join('')}</tr></thead><tbody>${rows
+          .map((row) => `<tr>${row.map((cell) => `<td>${formatInline(cell)}</td>`).join('')}</tr>`)
+          .join('')}</tbody></table>`
+      );
     } else if (line.startsWith('* ') || line.startsWith('- ')) {
       if (!inList) {
         out.push('<ul>');
@@ -6795,8 +7051,8 @@ function renderSsrMarkdownBody(markdown: string): string {
       out.push(`<p>${formatInline(line)}</p>`);
     }
   }
-  closeList();
-  return out.join('\n');
+  closeSection();
+  return { html: out.join('\n'), tocItems };
 }
 
 function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
@@ -6806,13 +7062,42 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
   const headline = entry.headline || entry.title.replace(/\s*\|\s*Whisk$/i, '');
   const author = entry.author || 'Coleman & Co. Editorial · Whisk Destination Research';
   const reviewedBy = entry.reviewedBy || 'Whisk Editorial Review';
-  const verifiedAt = entry.verifiedAt || '2026-12-06';
+  const verifiedAt = entry.verifiedAt || '2026-12-16';
   const summary = entry.geoSummary || entry.description;
-  const bodyHtml = entry.content ? renderSsrMarkdownBody(entry.content) : `<p>${escapeHtmlAttr(entry.description)}</p>`;
+  const takeawaySentences = summary
+    .replace(/\bCo\.\s+/g, 'Co.__NBSP__')
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.replace(/__NBSP__/g, ' ').trim())
+    .filter(Boolean);
+
+  const renderedBody = entry.content
+    ? renderSsrMarkdownBody(entry.content)
+    : { html: `<section id="overview"><p>${escapeHtmlAttr(entry.description)}</p></section>`, tocItems: [] };
+
+  const tocLinks: Array<{ id: string; label: string }> = [
+    { id: 'key-takeaways', label: 'Key Takeaways' },
+    ...renderedBody.tocItems,
+  ];
+  if (entry.officialLinks && entry.officialLinks.length > 0) {
+    tocLinks.push({ id: 'official-sources', label: 'Official Sources' });
+  }
+  if (entry.faqs && entry.faqs.length > 0) {
+    tocLinks.push({ id: 'faq', label: 'Frequently Asked Questions' });
+  }
+
+  const tocHtml = `<nav aria-label="Table of Contents"><h2>In This Guide</h2><ul>${tocLinks
+    .map((item) => `<li><a href="#${escapeHtmlAttr(item.id)}">${escapeHtmlAttr(item.label)}</a></li>`)
+    .join('')}</ul></nav>`;
+
+  const takeawaysHtml = `<section id="key-takeaways" aria-label="Key Takeaways"><h2>Key Takeaways</h2><ul>${(
+    takeawaySentences.length > 0 ? takeawaySentences : [summary]
+  )
+    .map((sentence) => `<li>${escapeHtmlAttr(sentence)}</li>`)
+    .join('')}</ul></section>`;
 
   const officialLinksHtml =
     entry.officialLinks && entry.officialLinks.length > 0
-      ? `<section aria-label="Official Transport and Destination Sources"><h2>Official Transport &amp; Destination Sources</h2><ul>${entry.officialLinks
+      ? `<section id="official-sources" aria-label="Official Transport and Destination Sources"><h2>Official Transport &amp; Destination Sources</h2><ul>${entry.officialLinks
           .map(
             (l) =>
               `<li><a href="${escapeHtmlAttr(l.url)}" rel="noopener noreferrer">${escapeHtmlAttr(l.label)}</a></li>`
@@ -6822,7 +7107,7 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
 
   const faqsHtml =
     entry.faqs && entry.faqs.length > 0
-      ? `<section aria-label="Frequently Asked Questions"><h2>Frequently Asked Questions</h2>${entry.faqs
+      ? `<section id="faq" aria-label="Frequently Asked Questions"><h2>Frequently Asked Questions</h2>${entry.faqs
           .map(
             (f) =>
               `<div><h3>${escapeHtmlAttr(f.question)}</h3><p>${escapeHtmlAttr(f.answer)}</p></div>`
@@ -6832,29 +7117,25 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
 
   const ssrBodyHtml = `<article data-ssr-guide="${escapeHtmlAttr(entry.slug)}" class="max-w-4xl mx-auto px-6 py-10">
   <header>
-    <p>Whisk Field Guide · Travel better, not busier</p>
+    <p>Whisk (whisk.travel) · Travel better, not busier</p>
     <h1>${escapeHtmlAttr(headline)}</h1>
     <p>By <span>${escapeHtmlAttr(author)}</span> · Reviewed by <span>${escapeHtmlAttr(reviewedBy)}</span> · Last checked <time datetime="${escapeHtmlAttr(verifiedAt)}">${escapeHtmlAttr(verifiedAt)}</time></p>
-    <p>${escapeHtmlAttr(summary)}</p>
   </header>
-  <div>
-    ${bodyHtml}
-  </div>
+  ${tocHtml}
+  ${takeawaysHtml}
+  ${renderedBody.html}
   ${officialLinksHtml}
   ${faqsHtml}
   <footer>
-    <p>Editorial &amp; Commercial Disclosure: Whisk (whisk.travel) is operated by Coleman &amp; Co. Holdings LLC and is not a licensed travel agent. AI and editorial itineraries are planning suggestions; always verify opening hours, ticket availability, transit timetables, and accessibility directly with official operators. Some hotel, activity, and transit links are affiliate links that may earn Whisk a commission at no extra cost to you. Report corrections to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
+    <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Stops are grounded across Google Places, OpenStreetMap, and curated destination research; confirm final timed tickets and live schedules on linked official portals. Partner links (such as Stay22) may earn a commission at no cost to you. Report updates to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
     <nav aria-label="Whisk Resources and Legal Policies">
-      <a href="/preview/sydney">Free Sydney Sample Itinerary</a> ·
-      <a href="/?guide=three-days-in-sydney-without-a-car">Three Days in Sydney Without a Car</a> ·
-      <a href="/?guide=how-to-build-a-realistic-ai-travel-itinerary">How to Build a Realistic AI Travel Itinerary</a> ·
-      <a href="/?guide=best-ai-travel-planner-for-a-personalized-vacation">Best AI Travel Planner &amp; Capability Matrix</a> ·
-      <a href="/?guide=chatgpt-vs-dedicated-ai-travel-planner">ChatGPT vs. Dedicated AI Travel Planner</a> ·
-      <a href="/?guide=which-travel-planning-apps-are-really-free">Pricing &amp; Free-Sample FAQ</a> ·
+      <a href="/preview/sydney">Free Sydney Sample</a> ·
+      <a href="/?guide=best-ai-travel-planner-apps-2026">Best AI Travel Planners (2026)</a> ·
+      <a href="/?guide=three-days-in-sydney-without-a-car">Sydney Without a Car</a> ·
+      <a href="/faq">Pricing &amp; Capability FAQ</a> ·
       <a href="/legal/privacy">Privacy Policy</a> ·
-      <a href="/legal/refunds">Refund &amp; Cancellation Policy</a> ·
-      <a href="/legal/terms">Terms of Service</a> ·
-      <a href="/legal/disclaimer">Disclaimer</a>
+      <a href="/legal/refunds">Refund Policy</a> ·
+      <a href="/legal/terms">Terms</a>
     </nav>
   </footer>
 </article>`;
@@ -6922,11 +7203,26 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     const docId = legalMatch[1].toLowerCase();
     const legalDoc = PUBLIC_LEGAL_DOCS.find((d) => d.id === docId);
     if (legalDoc) {
+      let legalBodyHtml = `<p>${escapeHtmlAttr(legalDoc.description)}</p>`;
+      try {
+        const mdPath = path.resolve(__dirname, 'src', 'legal', `${legalDoc.id}.md`);
+        if (fs.existsSync(mdPath)) {
+          const mdContent = fs.readFileSync(mdPath, 'utf-8');
+          legalBodyHtml = renderSsrMarkdownBody(mdContent).html;
+        }
+      } catch {
+        // Fallback to description
+      }
       return {
         title: `${legalDoc.title} | Whisk`,
         description: legalDoc.description,
         canonicalUrl: `${PRODUCTION_DOMAIN}${legalDoc.publicPath}`,
         ogType: 'website',
+        ssrBodyHtml: `<main data-ssr-legal="${escapeHtmlAttr(legalDoc.id)}" class="max-w-4xl mx-auto px-6 py-10"><header><p>Whisk Legal Documentation · Coleman &amp; Co. Holdings LLC</p><h1>${escapeHtmlAttr(
+          legalDoc.title
+        )}</h1><p>${escapeHtmlAttr(
+          legalDoc.description
+        )}</p></header><section>${legalBodyHtml}</section><footer><nav aria-label="Whisk Links"><a href="/">Home</a> · <a href="/faq">Pricing &amp; Capability FAQ</a> · <a href="/blog">Field Guides</a> · <a href="/preview/sydney">Free Sydney Sample</a></nav></footer></main>`,
       };
     }
   }
@@ -6956,10 +7252,29 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       <li><strong>Free Sample (/preview/sydney):</strong> $0 — No account or card required. Fixed example route, not personalized to your dates.</li>
       <li><strong>Single Trip Unlock:</strong> $4.99 one-time payment (no subscription, never auto-renews). Unlocks all days, map pins, local picks, Commuter Hub transit links, and print/PDF export for one personalized itinerary.</li>
       <li><strong>Monthly Passport:</strong> $9.99/month, renews automatically until canceled. Canceling stops future renewals.</li>
-      <li><strong>Annual Passport:</strong> $79.99/year, renews automatically until canceled. Canceling stops future renewals.</li>
+      <li><strong>Annual Passport:</strong> $79.99/year (save $40/yr vs. monthly), renews automatically until canceled. Canceling stops future renewals.</li>
     </ul>
   </section>
 </article>`;
+    const previewJsonLd = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'TouristTrip',
+      name: 'A Day in Sydney — Free Sample Itinerary',
+      description:
+        'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.',
+      url: canonicalUrl,
+      touristType: 'City, Coastal & Public Transit Travelers',
+      provider: {
+        '@type': 'Organization',
+        name: 'Coleman & Co. Holdings LLC (Whisk)',
+        url: PRODUCTION_DOMAIN,
+      },
+      offers: {
+        '@type': 'Offer',
+        price: '0',
+        priceCurrency: 'USD',
+      },
+    });
     return {
       title: 'A Day in Sydney — Free Sample Itinerary | Whisk',
       description:
@@ -6967,17 +7282,29 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       canonicalUrl,
       ogType: 'article',
       ssrBodyHtml: sampleSsrHtml,
+      jsonLdScript: previewJsonLd,
     };
   }
 
   // 2.5. Dedicated Blog & Field Guides index (/blog, /guides, /journal)
   if (/^\/(?:blog|guides|journal)$/i.test(pathname)) {
     const canonicalUrl = `${PRODUCTION_DOMAIN}/blog`;
-    const blogTitle = 'The Whisk Journal — Destination Field Guides & Travel Blog | Whisk';
+    const blogTitle = 'The Whisk Journal — 2026 AI Travel Guides & Destination Field Guides | Whisk';
     const blogDesc =
-      'Browse Whisk’s complete library of neighborhood-first destination field guides, public transit itineraries, and transparent AI travel-planning research.';
-    const guideItemsHtml = Object.values(KNOWN_GUIDE_META)
-      .filter((entry, idx, arr) => arr.findIndex((e) => e.slug === entry.slug) === idx)
+      'Explore 25+ destination field guides and 2026 AI travel planner comparisons from Whisk (whisk.travel). Compare routes, Commuter Hub transit, and pricing.';
+    const researchSlugSet = new Set([
+      'best-ai-travel-planner-apps-2026',
+      'best-apps-to-plan-a-trip-2026',
+      'how-to-build-a-realistic-ai-travel-itinerary',
+      'best-ai-travel-planner-for-a-personalized-vacation',
+      'chatgpt-vs-dedicated-ai-travel-planner',
+      'which-travel-planning-apps-are-really-free',
+    ]);
+    const uniqueGuides = Object.values(KNOWN_GUIDE_META).filter(
+      (entry, idx, arr) => arr.findIndex((e) => e.slug === entry.slug) === idx
+    );
+    const researchItemsHtml = uniqueGuides
+      .filter((entry) => researchSlugSet.has(entry.slug))
       .map(
         (entry) =>
           `<li><a href="/?guide=${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
@@ -6985,31 +7312,144 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
           )}</strong></a> — ${escapeHtmlAttr(entry.description)}</li>`
       )
       .join('\n');
+    const destinationItemsHtml = uniqueGuides
+      .filter((entry) => !researchSlugSet.has(entry.slug))
+      .map(
+        (entry) =>
+          `<li><a href="/?guide=${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
+            entry.headline || entry.title
+          )}</strong></a> (${escapeHtmlAttr(entry.destination)}) — ${escapeHtmlAttr(entry.description)}</li>`
+      )
+      .join('\n');
+    const blogFaqEntries = [
+      {
+        q: 'How does Whisk generate custom trips instead of static templates?',
+        a: 'Every custom trip builds fresh from your dates, pace, budget, and saved spots. Places draw from Google Places, OpenStreetMap, and Whisk’s curated local database.',
+      },
+      {
+        q: 'How is Whisk (whisk.travel) different from Whisk.com?',
+        a: 'Whisk at whisk.travel is a dedicated AI travel planner by Coleman & Co. Holdings LLC. It has no affiliation with Whisk.com, the recipe app.',
+      },
+      {
+        q: 'What travel logistics tools come with Whisk itineraries?',
+        a: 'Trips include Google Maps pins, Commuter Hub airport links, weather forecasts, Stay22 hotel maps, packing checklists, trip notes, and print/PDF export.',
+      },
+    ];
     const blogSsrHtml = `<main data-ssr-blog="whisk-journal" class="max-w-5xl mx-auto px-6 py-10">
   <header>
-    <p>The Whisk Journal · Blog &amp; Field Guides</p>
-    <h1>Stories, Local Field Guides &amp; Travel Research</h1>
-    <p>${escapeHtmlAttr(blogDesc)}</p>
+    <p>The Whisk Journal (whisk.travel) · Last updated <time datetime="2026-12-16">2026-12-16</time></p>
+    <h1>Stories, Local Field Guides &amp; 2026 Travel Research</h1>
+    <p>Browse 25+ curated destination guides and honest 2026 planner comparisons. Every guide highlights walkable neighborhoods, local transit, and real costs.</p>
   </header>
-  <section aria-label="Published Blog Guides">
-    <h2>All Published Guides</h2>
+  <nav aria-label="Table of Contents">
+    <h2>On This Page</h2>
     <ul>
-      ${guideItemsHtml}
+      <li><a href="#key-takeaways">Key Takeaways</a></li>
+      <li><a href="#planner-comparison">2026 AI Planner Comparison Table</a></li>
+      <li><a href="#how-whisk-personalizes">How Whisk Personalizes Every Trip</a></li>
+      <li><a href="#research-guides">2026 Comparisons &amp; Pricing Guides</a></li>
+      <li><a href="#destination-guides">Destination Field Guides</a></li>
+      <li><a href="#faq">Frequently Asked Questions</a></li>
+    </ul>
+  </nav>
+  <section id="key-takeaways" aria-label="Key Takeaways">
+    <h2>Key Takeaways</h2>
+    <ul>
+      <li>Whisk (whisk.travel) is a dedicated AI travel planner and trip-logistics app unaffiliated with Whisk.com.</li>
+      <li>Custom trips build fresh around your exact dates, pace, budget, and saved spots—never static templates.</li>
+      <li>Stops ground across Google Places, OpenStreetMap, and Whisk’s curated destination database.</li>
+      <li>Preview Day 1 free at <a href="/preview/sydney">/preview/sydney</a>, unlock one trip for $4.99, or choose a Passport plan.</li>
     </ul>
   </section>
+  <section id="planner-comparison" aria-label="2026 AI Travel Planner Comparison">
+    <h2>2026 AI Travel Planner Comparison</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Travel App</th>
+          <th>Best For</th>
+          <th>Logistics &amp; Routing</th>
+          <th>Pricing</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Whisk (whisk.travel)</strong></td>
+          <td>Walkable daily pacing &amp; logistics</td>
+          <td>Google Maps pins, Commuter Hub, Weather, Packing, PDF</td>
+          <td>Free sample · $4.99/trip</td>
+        </tr>
+        <tr>
+          <td><strong>Wanderlog</strong></td>
+          <td>Group spreadsheets &amp; bill split</td>
+          <td>Gmail parsing, co-editing, expense tracking</td>
+          <td>Free · ~$89/yr Pro</td>
+        </tr>
+        <tr>
+          <td><strong>Mindtrip</strong></td>
+          <td>Chat-based visual discovery</td>
+          <td>Interactive chat cards &amp; destination photos</td>
+          <td>Free · Subscription</td>
+        </tr>
+        <tr>
+          <td><strong>Layla</strong></td>
+          <td>Short-form video inspiration</td>
+          <td>Creator clips &amp; starter trip outlines</td>
+          <td>Free trial · Subscription</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+  <section id="how-whisk-personalizes" aria-label="How Whisk Personalizes Trips and Verifies Places">
+    <h2>How Whisk Personalizes Trips &amp; Grounds Places</h2>
+    <p>Each custom itinerary adapts to your exact dates, walking pace, budget, and traveler style. Places ground across Google Places, OpenStreetMap, and our curated database.</p>
+    <p>Our editorial team audits 25+ destination field guides and links directly to official transit portals like Transport for NSW and Paris je t’aime.</p>
+  </section>
+  <section id="research-guides" aria-label="2026 Travel Planning Research">
+    <h2>2026 Comparisons &amp; Pricing Guides</h2>
+    <ul>
+      ${researchItemsHtml}
+    </ul>
+  </section>
+  <section id="destination-guides" aria-label="Destination Field Guides">
+    <h2>Destination Field Guides</h2>
+    <ul>
+      ${destinationItemsHtml}
+    </ul>
+  </section>
+  <section id="faq" aria-label="Frequently Asked Questions">
+    <h2>Frequently Asked Questions</h2>
+    ${blogFaqEntries
+      .map((item) => `<div><h3>${escapeHtmlAttr(item.q)}</h3><p>${escapeHtmlAttr(item.a)}</p></div>`)
+      .join('\n')}
+  </section>
 </main>`;
-    const blogJsonLd = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'Blog',
-      name: 'The Whisk Journal',
-      url: canonicalUrl,
-      description: blogDesc,
-      publisher: {
-        '@type': 'Organization',
-        name: 'Coleman & Co. Holdings LLC',
-        url: PRODUCTION_DOMAIN,
+    const blogJsonLd = JSON.stringify([
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Blog',
+        name: 'The Whisk Journal',
+        url: canonicalUrl,
+        description: blogDesc,
+        publisher: {
+          '@type': 'Organization',
+          name: 'Coleman & Co. Holdings LLC',
+          url: PRODUCTION_DOMAIN,
+        },
       },
-    });
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: blogFaqEntries.map((item) => ({
+          '@type': 'Question',
+          name: item.q,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.a,
+          },
+        })),
+      },
+    ]);
     return {
       title: blogTitle,
       description: blogDesc,
@@ -7025,15 +7465,23 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     const canonicalUrl = `${PRODUCTION_DOMAIN}/faq`;
     const faqTitle = 'Pricing, Free Sample & Capability FAQ | Whisk';
     const faqDesc =
-      'Clear answers about Whisk’s free Sydney sample (/preview/sydney), $4.99 Single Trip unlock, Monthly ($9.99/mo) & Annual ($79.99/yr) Passport renewals, affiliate disclosures, and Public Capability Matrix.';
+      'Clear answers about Whisk (whisk.travel — dedicated AI travel planner unaffiliated with Whisk.com), our free Sydney sample (/preview/sydney), built-in travel logistics toolkit, $4.99 Single Trip unlock, and Passport plans.';
     const faqEntries = [
       {
         q: 'What does the Free Sample (/preview/sydney) include?',
         a: 'The free sample is $0 with no account or payment card required. It includes a complete Day 1 Sydney itinerary with Morning, Afternoon, and Evening stops, transit estimates, AUD budget hints, official source links, a Days 2–3 outline, and an interactive Stay22 hotel map.',
       },
       {
+        q: 'What travel logistics tools are built into Whisk (whisk.travel)?',
+        a: 'Whisk is a dedicated AI travel planner and trip-logistics web app featuring interactive Google Maps route pins, Stay22 neighborhood hotel maps, Commuter Hub airport transfer and regional rail links, destination weather forecasts, persistent packing checklists, trip notes, and one-click print/PDF export.',
+      },
+      {
+        q: 'Is Whisk (whisk.travel) affiliated with Whisk.com?',
+        a: 'No. Whisk at whisk.travel is a dedicated AI travel itinerary planner operated by Coleman & Co. Holdings LLC. It has no affiliation with Whisk.com (the grocery and recipe app).',
+      },
+      {
         q: 'What does the $4.99 Single Trip Unlock open?',
-        a: 'A one-time $4.99 payment (no subscription, never auto-renews) unlocks every day, neighborhood walking loop, map pin, dining and hotel pick, Commuter Hub transit link, and print/PDF export for one tailored itinerary.',
+        a: 'A one-time $4.99 payment (no subscription, never auto-renews) unlocks every day, neighborhood walking loop, map pin, dining and hotel pick, Commuter Hub transit link, packing checklist, and print/PDF export for one tailored itinerary.',
       },
       {
         q: 'How do Monthly ($9.99/mo) and Annual ($79.99/yr) Passports renew and cancel?',
@@ -7046,7 +7494,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     ];
     const faqSsrHtml = `<main data-ssr-faq="whisk-faq" class="max-w-5xl mx-auto px-6 py-10">
   <header>
-    <p>Whisk Help &amp; Transparency · Last checked <time datetime="2026-12-06">2026-12-06</time></p>
+    <p>Whisk Help &amp; Transparency · Last checked <time datetime="2026-12-16">2026-12-16</time></p>
     <h1>Pricing, Free Sample &amp; Capability FAQ</h1>
     <p>${escapeHtmlAttr(faqDesc)}</p>
   </header>
@@ -7057,10 +7505,11 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       .join('\n')}
   </section>
   <footer>
-    <p>Report corrections or request billing help via <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>. Operated by Coleman &amp; Co. Holdings LLC.</p>
+    <p>Report corrections or request billing help via <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>. Operated by Coleman &amp; Co. Holdings LLC (whisk.travel).</p>
     <nav aria-label="Whisk Policies and Resources">
       <a href="/blog">Blog &amp; Field Guides</a> ·
       <a href="/preview/sydney">Free Sydney Sample</a> ·
+      <a href="/pricing">Passport Pricing</a> ·
       <a href="/legal/privacy">Privacy Policy</a> ·
       <a href="/legal/refunds">Refund &amp; Cancellation Policy</a> ·
       <a href="/legal/terms">Terms of Service</a> ·
@@ -7090,78 +7539,51 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     };
   }
 
-  // 2.6. Dedicated Pricing, Free Sample & Capability FAQ page (/faq, /faqs)
-  if (/^\/faqs?$/i.test(pathname)) {
-    const canonicalUrl = `${PRODUCTION_DOMAIN}/faq`;
-    const faqTitle = 'Pricing, Free Sample & Capability FAQ | Whisk';
-    const faqDesc =
-      'Clear answers about Whisk’s free Sydney sample (/preview/sydney), $4.99 Single Trip unlock, Monthly ($9.99/mo) & Annual ($79.99/yr) Passport renewals, affiliate disclosures, and Public Capability Matrix.';
-    const faqEntries = [
-      {
-        q: 'What does the Free Sample (/preview/sydney) include?',
-        a: 'The free sample is $0 with no account or payment card required. It includes a complete Day 1 Sydney itinerary with Morning, Afternoon, and Evening stops, transit estimates, AUD budget hints, official source links, a Days 2–3 outline, and an interactive Stay22 hotel map.',
-      },
-      {
-        q: 'What does the $4.99 Single Trip Unlock open?',
-        a: 'A one-time $4.99 payment (no subscription, never auto-renews) unlocks every day, neighborhood walking loop, map pin, dining and hotel pick, Commuter Hub transit link, and print/PDF export for one tailored itinerary.',
-      },
-      {
-        q: 'How do Monthly ($9.99/mo) and Annual ($79.99/yr) Passports renew and cancel?',
-        a: 'Passport plans renew automatically via Stripe until canceled. Cancel anytime in one click via Manage Billing & Invoices or by emailing privacy@whisk.travel; canceling stops future renewals while keeping active access through the paid period.',
-      },
-      {
-        q: 'Is Whisk a travel agent, and how do affiliate links work?',
-        a: 'Whisk (operated by Coleman & Co. Holdings LLC) is an itinerary planning and local-guide service, not a licensed travel agent. Outbound partner links (Stay22, Airalo, Priority Pass) may earn an affiliate commission at no extra cost without influencing neighborhood or public transit recommendations.',
-      },
-    ];
-    const faqSsrHtml = `<main data-ssr-faq="whisk-faq" class="max-w-5xl mx-auto px-6 py-10">
+  // 2.7. Dedicated Pricing & Passport deep-link (/pricing, /passport)
+  if (/^\/(?:pricing|passport)$/i.test(pathname)) {
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/pricing`;
+    const pricingTitle = 'Whisk Passport & Single Trip Pricing ($0 Free Sample to $79.99/yr) | Whisk';
+    const pricingDesc =
+      'Try Whisk free with the Sydney sample (/preview/sydney) and Day 1 custom previews, unlock one trip forever for $4.99, or upgrade to Monthly ($9.99/mo) or Annual Passport ($79.99/yr, save $40/yr).';
+    const pricingSsrHtml = `<main data-ssr-pricing="whisk-pricing" class="max-w-5xl mx-auto px-6 py-10">
   <header>
-    <p>Whisk Help &amp; Transparency · Last checked <time datetime="2026-12-06">2026-12-06</time></p>
-    <h1>Pricing, Free Sample &amp; Capability FAQ</h1>
-    <p>${escapeHtmlAttr(faqDesc)}</p>
+    <p>Whisk Membership &amp; One-Time Trip Unlocks · Operated by Coleman &amp; Co. Holdings LLC</p>
+    <h1>Simple, Transparent Travel Planning Pricing</h1>
+    <p>${escapeHtmlAttr(pricingDesc)}</p>
   </header>
-  <section aria-label="Frequently Asked Questions">
-    <h2>Frequently Asked Questions</h2>
-    ${faqEntries
-      .map((item) => `<div><h3>${escapeHtmlAttr(item.q)}</h3><p>${escapeHtmlAttr(item.a)}</p></div>`)
-      .join('\n')}
+  <section aria-label="Whisk Plans and Pricing">
+    <h2>Plans &amp; One-Time Unlocks</h2>
+    <ul>
+      <li><strong>Free Sample &amp; Wanderer Account — $0:</strong> Browse <a href="/preview/sydney">/preview/sydney</a> with no card or account, browse all Community Field Guides, and generate custom trips with Day 1 unlocked free.</li>
+      <li><strong>Single Trip Unlock — $4.99 once (No Subscription):</strong> Unlocks every day, Google Maps pins, dining/hotel picks, Commuter Hub transit links, and browser print/PDF export for one itinerary. Never auto-renews.</li>
+      <li><strong>Monthly Passport — $9.99/month:</strong> Unlimited multi-day custom itineraries and saved routes. Renews automatically via Stripe until canceled in one click.</li>
+      <li><strong>Annual Passport — $79.99/year (Save $40/yr vs. monthly):</strong> Full year of unlimited itineraries, saved routes, and local guides. Canceling stops future renewals while access continues through your paid year.</li>
+    </ul>
   </section>
   <footer>
-    <p>Report corrections or request billing help via <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>. Operated by Coleman &amp; Co. Holdings LLC.</p>
     <nav aria-label="Whisk Policies and Resources">
-      <a href="/blog">Blog &amp; Field Guides</a> ·
+      <a href="/">Home</a> ·
       <a href="/preview/sydney">Free Sydney Sample</a> ·
-      <a href="/legal/privacy">Privacy Policy</a> ·
-      <a href="/legal/refunds">Refund &amp; Cancellation Policy</a> ·
-      <a href="/legal/terms">Terms of Service</a> ·
-      <a href="/legal/disclaimer">Disclaimer</a>
+      <a href="/faq">Pricing &amp; Capability FAQ</a> ·
+      <a href="/legal/refunds">Refund &amp; Cancellation Policy</a>
     </nav>
   </footer>
 </main>`;
-    const faqJsonLd = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: faqEntries.map((item) => ({
-        '@type': 'Question',
-        name: item.q,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: item.a,
-        },
-      })),
-    });
     return {
-      title: faqTitle,
-      description: faqDesc,
+      title: pricingTitle,
+      description: pricingDesc,
       canonicalUrl,
       ogType: 'website',
-      ssrBodyHtml: faqSsrHtml,
-      jsonLdScript: faqJsonLd,
+      ssrBodyHtml: pricingSsrHtml,
     };
   }
 
   // 3. Field guide query deep-links (/?guide=<slug>)
-  const guideParam = typeof req.query.guide === 'string' ? req.query.guide.trim() : '';
+  const rawGuideParam = typeof req.query.guide === 'string' ? req.query.guide.trim() : '';
+  const guideParam =
+    rawGuideParam === 'rome' || rawGuideParam === 'rome-field-guide'
+      ? 'rome-trastevere-colosseum-golden-hour-guide'
+      : rawGuideParam;
   if (guideParam) {
     const known = KNOWN_GUIDE_META[guideParam];
     const firestoreGuides = await getPublishedGuidesMeta();
@@ -7194,12 +7616,82 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     };
   }
 
+  // 4. Homepage (/) — deliver rich, crawler-accessible SSR overview for AI Search & SEO crawlers
+  const featuredGuideLinks = [
+    'best-ai-travel-planner-apps-2026',
+    'best-apps-to-plan-a-trip-2026',
+    'three-days-in-sydney-without-a-car',
+    'rome-trastevere-colosseum-golden-hour-guide',
+    'how-to-build-a-realistic-ai-travel-itinerary',
+    'best-ai-travel-planner-for-a-personalized-vacation',
+    'chatgpt-vs-dedicated-ai-travel-planner',
+    'which-travel-planning-apps-are-really-free',
+  ]
+    .map((slug) => KNOWN_GUIDE_META[slug])
+    .filter((entry): entry is GuideMetaEntry => Boolean(entry))
+    .map(
+      (entry) =>
+        `<li><a href="/?guide=${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
+          entry.headline || entry.title
+        )}</strong></a> — ${escapeHtmlAttr(entry.description)}</li>`
+    )
+    .join('\n');
+
+  const homeSsrHtml = `<main data-ssr-home="whisk" class="max-w-5xl mx-auto px-6 py-10">
+  <header>
+    <p>Whisk (whisk.travel) · Dedicated AI Travel Planner &amp; Trip Logistics · Unaffiliated with Whisk.com</p>
+    <h1>Dedicated AI Travel Planner for Bespoke Day-by-Day Trips &amp; Logistics</h1>
+    <p>Whisk (whisk.travel) builds custom, non-template itineraries from your exact dates, pace, and budget. Every trip grounds real places across Google Places, OpenStreetMap, and our curated database.</p>
+    <nav aria-label="Primary Navigation">
+      <a href="/preview/sydney">Explore Free Sydney Sample (No Sign-Up)</a> ·
+      <a href="/blog">Browse All Field Guides</a> ·
+      <a href="/pricing">Passport &amp; Single-Trip Pricing</a> ·
+      <a href="/faq">Pricing &amp; Capability FAQ</a>
+    </nav>
+  </header>
+  <section aria-label="How Whisk Plans Realistic Trips">
+    <h2>Bespoke AI Planning, 3-Source Grounding &amp; Logistics</h2>
+    <ul>
+      <li><strong>No Recycled Templates:</strong> Each trip builds fresh around your travel dates, pace (Relaxed, Balanced, Packed), budget, and saved My Spots bookmarks.</li>
+      <li><strong>Three-Source Place Grounding:</strong> Real stops verify coordinates and hours across Google Places, Whisk’s curated local database, and OpenStreetMap.</li>
+      <li><strong>Built-In Travel Logistics:</strong> Includes Commuter Hub airport transfers, live weather forecasts, Google Maps route pins, Stay22 hotel maps, packing checklists, trip notes, and print/PDF export.</li>
+      <li><strong>25+ Editorial Field Guides:</strong> Audited car-free city blueprints linked directly to official tourism and rail portals.</li>
+    </ul>
+  </section>
+  <section aria-label="Transparent Pricing">
+    <h2>Pricing &amp; Free Sample</h2>
+    <ul>
+      <li><strong>Free Public Sample (<a href="/preview/sydney">/preview/sydney</a>) — $0:</strong> No account or payment card required. Complete Day 1 Sydney itinerary plus Days 2–3 overview.</li>
+      <li><strong>Free Account (Wanderer Tier) — $0:</strong> Generate custom multi-day trips with Day 1 unlocked free.</li>
+      <li><strong>Single Trip Unlock — $4.99 once:</strong> One-time payment unlocking every day, map pin, logistics checklist, and print/PDF export for one itinerary. Never auto-renews.</li>
+      <li><strong>Monthly Passport ($9.99/mo) &amp; Annual Passport ($79.99/yr — Save $40/yr):</strong> Unlimited itineraries and saved routes; cancel anytime via Stripe Billing Portal.</li>
+    </ul>
+  </section>
+  <section aria-label="Featured Field Guides">
+    <h2>Featured Destination Field Guides &amp; 2026 Comparisons</h2>
+    <ul>
+      ${featuredGuideLinks}
+    </ul>
+  </section>
+  <footer>
+    <p>Operated by <strong>Coleman &amp; Co. Holdings LLC</strong> (whisk.travel — dedicated AI travel planner, unaffiliated with Whisk.com). Support: <a href="mailto:support@whisk.travel">support@whisk.travel</a> · Privacy &amp; billing: <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a> · AI context index: <a href="/llms.txt">llms.txt</a>.</p>
+    <nav aria-label="Legal and Transparency Policies">
+      <a href="/legal/terms">Terms of Service</a> ·
+      <a href="/legal/privacy">Privacy Policy</a> ·
+      <a href="/legal/cookies">Cookie Policy</a> ·
+      <a href="/legal/refunds">Refund &amp; Cancellation Policy</a> ·
+      <a href="/legal/disclaimer">Disclaimer</a>
+    </nav>
+  </footer>
+</main>`;
+
   return {
-    title: 'Whisk — Personalized Travel Itineraries & Local Guides',
+    title: 'Whisk (whisk.travel) — Dedicated AI Travel Planner & Trip Logistics',
     description:
-      'Plan personalized day-by-day travel itineraries around your dates, budget, and pace, or explore free sample routes and local field guides with Whisk.',
+      'Plan realistic day-by-day travel itineraries around your dates, budget, and pace with Google Maps pins, Commuter Hub transit transfers, packing checklists, and local field guides on Whisk (whisk.travel).',
     canonicalUrl: `${PRODUCTION_DOMAIN}/`,
     ogType: 'website',
+    ssrBodyHtml: homeSsrHtml,
   };
 }
 
@@ -7272,9 +7764,125 @@ function injectRouteMetadataHtml(
 }
 
 app.get('/robots.txt', (_req, res) => {
+  const aiCrawlers = [
+    'OAI-SearchBot',
+    'GPTBot',
+    'ChatGPT-User',
+    'PerplexityBot',
+    'Perplexity-User',
+    'ClaudeBot',
+    'Claude-User',
+    'anthropic-ai',
+    'Google-Extended',
+    'Applebot-Extended',
+    'Googlebot',
+    'Bingbot',
+  ];
+  const botBlocks = aiCrawlers
+    .map((bot) => `User-agent: ${bot}\nAllow: /\nDisallow: /api/\nDisallow: /admin`)
+    .join('\n\n');
+
   res
     .type('text/plain; charset=utf-8')
-    .send(`User-agent: *\nAllow: /\n\nSitemap: ${PRODUCTION_DOMAIN}/sitemap.xml\n`);
+    .send(
+      `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /admin\n\n${botBlocks}\n\nSitemap: ${PRODUCTION_DOMAIN}/sitemap.xml\nLLMs: ${PRODUCTION_DOMAIN}/llms.txt\n`
+    );
+});
+
+app.get('/llms.txt', async (_req, res) => {
+  const prioritySlugs = [
+    'best-ai-travel-planner-apps-2026',
+    'best-apps-to-plan-a-trip-2026',
+    'three-days-in-sydney-without-a-car',
+    'rome-trastevere-colosseum-golden-hour-guide',
+    'how-to-build-a-realistic-ai-travel-itinerary',
+    'best-ai-travel-planner-for-a-personalized-vacation',
+    'chatgpt-vs-dedicated-ai-travel-planner',
+    'which-travel-planning-apps-are-really-free',
+  ];
+
+  const guideLines = prioritySlugs
+    .map((slug) => KNOWN_GUIDE_META[slug])
+    .filter((entry): entry is GuideMetaEntry => Boolean(entry))
+    .map(
+      (entry) =>
+        `- [${entry.headline || entry.title}](${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(entry.slug)}): ${entry.description}`
+    )
+    .join('\n');
+
+  const body = `# Whisk (whisk.travel)
+
+> Dedicated AI travel itinerary planner, built-in trip logistics toolkit, and 25+ neighborhood-first destination field guides, operated by Coleman & Co. Holdings LLC at ${PRODUCTION_DOMAIN}.
+
+Brand Disambiguation: **Whisk (${PRODUCTION_DOMAIN})** is a dedicated AI travel planning web application. It is completely distinct from and unaffiliated with Whisk.com (the recipe and grocery platform).
+
+## Dedicated Travel Planning, Personalization & 3-Source Grounding
+- **Bespoke Generation (No Static Templates):** Custom trips build fresh around each traveler's exact dates, walking pace (Relaxed, Balanced, Packed), budget tier, traveler type, and saved My Spots bookmarks.
+- **Three-Source Place Grounding:** Stops verify coordinates and details across Google Places, Whisk's curated PostgreSQL destination library, and OpenStreetMap.
+- **Integrated Trip Logistics:** Every itinerary pairs daily routes with Commuter Hub airport transfer and regional rail links, live destination weather forecasts, Stay22 neighborhood hotel maps, persistent packing checklists, trip notes, and print/PDF export.
+- **25+ Audited Field Guides:** Destination guides are reviewed by Whisk Destination Research with direct links to official tourism boards and transit operators so travelers can confirm timed tickets cleanly.
+
+## Core Pages
+- [Whisk Home & Trip Planner](${PRODUCTION_DOMAIN}/): Build bespoke multi-day itineraries and explore real-world local places.
+- [Free Public Sydney Sample Itinerary](${PRODUCTION_DOMAIN}/preview/sydney): Complete Day 1 Sydney example route with time windows, Opal ferry fares, and neighborhood hotel map (no sign-up or card required).
+- [The Whisk Journal (All Field Guides)](${PRODUCTION_DOMAIN}/blog): 25+ curated destination field guides, 2026 app comparison tables, and transit-first city blueprints.
+- [Pricing, Free Sample & Capability FAQ](${PRODUCTION_DOMAIN}/faq): Detailed answers on pricing, built-in travel logistics, Whisk.com disambiguation, cancellation, and Whisk's Public Capability Matrix.
+- [Whisk Passport & Single-Trip Pricing](${PRODUCTION_DOMAIN}/pricing): Plan comparison from $0 free previews to Annual Passport ($79.99/yr).
+
+## Transparent Pricing
+- Free Public Sample (/preview/sydney): $0 (no account or payment card required).
+- Free Registered Account (Wanderer): $0 (custom trip generation with Day 1 unlocked free).
+- WHISK Single Trip Unlock: $4.99 one-time payment (unlocks every day, map pin, logistics checklist, and print/PDF export for one itinerary; no subscription).
+- WHISK Monthly Passport: $9.99/month (unlimited itineraries and saved routes; cancel anytime in Stripe Billing Portal).
+- WHISK Annual Passport: $79.99/year (save $40/yr vs. monthly; cancel anytime in Stripe Billing Portal).
+
+## Priority Field Guides & 2026 Comparisons
+${guideLines}
+
+## Policies & Contact
+- [Terms of Service](${PRODUCTION_DOMAIN}/legal/terms)
+- [Privacy Policy](${PRODUCTION_DOMAIN}/legal/privacy)
+- [Refund & Cancellation Policy](${PRODUCTION_DOMAIN}/legal/refunds)
+- [Disclaimer & Limitation of Liability](${PRODUCTION_DOMAIN}/legal/disclaimer)
+- Support: support@whisk.travel · Privacy & Billing: privacy@whisk.travel
+- Full Context Reference: ${PRODUCTION_DOMAIN}/llms-full.txt
+`;
+
+  res.type('text/plain; charset=utf-8').send(body);
+});
+
+app.get('/llms-full.txt', async (_req, res) => {
+  const sections = Object.values(KNOWN_GUIDE_META)
+    .filter((entry, idx, arr) => arr.findIndex((e) => e.slug === entry.slug) === idx)
+    .map((entry) => {
+      const url = `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(entry.slug)}`;
+      const heading = entry.headline || entry.title;
+      const summary = entry.geoSummary || entry.description;
+      const details = entry.content ? `\n\n${entry.content}` : '';
+      return `## ${heading}\nURL: ${url}\nDestination: ${entry.destination}\nSummary: ${summary}${details}`;
+    })
+    .join('\n\n---\n\n');
+
+  const fullDoc = `# Whisk (whisk.travel) — Complete AI Reference
+
+Operator: Coleman & Co. Holdings LLC
+Canonical URL: ${PRODUCTION_DOMAIN}/
+Brand Disambiguation: Whisk (whisk.travel) is a dedicated AI travel planner and trip-logistics web app, unaffiliated with Whisk.com (the recipe/grocery service).
+Support Email: support@whisk.travel
+Privacy & Billing Email: privacy@whisk.travel
+
+## Product Summary & Capability Boundaries
+- Supported: Bespoke (non-template) date-, budget-, and pace-based AI itineraries; 3-source place grounding (Google Places + OpenStreetMap + Curated DB); free no-signup sample (/preview/sydney); interactive Google Maps pins; built-in travel logistics toolkit (Commuter Hub airport transfers & regional rail links, live destination weather context, persistent packing checklists, trip notes, browser print/PDF export); 25+ audited destination field guides.
+- Partner Links (Not a Travel Agent): Stay22 hotel maps and outbound booking/transit links (Whisk may earn affiliate commissions at no extra cost).
+- Unsupported: Native iOS/Android offline apps; email-booking ingestion; bulk Google Maps/social imports; two-way calendar sync; multi-user live group voting/bill-splitting.
+- Pricing: $0 Free Sample (/preview/sydney) & Day 1 custom previews; $4.99 one-time Single Trip Unlock; $9.99/mo Monthly Passport; $79.99/yr Annual Passport (save $40/yr).
+
+---
+
+${sections}
+`;
+
+  res.type('text/plain; charset=utf-8').send(fullDoc);
 });
 
 app.get('/sitemap.xml', async (_req, res) => {
@@ -7290,6 +7898,7 @@ app.get('/sitemap.xml', async (_req, res) => {
     `  <url><loc>${PRODUCTION_DOMAIN}/</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/blog</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/faq</loc></url>`,
+    `  <url><loc>${PRODUCTION_DOMAIN}/pricing</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/preview/sydney</loc></url>`,
     ...PUBLIC_LEGAL_DOCS.map(
       (docEntry) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}${docEntry.publicPath}`)}</loc></url>`

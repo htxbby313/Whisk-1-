@@ -92,6 +92,8 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     );
 
     const priorityGuideSlugs = [
+      'best-ai-travel-planner-apps-2026',
+      'best-apps-to-plan-a-trip-2026',
       'how-to-build-a-realistic-ai-travel-itinerary',
       'best-ai-travel-planner-for-a-personalized-vacation',
       'chatgpt-vs-dedicated-ai-travel-planner',
@@ -127,6 +129,9 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.ok(sitemapLine, 'robots.txt must declare a Sitemap directive');
     const declaredSitemapUrl = sitemapLine.slice('sitemap:'.length).trim();
     assert.equal(isExactWhiskUrl(declaredSitemapUrl, '/sitemap.xml'), true);
+    assert.match(robotsTxt, /User-agent:\s*GPTBot/i);
+    assert.match(robotsTxt, /User-agent:\s*OAI-SearchBot/i);
+    assert.match(robotsTxt, /User-agent:\s*ClaudeBot/i);
 
     // Verify both Sydney guide slugs and /preview/sydney deliver substantive crawlable SSR <article> HTML
     for (const sydneyPath of [
@@ -141,6 +146,23 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
       assert.match(sydneyHtml, /2026-12-06/);
       assert.match(sydneyHtml, /transportnsw\.info/i);
       assert.match(sydneyHtml, /privacy@whisk\.travel/i);
+    }
+
+    // Verify new 2026 AI Travel Planner comparison guides deliver substantive crawlable SSR HTML
+    for (const comparisonSlug of [
+      'best-ai-travel-planner-apps-2026',
+      'best-apps-to-plan-a-trip-2026',
+    ]) {
+      const cmpRes = await fetch(new URL(`/?guide=${comparisonSlug}`, liveBaseUrl));
+      assert.equal(cmpRes.status, 200);
+      const cmpHtml = await cmpRes.text();
+      assert.match(cmpHtml, /<article[^>]*data-ssr-guide=/i);
+      assert.match(cmpHtml, /<nav[^>]*aria-label="Table of Contents"/i);
+      assert.match(cmpHtml, /id="key-takeaways"/i);
+      assert.match(cmpHtml, /<table><thead><tr>/i);
+      assert.match(cmpHtml, /Commuter Hub/i);
+      assert.match(cmpHtml, /Whisk\.com/i);
+      assert.match(cmpHtml, /2026-12-16/);
     }
 
     const previewRes = await fetch(new URL('/preview/sydney', liveBaseUrl));
@@ -160,6 +182,10 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     const blogHtml = await blogRes.text();
     assert.match(blogHtml, /<main[^>]*data-ssr-blog="whisk-journal"/i);
     assert.match(blogHtml, /The Whisk Journal/i);
+    assert.match(blogHtml, /<nav[^>]*aria-label="Table of Contents"/i);
+    assert.match(blogHtml, /<table>/i);
+    assert.match(blogHtml, /Google Places/i);
+    assert.match(blogHtml, /FAQPage/i);
 
     assert.equal(
       locs.some((loc) => isExactWhiskUrl(loc, '/faq')),
@@ -172,5 +198,34 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     const faqHtml = await faqRes.text();
     assert.match(faqHtml, /<main[^>]*data-ssr-faq="whisk-faq"/i);
     assert.match(faqHtml, /Pricing, Free Sample &amp; Capability FAQ/i);
+    assert.match(faqHtml, /Commuter Hub/i);
+    assert.match(faqHtml, /Whisk\.com/i);
+
+    const homeRes = await fetch(new URL('/', liveBaseUrl));
+    assert.equal(homeRes.status, 200);
+    const homeHtml = await homeRes.text();
+    assert.match(homeHtml, /<main[^>]*data-ssr-home="whisk"/i);
+    assert.match(homeHtml, /Coleman &amp; Co\. Holdings LLC/i);
+    assert.match(homeHtml, /Dedicated AI Travel Planner/i);
+    assert.match(homeHtml, /Whisk\.com/i);
+
+    const pricingRes = await fetch(new URL('/pricing', liveBaseUrl));
+    assert.equal(pricingRes.status, 200);
+    const pricingHtml = await pricingRes.text();
+    assert.match(pricingHtml, /<main[^>]*data-ssr-pricing="whisk-pricing"/i);
+
+    const llmsRes = await fetch(new URL('/llms.txt', liveBaseUrl));
+    assert.equal(llmsRes.status, 200);
+    const llmsTxt = await llmsRes.text();
+    assert.match(llmsTxt, /^# Whisk/m);
+    assert.match(llmsTxt, /https:\/\/whisk\.travel\/preview\/sydney/);
+    assert.match(llmsTxt, /Whisk\.com/i);
+    assert.match(llmsTxt, /best-ai-travel-planner-apps-2026/);
+
+    const llmsFullRes = await fetch(new URL('/llms-full.txt', liveBaseUrl));
+    assert.equal(llmsFullRes.status, 200);
+    const llmsFullTxt = await llmsFullRes.text();
+    assert.match(llmsFullTxt, /Complete AI Reference/i);
+    assert.match(llmsFullTxt, /Whisk\.com/i);
   }
 });

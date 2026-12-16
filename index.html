@@ -5,30 +5,121 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Whisk — Personalized Travel Itineraries &amp; Local Guides</title>
     <meta name="description" content="Plan personalized day-by-day travel itineraries around your dates, budget, and pace, or explore free sample routes and local field guides with Whisk.">
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="https://whisk.travel/" />
     <meta property="og:title" content="Whisk — Personalized Travel Itineraries &amp; Local Guides" />
     <meta property="og:description" content="Plan personalized day-by-day travel itineraries around your dates, budget, and pace, or explore free sample routes and local field guides with Whisk." />
+    <meta property="og:image" content="https://whisk.travel/img/whisk-travel-logo.png" />
+    <meta property="og:image:alt" content="Whisk personalized travel itinerary planner" />
     <meta property="og:site_name" content="Whisk" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Whisk — Personalized Travel Itineraries &amp; Local Guides" />
     <meta name="twitter:description" content="Plan personalized day-by-day travel itineraries around your dates, budget, and pace, or explore free sample routes and local field guides with Whisk." />
+    <meta name="twitter:image" content="https://whisk.travel/img/whisk-travel-logo.png" />
     <link rel="icon" type="image/svg+xml" href="/whisk-logo.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="alternate" type="text/plain" title="LLMs Context" href="https://whisk.travel/llms.txt" />
     <link id="whisk-canonical" rel="canonical" href="https://whisk.travel/" />
     <script id="whisk-jsonld" type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "WebApplication",
         "name": "Whisk",
-        "url": "https://whisk.travel",
+        "alternateName": ["Whisk Travel", "whisk.travel", "Whisk AI Travel Planner"],
+        "url": "https://whisk.travel/",
         "applicationCategory": "TravelApplication",
         "operatingSystem": "All",
-        "description": "Personalized day-by-day travel itineraries, free sample routes, and local destination field guides operated by Coleman & Co. Holdings LLC.",
-        "offers": {
-          "@type": "Offer",
-          "price": "0",
-          "priceCurrency": "USD"
-        }
+        "inLanguage": "en",
+        "disambiguatingDescription": "Whisk (whisk.travel) is a dedicated AI travel itinerary planner, logistics toolkit, and destination field guide platform operated by Coleman & Co. Holdings LLC—unaffiliated with the Whisk.com recipe app.",
+        "description": "Dedicated AI travel planner at whisk.travel for day-by-day itineraries, neighborhood map pins, airport & transit hub logistics, weather-aware packing checklists, and local field guides.",
+        "featureList": [
+          "Date-, budget-, and pace-based day-by-day AI travel itineraries",
+          "Travel logistics toolkit: Commuter Hub airport transfers, transit estimates, packing checklist, and trip notes",
+          "Interactive Google Maps pins and neighborhood walking clusters",
+          "Embedded Stay22 neighborhood hotel maps and local currency cost estimates",
+          "Free public no-signup Sydney sample itinerary (/preview/sydney)",
+          "Browser print and PDF itinerary export"
+        ],
+        "publisher": {
+          "@type": "Organization",
+          "name": "Coleman & Co. Holdings LLC",
+          "url": "https://whisk.travel/",
+          "logo": "https://whisk.travel/img/whisk-travel-logo.png"
+        },
+        "offers": [
+          {
+            "@type": "Offer",
+            "name": "Free Public Sample & Day 1 Preview",
+            "price": "0",
+            "priceCurrency": "USD"
+          },
+          {
+            "@type": "Offer",
+            "name": "WHISK Single Trip Unlock",
+            "price": "4.99",
+            "priceCurrency": "USD"
+          },
+          {
+            "@type": "Offer",
+            "name": "WHISK Monthly Passport",
+            "price": "9.99",
+            "priceCurrency": "USD"
+          },
+          {
+            "@type": "Offer",
+            "name": "WHISK Annual Passport",
+            "price": "79.99",
+            "priceCurrency": "USD"
+          }
+        ]
+      }
+    </script>
+    <script id="whisk-entity-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "name": "Whisk (whisk.travel)",
+            "alternateName": ["Whisk AI Travel Planner", "whisk.travel"],
+            "legalName": "Coleman & Co. Holdings LLC",
+            "url": "https://whisk.travel/",
+            "logo": "https://whisk.travel/img/whisk-travel-logo.png",
+            "email": "support@whisk.travel",
+            "description": "Dedicated AI travel itinerary and logistics web application at whisk.travel (distinct from whisk.com).",
+            "sameAs": [
+              "https://whisk.travel/blog",
+              "https://whisk.travel/faq",
+              "https://whisk.travel/pricing",
+              "https://whisk.travel/preview/sydney"
+            ],
+            "contactPoint": [
+              {
+                "@type": "ContactPoint",
+                "contactType": "customer support",
+                "email": "support@whisk.travel"
+              },
+              {
+                "@type": "ContactPoint",
+                "contactType": "privacy",
+                "email": "privacy@whisk.travel"
+              }
+            ]
+          },
+          {
+            "@type": "WebSite",
+            "name": "Whisk",
+            "alternateName": "whisk.travel",
+            "url": "https://whisk.travel/",
+            "potentialAction": {
+              "@type": "SearchAction",
+              "target": "https://whisk.travel/?guide={search_term_string}",
+              "query-input": "required name=search_term_string"
+            }
+          }
+        ]
       }
     </script>
     <script src="https://cdn.tailwindcss.com"></script>

@@ -53,15 +53,27 @@ export const WHISK_FAQ_ITEMS: FaqItem[] = [
   },
   {
     category: 'planning',
+    question: 'What travel logistics tools are built into Whisk (whisk.travel)?',
+    answer:
+      'Every unlocked Whisk itinerary pairs neighborhood-clustered Morning, Afternoon, and Evening schedules with interactive Google Maps route pins, Stay22 neighborhood hotel maps, Commuter Hub airport transfers and local transit links, weather context, persistent packing checklists, trip notes, local currency cost ranges, and clean print/PDF export.',
+  },
+  {
+    category: 'planning',
     question: 'Does Whisk support native mobile apps, offline mode, or live group editing?',
     answer:
-      'Not today. Whisk is a responsive web application with printable PDF exports for offline reference, but native iOS/Android apps, in-app offline map packs, booking-email forwarding, two-way calendar sync, and multi-user live group editing or expense splitting are currently unsupported. See the Public Capability Matrix below for a full status breakdown.',
+      'Whisk runs as a fast responsive web application in desktop and mobile browsers with clean browser print/PDF exports for offline reference. Native app-store downloads, booking-email forwarding, two-way calendar sync, and live multi-user group voting or bill splitting are not currently offered. See the full Public Capability Matrix below.',
+  },
+  {
+    category: 'trust',
+    question: 'Is Whisk (whisk.travel) affiliated with Whisk.com?',
+    answer:
+      'No. Whisk at whisk.travel is a dedicated AI travel itinerary planner and local destination field-guide platform operated by Coleman & Co. Holdings LLC. It is completely separate from and unaffiliated with Whisk.com (the recipe and grocery platform).',
   },
   {
     category: 'trust',
     question: 'Is Whisk a travel agent, and are opening hours or transit times live?',
     answer:
-      'No. Whisk (whisk.travel, operated by Coleman & Co. Holdings LLC) is an AI-assisted itinerary planning and local-guide service, not a licensed travel agent or booking merchant of record. Commuter Hub provides outbound links to official transit and airport transfer providers rather than real-time transit telemetry. Always confirm live opening hours, timed-entry tickets, transit timetables, and accessibility directly with official operators.',
+      'Whisk (whisk.travel, operated by Coleman & Co. Holdings LLC) is a dedicated AI itinerary planning and trip logistics service, not a licensed travel agent or booking merchant of record. Commuter Hub provides direct links to official transit and airport transfer providers rather than real-time delay feeds. Always confirm live opening hours, timed-entry tickets, transit timetables, and accessibility directly with official operators.',
   },
   {
     category: 'trust',
@@ -112,7 +124,7 @@ export const WhiskFaqPage: React.FC<WhiskFaqPageProps> = ({
         </button>
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-slate-200/80 text-xs font-bold text-slate-600 shadow-2xs">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Last checked: December 6, 2026</span>
+          <span>Last checked: December 16, 2026</span>
         </div>
       </div>
 

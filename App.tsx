@@ -1801,7 +1801,9 @@ const WhiskBlogPage = ({
       slug === 'how-to-build-a-realistic-ai-travel-itinerary' ||
       slug === 'best-ai-travel-planner-for-a-personalized-vacation' ||
       slug === 'chatgpt-vs-dedicated-ai-travel-planner' ||
-      slug === 'which-travel-planning-apps-are-really-free'
+      slug === 'which-travel-planning-apps-are-really-free' ||
+      slug === 'best-ai-travel-planner-apps-2026' ||
+      slug === 'best-apps-to-plan-a-trip-2026'
     );
   }, []);
 
@@ -2312,6 +2314,7 @@ interface ParsedBlogChapter {
   heading?: string;
   paragraphs: string[];
   bullets: string[];
+  tables: Array<{ headers: string[]; rows: string[][] }>;
   quote?: string;
 }
 
@@ -2329,21 +2332,22 @@ function parseBlogChapters(markdown?: string): ParsedBlogChapter[] {
   if (!markdown || !markdown.trim()) return [];
   const lines = markdown.replace(/\r\n/g, '\n').split('\n');
   const chapters: ParsedBlogChapter[] = [];
-  let current: ParsedBlogChapter = { paragraphs: [], bullets: [] };
+  let current: ParsedBlogChapter = { paragraphs: [], bullets: [], tables: [] };
 
   const pushCurrent = () => {
     if (
       current.heading ||
       current.paragraphs.length > 0 ||
       current.bullets.length > 0 ||
+      current.tables.length > 0 ||
       current.quote
     ) {
       chapters.push(current);
     }
   };
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
     if (!line) continue;
 
     if (line.startsWith('## ') || line.startsWith('### ') || line.startsWith('# ')) {
@@ -2352,7 +2356,32 @@ function parseBlogChapters(markdown?: string): ParsedBlogChapter[] {
         heading: line.replace(/^#{1,3}\s+/, '').trim(),
         paragraphs: [],
         bullets: [],
+        tables: [],
       };
+      continue;
+    }
+
+    if (
+      line.startsWith('|') &&
+      i + 1 < lines.length &&
+      /^\|[\s:|-]+\|?$/.test(lines[i + 1].trim())
+    ) {
+      const splitCells = (rowLine: string) =>
+        rowLine
+          .trim()
+          .replace(/^\|/, '')
+          .replace(/\|$/, '')
+          .split('|')
+          .map((c) => c.trim());
+      const headers = splitCells(line);
+      const rows: string[][] = [];
+      i += 2;
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        rows.push(splitCells(lines[i]));
+        i++;
+      }
+      i--;
+      current.tables.push({ headers, rows });
       continue;
     }
 
@@ -2369,8 +2398,8 @@ function parseBlogChapters(markdown?: string): ParsedBlogChapter[] {
     // Split overly long paragraphs into breezy 2-sentence editorial bites so there are no walls of text
     const sentences = line.match(/[^.!?]+[.!?]+/g);
     if (sentences && sentences.length > 2) {
-      for (let i = 0; i < sentences.length; i += 2) {
-        current.paragraphs.push(sentences.slice(i, i + 2).join(' ').trim());
+      for (let j = 0; j < sentences.length; j += 2) {
+        current.paragraphs.push(sentences.slice(j, j + 2).join(' ').trim());
       }
     } else {
       current.paragraphs.push(line);
@@ -2384,7 +2413,15 @@ function parseBlogChapters(markdown?: string): ParsedBlogChapter[] {
 function isSafeGuideHref(href: string): boolean {
   const trimmed = href.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith('/preview/') || trimmed === '/preview' || trimmed.startsWith('/?guide=') || trimmed.startsWith('/legal/')) {
+  if (
+    trimmed.startsWith('/preview/') ||
+    trimmed === '/preview' ||
+    trimmed.startsWith('/?guide=') ||
+    trimmed.startsWith('/legal/') ||
+    trimmed === '/faq' ||
+    trimmed === '/blog' ||
+    trimmed === '/pricing'
+  ) {
     return true;
   }
   try {
@@ -2864,6 +2901,43 @@ const BlogPostDisplay = ({
                               <p className="text-sm text-slate-700 leading-relaxed">
                                 {renderInlineEmphasis(b, handleInlineLinkClick)}
                               </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {chapter.tables.length > 0 && (
+                        <div className="space-y-4 pt-1">
+                          {chapter.tables.map((tbl, tIdx) => (
+                            <div
+                              key={tIdx}
+                              className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm"
+                            >
+                              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                                <thead className="bg-slate-50 border-b border-slate-200">
+                                  <tr>
+                                    {tbl.headers.map((h, hIdx) => (
+                                      <th
+                                        key={hIdx}
+                                        className="px-4 py-3 font-bold text-[var(--whisk-navy)] whitespace-nowrap"
+                                      >
+                                        {renderInlineEmphasis(h, handleInlineLinkClick)}
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {tbl.rows.map((row, rIdx) => (
+                                    <tr key={rIdx} className="hover:bg-slate-50/60">
+                                      {row.map((cell, cIdx) => (
+                                        <td key={cIdx} className="px-4 py-3 text-slate-700 leading-relaxed">
+                                          {renderInlineEmphasis(cell, handleInlineLinkClick)}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
                             </div>
                           ))}
                         </div>
