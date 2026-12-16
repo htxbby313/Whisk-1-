@@ -407,6 +407,7 @@ const PLANS: Array<{
   ctaLabel: string;
   accent: string;
   tierMatch?: MembershipTier;
+  savingsNote?: string;
   features: string[];
   icon: React.ReactNode;
 }> = [
@@ -450,10 +451,11 @@ const PLANS: Array<{
     ctaLabel: 'Choose Annual — $79.99/yr',
     accent: 'vibrant-gradient',
     tierMatch: 'Cartographer',
+    savingsNote: 'Save $40/yr vs. monthly ($119.88/yr)',
     icon: <Crown className="w-5 h-5" />,
     features: [
-      'Full year of unlimited itineraries & local guides',
-      'Instant unlock on every day, map & booking link',
+      'Full year of unlimited itineraries, saved routes & local guides',
+      'Instant unlock on every day, interactive Google Maps pins & print/PDF export',
       'Canceling stops future renewals; active access continues through your paid year',
     ],
   },
@@ -1071,12 +1073,19 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                   </div>
 
                   <h3 className="text-xl font-black text-[var(--whisk-navy)] mb-1">{plan.name}</h3>
-                  <div className="flex items-baseline gap-2 mb-2">
+                  <div className="flex items-baseline gap-2 mb-1">
                     <span className="text-3xl font-black text-[var(--whisk-terracotta)] tabular-nums">
                       {plan.price}
                     </span>
                     <span className="text-xs font-semibold text-slate-500">{plan.cadence}</span>
                   </div>
+                  {'savingsNote' in plan && plan.savingsNote ? (
+                    <div className="text-xs font-bold text-emerald-700 mb-2">
+                      {plan.savingsNote}
+                    </div>
+                  ) : (
+                    <div className="mb-2" />
+                  )}
                   <p className="text-xs font-semibold text-slate-600 mb-5 leading-relaxed">
                     {plan.billingDisclosure}
                   </p>

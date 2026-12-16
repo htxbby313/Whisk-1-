@@ -1,5 +1,284 @@
 [
   {
+    "id": "trattoria_della_stampa_rome",
+    "name": "Trattoria della Stampa",
+    "category": "Restaurant",
+    "destination": "Rome",
+    "location": "Municipio Roma I, Rome, Rome",
+    "summary": "Trattoria della Stampa — real-world restaurant in Municipio Roma I, Rome.",
+    "conciergeNote": "Check current hours and reviews on Google Maps before visiting.",
+    "imageUrl": "https://upload.wikimedia.org/wikipedia/commons/d/df/Italian_food.JPG",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Trattoria%20della%20Stampa%20Municipio%20Roma%20I%2C%20Rome",
+    "websiteUrl": "https://trattoria-della-stampa.business.site/?m=true",
+    "nicheQueries": [
+      "trattoria",
+      "trattorias"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-12-13T22:40:49.345Z",
+    "lastSeenAt": "2026-12-13T22:41:53.579Z"
+  },
+  {
+    "id": "trattoria_da_olimpio_rome",
+    "name": "Trattoria Da Olimpio",
+    "category": "Restaurant",
+    "destination": "Rome",
+    "location": "Municipio Roma I, Rome, Rome",
+    "summary": "Trattoria Da Olimpio — real-world restaurant in Municipio Roma I, Rome.",
+    "conciergeNote": "Check current hours and reviews on Google Maps before visiting.",
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Colosseo_2020.jpg/1280px-Colosseo_2020.jpg",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Trattoria%20Da%20Olimpio%20Municipio%20Roma%20I%2C%20Rome",
+    "nicheQueries": [
+      "trattoria",
+      "trattorias"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-12-13T22:40:49.345Z",
+    "lastSeenAt": "2026-12-13T22:41:53.579Z"
+  },
+  {
+    "id": "antica_trattoria_tritone_rome",
+    "name": "Antica Trattoria Tritone",
+    "category": "Restaurant",
+    "destination": "Rome",
+    "location": "Municipio Roma I, Rome, Rome",
+    "summary": "Antica Trattoria Tritone — real-world restaurant in Municipio Roma I, Rome.",
+    "conciergeNote": "Check current hours and reviews on Google Maps before visiting.",
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Via_Tiburtina.JPG/1280px-Via_Tiburtina.JPG",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Antica%20Trattoria%20Tritone%20Municipio%20Roma%20I%2C%20Rome",
+    "websiteUrl": "https://www.trattoriatritone.com/",
+    "nicheQueries": [
+      "trattoria",
+      "trattorias"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-12-13T22:40:49.345Z",
+    "lastSeenAt": "2026-12-13T22:41:53.579Z"
+  },
+  {
+    "id": "trattoria_tavernaccia_dei_giusti_rome",
+    "name": "Trattoria Tavernaccia dei Giusti",
+    "category": "Restaurant",
+    "destination": "Rome",
+    "location": "Portuense, Rome, Rome",
+    "summary": "Trattoria Tavernaccia dei Giusti — real-world restaurant in Portuense, Rome.",
+    "conciergeNote": "Check current hours and reviews on Google Maps before visiting.",
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Santa_Maria_in_Trastevere_fountain.jpg/1280px-Santa_Maria_in_Trastevere_fountain.jpg",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Trattoria%20Tavernaccia%20dei%20Giusti%20Portuense%2C%20Rome",
+    "nicheQueries": [
+      "trattoria",
+      "trattorias"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-12-13T22:40:49.345Z",
+    "lastSeenAt": "2026-12-13T22:41:53.579Z"
+  },
+  {
+    "id": "hosteria_trattoria_da_settimio_rome",
+    "name": "Hosteria Trattoria da Settimio",
+    "category": "Restaurant",
+    "destination": "Rome",
+    "location": "Municipio Roma XII, Rome, Rome",
+    "summary": "Hosteria Trattoria da Settimio — real-world restaurant in Municipio Roma XII, Rome.",
+    "conciergeNote": "Check current hours and reviews on Google Maps before visiting.",
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/13/Centro_da_Via_Venerini.JPG/1280px-Centro_da_Via_Venerini.JPG",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Hosteria%20Trattoria%20da%20Settimio%20Municipio%20Roma%20XII%2C%20Rome",
+    "nicheQueries": [
+      "trattoria",
+      "trattorias"
+    ],
+    "discoveryCount": 2,
+    "firstSeenAt": "2026-12-13T22:40:49.345Z",
+    "lastSeenAt": "2026-12-13T22:41:53.579Z"
+  },
+  {
+    "id": "aosta_arrowtown_queenstown",
+    "name": "Aosta Arrowtown",
+    "category": "Fine Regional Dining",
+    "destination": "Queenstown",
+    "location": "Arrowtown / Central Otago, Queenstown",
+    "summary": "Northern Italian-inspired kitchen using Central Otago produce, wild venison, handmade pasta, and rare regional wines in historic Arrowtown (20 min from Queenstown).",
+    "conciergeNote": "Book dinner 1–2 weeks in advance and stroll Buckingham Street beforehand.",
+    "rating": 4.8,
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Aosta%20Arrowtown%20Arrowtown%20%2F%20Central%20Otago%2C%20Queenstown",
+    "websiteUrl": "https://www.aosta.nz/",
+    "nicheQueries": [
+      "dining"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:39.044Z",
+    "lastSeenAt": "2026-12-13T22:40:39.044Z"
+  },
+  {
+    "id": "air_new_zealand_zqn_alpine_hub_queenstown",
+    "name": "Air New Zealand (ZQN Alpine Hub)",
+    "category": "Regional & Trans-Tasman Airline",
+    "destination": "Queenstown",
+    "location": "Central Otago, Queenstown",
+    "summary": "Frequent domestic links from Auckland (AKL), Wellington (WLG), and Christchurch (CHC) plus direct trans-Tasman flights from Sydney, Melbourne, and Brisbane into ZQN.",
+    "conciergeNote": "Choose a left-side window seat flying south into Queenstown for dramatic Remarkables and Lake Wakatipu approach views.",
+    "rating": 4.7,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Coronavirus._SARS-CoV-2.png/1280px-Coronavirus._SARS-CoV-2.png",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Air%20New%20Zealand%20(ZQN%20Alpine%20Hub)%20Central%20Otago%2C%20Queenstown",
+    "websiteUrl": "https://www.airnewzealand.co.nz/",
+    "nicheQueries": [
+      "dining"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:39.044Z",
+    "lastSeenAt": "2026-12-13T22:40:39.044Z"
+  },
+  {
+    "id": "eichardt_s_private_hotel_queenstown",
+    "name": "Eichardt’s Private Hotel",
+    "category": "Lakefront Boutique Hotel",
+    "destination": "Queenstown",
+    "location": "Central Otago, Queenstown",
+    "summary": "Historic stone-walled luxury suites positioned directly on Queenstown Bay with fireplace lounges and immediate access to lakeside walks and wineries.",
+    "conciergeNote": "Even if staying elsewhere, stop into Eichardt’s Bar for a Central Otago Pinot Noir by the open fire.",
+    "rating": 4.8,
+    "imageUrl": "https://irp.cdn-website.com/e2f16ff9/dms3rep/multi/opt/1+%282%29-1920w.png",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Eichardt%E2%80%99s%20Private%20Hotel%20Central%20Otago%2C%20Queenstown",
+    "websiteUrl": "https://www.eichardts.com/",
+    "nicheQueries": [
+      "dining"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:39.044Z",
+    "lastSeenAt": "2026-12-13T22:40:39.044Z"
+  },
+  {
+    "id": "fiordland_national_park_milford_sound_queenstown",
+    "name": "Fiordland National Park & Milford Sound",
+    "category": "National Park & Fjord",
+    "destination": "Queenstown",
+    "location": "Fiordland, Queenstown",
+    "summary": "UNESCO World Heritage glacial fjord lined with sheer 1,200-meter peaks, hanging waterfalls, fur seals, and temperate rainforest along Milford Road.",
+    "conciergeNote": "Rain actually makes Milford Sound better—hundreds of temporary waterfalls cascade down the cliffs. Book a scenic return flight to cut the 8-hour round-trip driv",
+    "rating": 4.9,
+    "imageUrl": "https://www.doc.govt.nz/thumbs/hero/contentassets/e028db50e85d466ea57e83cf3f9e1c57/mangawhai-hero.jpg",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Fiordland%20National%20Park%20%26%20Milford%20Sound%20Fiordland%2C%20Queenstown",
+    "websiteUrl": "https://www.doc.govt.nz/",
+    "nicheQueries": [
+      "dining"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:39.044Z",
+    "lastSeenAt": "2026-12-13T22:40:39.044Z"
+  },
+  {
+    "id": "gibbston_valley_pinot_noir_shotover_canyon_seasonality_queenstown",
+    "name": "Gibbston Valley Pinot Noir & Shotover Canyon Seasonality",
+    "category": "Seasonal & Adventure Tip",
+    "destination": "Queenstown",
+    "location": "Central Otago, Queenstown",
+    "summary": "Queenstown shifts cleanly between summer alpine hiking/biking (Dec–Mar), golden autumn foliage in Arrowtown (Apr), and Remarkables/Coronet Peak ski season (Jun–Sep).",
+    "conciergeNote": "Rent e-bikes along the Gibbston River Trail to pair 3–4 cellar doors safely without driving.",
+    "rating": 4.8,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/Auckland_skyline_-_May_2024_%282%29.jpg/1280px-Auckland_skyline_-_May_2024_%282%29.jpg",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Gibbston%20Valley%20Pinot%20Noir%20%26%20Shotover%20Canyon%20Seasonality%20Central%20Otago%2C%20Queenstown",
+    "nicheQueries": [
+      "dining"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:39.044Z",
+    "lastSeenAt": "2026-12-13T22:40:39.044Z"
+  },
+  {
+    "id": "paramount_house_hotel_sydney",
+    "name": "Paramount House Hotel",
+    "category": "Boutique Hotel",
+    "destination": "Sydney",
+    "location": "New South Wales, Sydney",
+    "summary": "Design-forward boutique hotel in a restored 1940s Surry Hills film studio headquarters, sitting directly above Paramount Coffee Project and Golden Age Cinema.",
+    "conciergeNote": "Ask for a timber-louvred courtyard room and grab flat whites downstairs before walking into the CBD.",
+    "rating": 4.7,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Newtown_NSW%2C_Cnr_King_Street_%26_Enmore_Road%2C_2019.jpg/1280px-Newtown_NSW%2C_Cnr_King_Street_%26_Enmore_Road%2C_2019.jpg",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Paramount%20House%20Hotel%20New%20South%20Wales%2C%20Sydney",
+    "websiteUrl": "https://paramounthousehotel.com/",
+    "nicheQueries": [
+      "coffee"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:27.485Z",
+    "lastSeenAt": "2026-12-13T22:40:27.485Z"
+  },
+  {
+    "id": "sydney_ferries_f1_manly_route_sydney",
+    "name": "Sydney Ferries F1 Manly Route",
+    "category": "Harbor Ferry",
+    "destination": "Sydney",
+    "location": "New South Wales, Sydney",
+    "summary": "Classic 30-minute harbor crossing from Circular Quay Wharf 3 to Manly passing directly by the Opera House and Sydney Heads.",
+    "conciergeNote": "Sit on the outside back deck for uninterrupted Opera House and Harbour Bridge views.",
+    "rating": 4.8,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Sydney_Ferry_Collaroy_1_-_Nov_2008.jpg/1280px-Sydney_Ferry_Collaroy_1_-_Nov_2008.jpg",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Sydney%20Ferries%20F1%20Manly%20Route%20New%20South%20Wales%2C%20Sydney",
+    "websiteUrl": "https://transportnsw.info/",
+    "nicheQueries": [
+      "coffee"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:27.485Z",
+    "lastSeenAt": "2026-12-13T22:40:27.485Z"
+  },
+  {
+    "id": "bills_surry_hills_sydney",
+    "name": "Bills Surry Hills",
+    "category": "Cafe & Brunch",
+    "destination": "Sydney",
+    "location": "New South Wales, Sydney",
+    "summary": "Iconic sunny neighborhood cafe known for ricotta hotcakes with honeycomb butter, sweet corn fritters, and relaxed Australian morning hospitality.",
+    "conciergeNote": "Arrive before 8:30 AM on weekends to skip the Crown Street sidewalk queue.",
+    "rating": 4.6,
+    "imageUrl": "https://cdn.sanity.io/images/ras6zn60/production/677a55742cca8761b131e0d1a688b873c2a7b66e-3000x2248.jpg?rect=0,340,3000,1568&w=1200&h=627&fit=crop",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Bills%20Surry%20Hills%20New%20South%20Wales%2C%20Sydney",
+    "websiteUrl": "https://www.bills.com.au/",
+    "nicheQueries": [
+      "coffee"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:27.485Z",
+    "lastSeenAt": "2026-12-13T22:40:27.485Z"
+  },
+  {
+    "id": "royal_botanic_garden_sydney_mrs_macquarie_s_point_sydney",
+    "name": "Royal Botanic Garden Sydney & Mrs Macquarie’s Point",
+    "category": "Botanic Park & Coastal Walk",
+    "destination": "Sydney",
+    "location": "New South Wales, Sydney",
+    "summary": "Harborfront botanical gardens wrapping Farm Cove with the signature sunset vantage framing both the Opera House sails and Harbour Bridge.",
+    "conciergeNote": "Walk from Circular Quay along the seawall at golden hour; entry is free and gates close around sunset.",
+    "rating": 4.8,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Gates_at_Royal_Botanic_Gardens_viewed_from_Art_Gallery_Road.jpg/1280px-Gates_at_Royal_Botanic_Gardens_viewed_from_Art_Gallery_Road.jpg",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Royal%20Botanic%20Garden%20Sydney%20%26%20Mrs%20Macquarie%E2%80%99s%20Point%20New%20South%20Wales%2C%20Sydney",
+    "websiteUrl": "https://www.botanicgardens.org.au/",
+    "nicheQueries": [
+      "coffee"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:27.485Z",
+    "lastSeenAt": "2026-12-13T22:40:27.485Z"
+  },
+  {
+    "id": "bondi_to_coogee_coastal_walk_timing_sydney",
+    "name": "Bondi to Coogee Coastal Walk Timing",
+    "category": "Seasonal & Route Tip",
+    "destination": "Sydney",
+    "location": "New South Wales, Sydney",
+    "summary": "Six-kilometer clifftop footpath linking Bondi Icebergs, Tamarama, Bronte, Clovelly, and Coogee ocean pools with dramatic sandstone views.",
+    "conciergeNote": "Start around 7:30 AM from Bondi heading south so the sun stays behind you and Bronte Baths are calm for a swim.",
+    "rating": 4.9,
+    "imageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Sydney_Airport_%28Kingsford_Smith%29_-_aerial_view_%28cropped%29.jpg/1280px-Sydney_Airport_%28Kingsford_Smith%29_-_aerial_view_%28cropped%29.jpg",
+    "mapsUri": "https://www.google.com/maps/search/?api=1&query=Bondi%20to%20Coogee%20Coastal%20Walk%20Timing%20New%20South%20Wales%2C%20Sydney",
+    "nicheQueries": [
+      "coffee"
+    ],
+    "discoveryCount": 1,
+    "firstSeenAt": "2026-12-13T22:40:27.485Z",
+    "lastSeenAt": "2026-12-13T22:40:27.485Z"
+  },
+  {
     "id": "central_south_outfitters_new_zealand_queenstown",
     "name": "Central South Outfitters New Zealand",
     "category": "Game Bird Outfitter",

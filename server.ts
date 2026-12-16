@@ -970,11 +970,12 @@ function parseGeminiApiError(error: any): {
     rawMsg.toLowerCase().includes('rate limit');
 
   if (isQuotaOrRateLimit) {
+    console.warn('[Gemini API] Quota or rate limit hit:', rawMsg.slice(0, 220));
     return {
       status: 429,
       isQuotaOrRateLimit: true,
       message:
-        'Gemini API quota or rate limit reached for the current key. Please wait a moment and try again, or add a billing-enabled Gemini API key in Settings > Secrets for higher limits.',
+        'Whisk is busy helping other travelers right now. Please wait a moment and try again.',
     };
   }
 
@@ -985,18 +986,25 @@ function parseGeminiApiError(error: any): {
     rawMsg.toLowerCase().includes('api key');
 
   if (isAuthIssue) {
+    console.warn('[Gemini API] Auth or permission issue:', rawMsg.slice(0, 220));
     return {
       status: parsedStatus === 400 || parsedStatus === 403 ? parsedStatus : 403,
       isQuotaOrRateLimit: false,
       message:
-        'Gemini API key is missing, invalid, or lacks permission. Please verify your API key in Settings > Secrets.',
+        'Our trip planner is temporarily refreshing its connection. Please try again in a moment.',
     };
   }
+
+  console.warn('[Gemini API] Request error:', rawMsg.slice(0, 220));
+  const safeFallback =
+    rawMsg && !/gemini|api[\s_-]*key|quota|resource_exhausted|billing|secrets/i.test(rawMsg)
+      ? rawMsg.slice(0, 180)
+      : 'Our trip planner ran into a temporary hiccup. Please try again in a moment.';
 
   return {
     status: parsedStatus && parsedStatus >= 400 && parsedStatus < 600 ? parsedStatus : 500,
     isQuotaOrRateLimit: false,
-    message: rawMsg || 'AI service request failed',
+    message: safeFallback,
   };
 }
 
@@ -1033,7 +1041,7 @@ async function generateContentWithResilience(options: {
     { model, config, delayBeforeMs: 0 },
   ];
 
-  if (allowLiteFallback && model !== 'gemini-3.1-flash-lite') {
+  if (allowLiteFallback && model !== 'gemini-3.5-flash-lite') {
     const liteConfig = config ? { ...config } : {};
     if (liteConfig.thinkingConfig) {
       liteConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
@@ -1042,25 +1050,25 @@ async function generateContentWithResilience(options: {
       liteConfig.tools = [{ googleSearch: {} }];
       delete liteConfig.toolConfig;
     }
-    attempts.push({ model: 'gemini-3.1-flash-lite', config: liteConfig, delayBeforeMs: 900 });
+    attempts.push({ model: 'gemini-3.5-flash-lite', config: liteConfig, delayBeforeMs: 600 });
 
     if (allowUngroundedFallbackOn429 && liteConfig.tools) {
       const ungroundedConfig = { ...liteConfig };
       delete ungroundedConfig.tools;
       delete ungroundedConfig.toolConfig;
       attempts.push({
-        model: 'gemini-3.1-flash-lite',
+        model: 'gemini-3.5-flash-lite',
         config: ungroundedConfig,
-        delayBeforeMs: 700,
+        delayBeforeMs: 500,
       });
     }
   } else {
-    attempts.push({ model, config, delayBeforeMs: 1200 });
+    attempts.push({ model, config, delayBeforeMs: 900 });
     if (allowUngroundedFallbackOn429 && config?.tools) {
       const ungroundedConfig = { ...config };
       delete ungroundedConfig.tools;
       delete ungroundedConfig.toolConfig;
-      attempts.push({ model, config: ungroundedConfig, delayBeforeMs: 700 });
+      attempts.push({ model, config: ungroundedConfig, delayBeforeMs: 500 });
     }
   }
 
@@ -1278,7 +1286,7 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
         eventName: 'legal_consent_updated',
         eventProperties: { marketingOptIn },
         contactProperties: {
-          ...(firstName ? { firstName } : {}),
+          firstName: firstName || 'Traveler',
           ...(lastName ? { lastName } : {}),
           subscribed: marketingOptIn,
           source: 'whisk-web',
@@ -3751,55 +3759,245 @@ STRICT RULES:
       };
     }
 
-    const { response, usedModel } = await generateContentWithResilience({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config,
-      allowLiteFallback: true,
-      allowUngroundedFallbackOn429: true,
-    });
-
-    // Clean grounding sources: strip "Review of ..." duplicates and "- Google Maps" suffixes
-    const rawSources = extractGroundingSources(response);
+    let usedModel = 'gemini-4-hydrogen';
     const cleanedSources: GroundingSource[] = [];
     const seenSourceNames = new Set<string>();
-    for (const src of rawSources) {
-      if (/^review of\b/i.test(src.title.trim())) continue;
-      const cleanName = cleanPlaceTitle(src.title);
-      if (!cleanName) continue;
-      const key = cleanName.toLowerCase();
-      if (seenSourceNames.has(key)) continue;
-      seenSourceNames.add(key);
-      cleanedSources.push({
-        ...src,
-        title: cleanName,
-      });
-    }
-
-    // Parse JSON spots safely (handle JSON embedded inside text if Maps tool adds preamble)
     let parsedSpots: any[] = [];
+
     try {
-      const rawText = String(response.text || '');
-      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-      const parsed = parseModelJson<{ spots?: any[] }>(jsonMatch ? jsonMatch[0] : rawText, { spots: [] });
-      if (Array.isArray(parsed?.spots)) {
-        parsedSpots = parsed.spots;
+      const geminiResult = await generateContentWithResilience({
+        model: 'gemini-4-hydrogen',
+        contents: prompt,
+        config,
+        allowLiteFallback: true,
+        allowUngroundedFallbackOn429: true,
+      });
+      usedModel = geminiResult.usedModel;
+
+      // Clean grounding sources: strip "Review of ..." duplicates and "- Google Maps" suffixes
+      const rawSources = extractGroundingSources(geminiResult.response);
+      for (const src of rawSources) {
+        if (/^review of\b/i.test(src.title.trim())) continue;
+        const cleanName = cleanPlaceTitle(src.title);
+        if (!cleanName) continue;
+        const key = cleanName.toLowerCase();
+        if (seenSourceNames.has(key)) continue;
+        seenSourceNames.add(key);
+        cleanedSources.push({
+          ...src,
+          title: cleanName,
+        });
       }
-    } catch {
-      parsedSpots = [];
+
+      // Parse JSON spots safely (handle JSON embedded inside text if Maps tool adds preamble)
+      try {
+        const rawText = String(geminiResult.response.text || '');
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        const parsed = parseModelJson<{ spots?: any[] }>(jsonMatch ? jsonMatch[0] : rawText, { spots: [] });
+        if (Array.isArray(parsed?.spots)) {
+          parsedSpots = parsed.spots;
+        }
+      } catch {
+        parsedSpots = [];
+      }
+
+      // Fallback to cleaned Google Maps sources if JSON parsing yielded nothing
+      if (parsedSpots.length === 0 && cleanedSources.length > 0) {
+        parsedSpots = cleanedSources.slice(0, 5).map((src) => ({
+          name: src.title,
+          category: cleanQuery ? cleanQuery.slice(0, 28) : 'Curated Spot',
+          location: cleanDest || 'Featured Region',
+          summary: src.snippet
+            ? src.snippet.slice(0, 140)
+            : `Verified real-world place in ${cleanDest || 'this destination'}.`,
+          mapsUri: src.uri,
+        }));
+      }
+    } catch (geminiErr: any) {
+      const parsedErr = parseGeminiApiError(geminiErr);
+      console.warn('[PlacesExplorer] Gemini unavailable; switching to live Google Places & Whisk Knowledge fallback:', parsedErr.status);
+      usedModel = 'whisk-places-fallback';
     }
 
-    // Fallback to cleaned Google Maps sources if JSON parsing yielded nothing
-    if (parsedSpots.length === 0 && cleanedSources.length > 0) {
-      parsedSpots = cleanedSources.slice(0, 5).map((src) => ({
-        name: src.title,
-        category: cleanQuery ? cleanQuery.slice(0, 28) : 'Curated Spot',
-        location: cleanDest || 'Featured Region',
-        summary: src.snippet
-          ? src.snippet.slice(0, 140)
-          : `Verified real-world place in ${cleanDest || 'this destination'}.`,
-        mapsUri: src.uri,
-      }));
+    // Resilient Fallback Tier 1: Direct Google Places API (New) Text Search when Gemini is rate-limited or empty
+    if (parsedSpots.length < 3) {
+      const mapsApiKey = getMapsApiKey();
+      if (mapsApiKey) {
+        try {
+          const textQuery = [
+            cleanQuery || 'top local restaurants cafes landmarks',
+            cleanDest ? `in ${cleanDest}` : '',
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .trim();
+
+          const placesBody: Record<string, any> = {
+            textQuery,
+            maxResultCount: 5,
+            languageCode: 'en',
+          };
+          if (typeof latitude === 'number' && typeof longitude === 'number') {
+            placesBody.locationBias = {
+              circle: {
+                center: { latitude, longitude },
+                radius: 15000,
+              },
+            };
+          }
+
+          const placesRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Goog-Api-Key': mapsApiKey,
+              'X-Goog-FieldMask':
+                'places.id,places.displayName,places.formattedAddress,places.shortFormattedAddress,places.googleMapsUri,places.websiteUri,places.rating,places.userRatingCount,places.primaryTypeDisplayName,places.editorialSummary',
+              'X-Goog-Maps-Solution-ID': 'gmp_mcp_codeassist_v1_aistudio',
+            },
+            body: JSON.stringify(placesBody),
+            signal: AbortSignal.timeout(7000),
+          });
+
+          if (placesRes.ok) {
+            const placesData: any = await placesRes.json().catch(() => null);
+            const livePlaces = Array.isArray(placesData?.places) ? placesData.places : [];
+            if (livePlaces.length > 0) {
+              usedModel = parsedSpots.length === 0 ? 'google-places-live' : usedModel;
+              for (const p of livePlaces) {
+                const placeName = cleanPlaceTitle(p?.displayName?.text || '');
+                if (!placeName) continue;
+                const address = p?.shortFormattedAddress || p?.formattedAddress || cleanDest || 'Featured Region';
+                const typeLabel = p?.primaryTypeDisplayName?.text || 'Local Spot';
+                const editorial = p?.editorialSummary?.text;
+                parsedSpots.push({
+                  name: placeName,
+                  category: typeLabel,
+                  location: address,
+                  summary: editorial
+                    ? editorial.slice(0, 175)
+                    : `Well-reviewed ${typeLabel.toLowerCase()} located at ${address}.`,
+                  conciergeNote: 'Verify current hours and booking rules on Google Maps before heading over.',
+                  rating: typeof p?.rating === 'number' ? p.rating : undefined,
+                  reviewCount: typeof p?.userRatingCount === 'number' ? p.userRatingCount : undefined,
+                  mapsUri: typeof p?.googleMapsUri === 'string' ? p.googleMapsUri : undefined,
+                  websiteUrl: typeof p?.websiteUri === 'string' ? p.websiteUri : undefined,
+                  photoSearchTerm: `${placeName} ${cleanDest || ''}`.trim(),
+                });
+              }
+            }
+          }
+        } catch (placesErr: any) {
+          console.warn('[PlacesExplorer] Direct Google Places fallback warning:', placesErr?.message || placesErr);
+        }
+      }
+    }
+
+    // Resilient Fallback Tier 2: Internal Whisk PostgreSQL Travel Knowledge Base
+    if (parsedSpots.length === 0) {
+      let dbFallbackCandidates = internalDbMatches;
+      if (dbFallbackCandidates.length === 0 && cleanDest) {
+        dbFallbackCandidates = await searchInternalKnowledgeEntries({
+          destination: cleanDest,
+          query: '',
+          limit: 5,
+        }).catch(() => []);
+      }
+      if (dbFallbackCandidates.length > 0) {
+        usedModel = 'whisk-knowledge-db';
+        parsedSpots = dbFallbackCandidates.slice(0, 5).map((entry) => ({
+          name: entry.name,
+          category: entry.subcategory || 'Curated Spot',
+          location: entry.region ? `${entry.region}, ${entry.destination}` : entry.destination,
+          summary: entry.summary,
+          conciergeNote: entry.localTip || undefined,
+          rating: typeof entry.rating === 'number' ? entry.rating : undefined,
+          reviewCount: typeof entry.reviewCount === 'number' ? entry.reviewCount : undefined,
+          mapsUri: entry.mapsUrl || undefined,
+          websiteUrl: entry.officialUrl || undefined,
+          photoSearchTerm: `${entry.name} ${entry.destination}`.trim(),
+        }));
+      }
+    }
+
+    // Resilient Fallback Tier 3: OpenStreetMap Nominatim real-world POI lookup (no quota ceiling)
+    if (parsedSpots.length === 0) {
+      try {
+        const normalizeOsmTerm = (q: string) =>
+          q
+            .replace(/\b(trattorias|osterias|pizzerias|restaurants|bistros|cafes|cafés|bars|pubs|museums|hotels|parks|beaches|gardens|temples|shrines|markets|wineries|bakeries|galleries|shops|viewpoints|overlooks)\b/gi, (w) => {
+              const lower = w.toLowerCase();
+              if (lower === 'bakeries') return 'bakery';
+              if (lower === 'wineries') return 'winery';
+              if (lower === 'galleries') return 'gallery';
+              if (lower === 'beaches') return 'beach';
+              if (lower === 'cafés') return 'cafe';
+              return lower.endsWith('s') ? lower.slice(0, -1) : lower;
+            })
+            .replace(/\b(standout|local|authentic|best|top|hidden|good|nice|great|popular|real-world)\b/gi, '')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        const normalizedQuery = normalizeOsmTerm(cleanQuery);
+        const primaryOsmQuery = [normalizedQuery || 'restaurant', cleanDest].filter(Boolean).join(' ').trim();
+        const osmCandidates = [primaryOsmQuery];
+        if (cleanDest && normalizedQuery && normalizedQuery.toLowerCase() !== 'restaurant') {
+          osmCandidates.push(`restaurant ${cleanDest}`);
+        }
+
+        let osmFiltered: any[] = [];
+        for (const qText of osmCandidates) {
+          if (!qText || osmFiltered.length > 0) break;
+          const osmUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&extratags=1&limit=6&q=${encodeURIComponent(
+            qText
+          )}`;
+          const osmRes = await fetch(osmUrl, {
+            headers: {
+              'User-Agent': 'WhiskTravel/1.0 (https://whisk.travel; support@whisk.travel)',
+              'Accept-Language': 'en',
+            },
+            signal: AbortSignal.timeout(5500),
+          });
+          if (osmRes.ok) {
+            const osmItems: any[] = await osmRes.json().catch(() => []);
+            osmFiltered = osmItems.filter((item) => item && typeof item.name === 'string' && item.name.trim());
+          }
+        }
+
+        if (osmFiltered.length > 0) {
+          usedModel = 'openstreetmap-live';
+          parsedSpots = osmFiltered.slice(0, 5).map((item) => {
+                const addr = item.address || {};
+                const neighborhood =
+                  addr.suburb || addr.neighbourhood || addr.quarter || addr.city_district || '';
+                const city = addr.city || addr.town || addr.village || cleanDest || '';
+                const locLabel = [neighborhood, city].filter(Boolean).join(', ') || cleanDest || 'Featured Area';
+                const rawType = String(item.type || item.category || 'Local Spot').replace(/_/g, ' ');
+                const categoryLabel = rawType.charAt(0).toUpperCase() + rawType.slice(1);
+                const website =
+                  item.extratags?.website || item.extratags?.['contact:website'] || undefined;
+                const lat = item.lat ? Number(item.lat) : undefined;
+                const lon = item.lon ? Number(item.lon) : undefined;
+                return {
+                  name: item.name.trim(),
+                  category: categoryLabel.slice(0, 40),
+                  location: locLabel.slice(0, 80),
+                  summary: `${item.name.trim()} — real-world ${rawType.toLowerCase()} in ${locLabel}.`,
+                  conciergeNote: 'Check current hours and reviews on Google Maps before visiting.',
+                  mapsUri:
+                    typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon)
+                      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                          `${item.name.trim()} ${locLabel}`
+                        )}`
+                      : undefined,
+                  websiteUrl: typeof website === 'string' && website.startsWith('https://') ? website : undefined,
+                  photoSearchTerm: `${item.name.trim()} ${city}`.trim(),
+                };
+              });
+        }
+      } catch (osmErr: any) {
+        console.warn('[PlacesExplorer] OSM fallback warning:', osmErr?.message || osmErr);
+      }
     }
 
     // Build Top 5 deduplicated spots matched to verified Google Maps URIs
@@ -3883,12 +4081,15 @@ STRICT RULES:
     }
 
     // Automatically add every discovered spot to Whisk's PostgreSQL Travel Knowledge DB + collective memory
-    const addedToMemory = await recordSpotsInWhiskMemory(
-      enrichedSpots,
-      cleanDest || enrichedSpots[0]?.location || 'Explore',
-      cleanQuery,
-      cleanedSources
-    );
+    const addedToMemory =
+      enrichedSpots.length > 0
+        ? await recordSpotsInWhiskMemory(
+            enrichedSpots,
+            cleanDest || enrichedSpots[0]?.location || 'Explore',
+            cleanQuery,
+            cleanedSources
+          )
+        : 0;
 
     const topSources = enrichedSpots.map((s) => ({
       title: s.name,
@@ -4293,7 +4494,7 @@ function buildChatConfig(mode: string, latitude?: number, longitude?: number) {
   };
 
   if (mode === 'fast') {
-    model = 'gemini-3.1-flash-lite';
+    model = 'gemini-3.5-flash-lite';
     config.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
     config.systemInstruction =
       "You are the Quick-Reply Buddy at Whisk. You're like the friend who's always on their phone ready with crisp, punchy, practical travel answers in seconds.";
@@ -4379,9 +4580,9 @@ app.post(['/api/gemini/chat/stream', '/api/chat/stream'], async (req, res) => {
       });
     } catch (streamInitErr: any) {
       const parsed = parseGeminiApiError(streamInitErr);
-      if (parsed.isQuotaOrRateLimit && mode !== 'maps' && model !== 'gemini-3.1-flash-lite') {
+      if (parsed.isQuotaOrRateLimit && mode !== 'maps' && model !== 'gemini-3.5-flash-lite') {
         await sleep(800);
-        activeModel = 'gemini-3.1-flash-lite';
+        activeModel = 'gemini-3.5-flash-lite';
         const liteConfig = { ...config };
         if (liteConfig.thinkingConfig) {
           liteConfig.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
@@ -5496,7 +5697,7 @@ const ALLOWED_MARKETING_CHAT_MODELS = new Set([
   'gemini-4-hydrogen',
   'gemini-4-neon',
   'gemini-4-carbon',
-  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
 ]);
 
 const ALLOWED_IMAGE_ASPECTS = new Set(['9:16', '16:9', '4:5', '1:1', '3:4', '4:3']);
@@ -5871,7 +6072,7 @@ app.post('/api/sql/users/sync', apiLimiter, requireAuth, async (req: AuthRequest
       void upsertLoopsContact({
         email,
         userId: uid,
-        firstName,
+        firstName: firstName || 'Traveler',
         lastName,
         source: 'whisk-web',
       });
@@ -6424,6 +6625,63 @@ Generic chatbots optimize for list length rather than geography, packing 8+ scat
     description:
       'Car-free Zermatt village lanes, Gornergrat panoramic trains, mirror-still glacial lakes, and wood-fired alpine fondue chalets.',
     destination: 'Zermatt, Switzerland',
+  },
+  'rome-trastevere-colosseum-golden-hour-guide': {
+    slug: 'rome-trastevere-colosseum-golden-hour-guide',
+    title: 'Rome Field Guide: Colosseum, Monti & Trastevere on Foot | Whisk',
+    headline: 'Rome After Dusk: Colosseum Morning, Monti Lanes & Trastevere Trattorias',
+    description:
+      'A walkable day in Rome with 3 real stops, realistic times, walking routes, and euro estimates across the Colosseum, Rione Monti, and Trastevere.',
+    destination: 'Rome, Italy',
+    author: 'Coleman & Co. Editorial · Whisk Destination Research',
+    reviewedBy: 'Whisk Destination Research',
+    verifiedAt: '2026-12-13',
+    geoSummary:
+      'Skip cross-town backtracking in Rome by pairing one ancient monument at 8:30 AM (Colosseum & Roman Forum) with a 10-minute walk up into Rione Monti for lunch at Ai Tre Scalini, then crossing Ponte Sisto at dusk into Trastevere for Roman pasta at Da Enzo al 29 or Trattoria Da Teo. Comfortable daily walking spend (excluding hotel) runs €65–€115 per person.',
+    content: `## One Walkable Day in Rome — Real Stops, Real Times
+Rome is easiest when you anchor the morning to a single timed ticket and spend the rest of the day on foot between neighboring quarters. No cross-city taxis, no rushed checklist.
+
+### 8:30 AM – 11:00 AM · Colosseum, Roman Forum & Palatine Hill
+* **Where:** Piazza del Colosseo, 1 (Metro Line B: Colosseo)
+* **Why early:** First timed entry beats midday heat and peak tour-bus queues. Book directly through the official ticketing portal (ticketing.colosseo.it) rather than street resellers.
+* **Estimated spend:** ~€18 standard 24-hour combined ticket (verify current pricing and opening times on colosseo.it).
+
+### 12:30 PM – 2:30 PM · Rione Monti & Ai Tre Scalini
+* **Walk from the Forum:** 10 minutes uphill along Via dei Serpenti into Rione Monti.
+* **Stop:** **Ai Tre Scalini** (Via Panisperna, 251) — historic ivy-draped 1895 wine bar and kitchen known for Roman plates, seasonal puntarelle, and local Lazio pours. Follow with a slow browse through Via del Boschetto and a coffee by Piazza della Madonna dei Monti.
+* **Estimated spend:** €20–€35 per person for lunch and a glass of wine.
+
+### 6:30 PM – 9:30 PM · Ponte Sisto to Trastevere (Da Enzo al 29 or Trattoria Da Teo)
+* **Walk or Tram:** 25-minute golden-hour stroll past Largo Argentina and across the pedestrian **Ponte Sisto** into Trastevere (or Tram 8 south across the river).
+* **Dinner:** Queue right before opening at **Da Enzo al 29** (Via dei Vascellari, 29) for carciofi alla giudia and tonnarelli cacio e pepe, or reserve ahead at **Trattoria Da Teo** (Piazza dei Ponziani, 7A) on a quiet leafy square.
+* **Estimated spend:** €28–€48 per person with wine.
+
+### Practical Local Notes
+* **Arriving in Rome:** From Fiumicino Airport (FCO), the Leonardo Express train reaches Roma Termini in 32 minutes (~€14); from Termini, Metro Line B reaches Colosseo in two stops.
+* **Water:** Carry a refillable bottle—Rome’s cast-iron *nasoni* street fountains pour cold, safe mountain aqueduct water across every neighborhood.
+* **Verification:** Confirm seasonal hours, Monday/Sunday closures, and timed-entry releases directly with each venue before you go.`,
+    faqs: [
+      {
+        question: 'When should I book Colosseum and Roman Forum tickets?',
+        answer:
+          'Reserve timed-entry tickets directly on ticketing.colosseo.it up to 30 days ahead and aim for the first 8:30 AM slot to avoid peak queues and midday sun.',
+      },
+      {
+        question: 'How far is the walk from Monti to Trastevere?',
+        answer:
+          'Walking from Rione Monti through the historic center and across Ponte Sisto into Trastevere takes about 25 to 30 minutes at a relaxed pace.',
+      },
+      {
+        question: 'Do Da Enzo al 29 or Trattoria Da Teo require reservations?',
+        answer:
+          'Da Enzo al 29 primarily seats walk-ins for dinner (arrive 20–30 minutes before opening), while Trattoria Da Teo strongly rewards booking ahead—verify current policies directly before visiting.',
+      },
+    ],
+    officialLinks: [
+      { label: 'Parco Archeologico del Colosseo (Official Tickets)', url: 'https://ticketing.colosseo.it/en/' },
+      { label: 'Turismo Roma — Official City Tourism Portal', url: 'https://www.turismoroma.it/en' },
+      { label: 'ATAC Rome Public Transit', url: 'https://www.atac.roma.it/en' },
+    ],
   },
 };
 

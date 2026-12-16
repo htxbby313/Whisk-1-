@@ -99,10 +99,15 @@ export async function upsertLoopsContact(params: {
     return { ok: false, skippedReason: 'NON_DELIVERABLE_EMAIL' };
   }
 
+  const safeFirstName =
+    typeof params.firstName === 'string' && params.firstName.trim()
+      ? params.firstName.trim()
+      : 'Traveler';
+
   const payload: Record<string, unknown> = {
     email: params.email.trim().toLowerCase(),
     ...(params.userId ? { userId: params.userId } : {}),
-    ...(params.firstName ? { firstName: params.firstName } : {}),
+    firstName: safeFirstName,
     ...(params.lastName ? { lastName: params.lastName } : {}),
     ...(typeof params.subscribed === 'boolean' ? { subscribed: params.subscribed } : {}),
     ...(params.userGroup ? { userGroup: params.userGroup } : {}),

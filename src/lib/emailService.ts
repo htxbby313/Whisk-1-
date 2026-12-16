@@ -459,9 +459,21 @@ function wrapEditorialEmailLayout(params: {
       <td align="center">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#ffffff;border-radius:24px;border:1px solid #E5E7EB;overflow:hidden;">
           <tr>
-            <td style="padding:28px 32px 20px;border-bottom:1px solid #F1F5F9;">
-              <div style="font-size:20px;font-weight:900;letter-spacing:-0.02em;color:#0F172A;">Whisk</div>
-              <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#E05A47;margin-top:4px;">${safeEyebrow}</div>
+            <td style="height:4px;font-size:0;line-height:0;background-color:#FF3B30;background-image:linear-gradient(90deg,#FF3B30 0%,#FF6B2B 50%,#00B4FF 100%);">&nbsp;</td>
+          </tr>
+          <tr>
+            <td style="padding:26px 32px 20px;border-bottom:1px solid #F1F5F9;">
+              <table role="presentation" cellspacing="0" cellpadding="0">
+                <tr>
+                  <td style="padding-right:10px;vertical-align:middle;">
+                    <img src="https://whisk.travel/img/whisk-travel-logo.png" alt="Whisk" width="32" height="32" style="display:block;border:0;border-radius:8px;" />
+                  </td>
+                  <td style="vertical-align:middle;">
+                    <div style="font-size:20px;font-weight:900;letter-spacing:-0.02em;color:#0F172A;line-height:1;">Whisk</div>
+                    <div style="font-size:11px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#E05A47;margin-top:4px;">${safeEyebrow}</div>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
           <tr>

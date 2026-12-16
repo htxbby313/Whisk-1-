@@ -479,24 +479,28 @@ const INITIAL_ARTICLES: BlogPost[] = [
   {
     id: 'static-7',
     slug: 'rome-trastevere-colosseum-golden-hour-guide',
-    seoTitle: 'Rome Colosseum, Monti & Trastevere Field Guide | Whisk',
-    title: "Rome After Dusk: Travertine Piazzas & Trastevere Trattorias",
-    metaDescription: "Walk the Imperial Forums at dawn, browse ivy-draped Monti wine bars, and cross the Tiber into Trastevere for classic Roman pasta.",
-    geoSummary: "Rome layers three millennia of history into everyday neighborhood life, where Renaissance fountains still pour crisp snowmelt aqueduct water. Romans anchor their day around a quick standing espresso at the bar and late outdoor dinners.",
+    seoTitle: 'Rome Field Guide: Colosseum, Monti & Trastevere on Foot | Whisk',
+    title: "Rome After Dusk: Colosseum Morning, Monti Lanes & Trastevere Trattorias",
+    metaDescription: "A walkable day in Rome with 3 real stops, realistic times, walking routes, and euro estimates across the Colosseum, Rione Monti, and Trastevere.",
+    geoSummary: "Skip cross-town backtracking in Rome by pairing an 8:30 AM Colosseum & Roman Forum entry with a 10-minute walk up into Rione Monti for lunch at Ai Tre Scalini, then crossing Ponte Sisto at golden hour into Trastevere for dinner at Da Enzo al 29 or Trattoria Da Teo. Realistic daily walking spend (excluding hotel) runs €65–€115 per person.",
     neighborhoods: ["Monti", "Trastevere", "Testaccio", "Centro Storico"],
-    keywords: ["Rome travel guide", "Trastevere dining", "Colosseum morning route", "Monti wine bars"],
+    keywords: ["Rome travel guide", "Trastevere dining", "Colosseum morning route", "Monti wine bars", "Ai Tre Scalini", "Da Enzo al 29"],
     geoCoordinates: { latitude: 41.8902, longitude: 12.4922 },
     faqs: [
       {
-        question: "When is the best time to visit the Colosseum and Roman Forum?",
-        answer: "Book the first 8:30 AM timed entrance or take a late-afternoon walk along Via dei Fori Imperiali when warm sunset light hits the travertine arches."
+        question: "When should I book Colosseum and Roman Forum tickets?",
+        answer: "Book directly on ticketing.colosseo.it up to 30 days ahead and aim for the first 8:30 AM timed entrance to beat midday heat and tour-bus queues."
       },
       {
-        question: "Where do locals go for authentic cacio e pepe away from tourist plazas?",
-        answer: "Head south to Testaccio or tuck into family-run trattorias on the western side of Trastevere and Monti."
+        question: "How far is the walk from Rione Monti to Trastevere?",
+        answer: "Walking from Rione Monti through the historic center and across pedestrian Ponte Sisto into Trastevere takes 25 to 30 minutes at a relaxed pace."
+      },
+      {
+        question: "Do Da Enzo al 29 or Trattoria Da Teo take reservations?",
+        answer: "Da Enzo al 29 mainly seats dinner walk-ins (arrive 20–30 minutes before opening), while Trattoria Da Teo rewards booking ahead—always confirm current hours directly before visiting."
       }
     ],
-    content: `## Eternal Stone & Neighborhood Pacing\nRome feels effortless when you pair one ancient monument each morning with long, unhurried afternoon wanders through cobbled residential quarters.\n\n### Classic Tiber Loop\n* Walk **Via dei Fori Imperiali** and the **Colosseum** perimeter in early morning light.\n* Slip into **Rione Monti** for vintage boutiques and an afternoon aperitivo.\n* Cross **Ponte Sisto** at twilight into **Trastevere** for tonnarelli cacio e pepe.\n\n> Bring a refillable bottle—Rome's cast-iron nasoni street fountains flow with cold, pure mountain water year-round.`,
+    content: `## One Walkable Day in Rome — Real Stops, Real Times\nRome feels effortless when you anchor the morning to a single timed ticket and spend the rest of the day on foot between neighboring quarters.\n\n### 8:30 AM – 11:00 AM · Colosseum, Roman Forum & Palatine Hill\n* **Where:** Piazza del Colosseo, 1 (Metro Line B: Colosseo)\n* **Why early:** First timed entry beats midday heat and peak crowds. Reserve directly on **ticketing.colosseo.it** rather than street resellers.\n* **Estimated spend:** ~€18 standard 24-hour combined ticket (confirm current pricing and opening times on colosseo.it).\n\n### 12:30 PM – 2:30 PM · Rione Monti & Ai Tre Scalini\n* **Walk from the Forum:** 10 minutes uphill along Via dei Serpenti into Rione Monti.\n* **Stop:** **Ai Tre Scalini** (Via Panisperna, 251) — ivy-draped 1895 wine bar and kitchen for seasonal Roman plates and Lazio pours, followed by a slow browse along Via del Boschetto and espresso by Piazza della Madonna dei Monti.\n* **Estimated spend:** €20–€35 per person for lunch and wine.\n\n### 6:30 PM – 9:30 PM · Ponte Sisto to Trastevere (Da Enzo al 29 or Trattoria Da Teo)\n* **Walk or Tram:** 25-minute sunset stroll across pedestrian **Ponte Sisto** into Trastevere (or Tram 8 across the Tiber).\n* **Dinner:** Arrive just before opening at **Da Enzo al 29** (Via dei Vascellari, 29) for carciofi alla giudia and tonnarelli cacio e pepe, or book ahead at **Trattoria Da Teo** (Piazza dei Ponziani, 7A) on a quiet leafy square.\n* **Estimated spend:** €28–€48 per person with wine.\n\n> From Fiumicino Airport (FCO), the Leonardo Express train reaches Roma Termini in 32 minutes (~€14). Carry a refillable bottle—Rome's cast-iron nasoni street fountains pour cold mountain water year-round.`,
     imageUrl: LANDMARK_POLAROIDS[6].url,
     destination: "Rome, Italy",
     isPublished: true,
@@ -3368,12 +3372,14 @@ const WhiskPassportModal = ({
 const LegalFooter = ({
   onOpenLegalDoc,
   onOpenAdmin,
+  isAdmin = false,
   onOpenBlog,
   onOpenFaq,
   compact = false,
 }: {
   onOpenLegalDoc: (docId: LegalDocId) => void;
   onOpenAdmin?: () => void;
+  isAdmin?: boolean;
   onOpenBlog?: () => void;
   onOpenFaq?: () => void;
   compact?: boolean;
@@ -3436,7 +3442,7 @@ const LegalFooter = ({
         >
           privacy@whisk.travel
         </a>
-        {onOpenAdmin && (
+        {isAdmin && onOpenAdmin && (
           <a
             href="/admin"
             onClick={(e) => {
@@ -4604,6 +4610,57 @@ export default function App() {
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = React.useState(false);
   const [plannerPrefillDestination, setPlannerPrefillDestination] = React.useState<string>('');
   const [retainedSampleDestination, setRetainedSampleDestination] = React.useState<string | null>(null);
+  const [activeVibe, setActiveVibe] = React.useState<'sea' | 'city' | 'offpath' | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const rawVibe = new URLSearchParams(window.location.search).get('vibe')?.toLowerCase().trim();
+    if (rawVibe === 'sea' || rawVibe === 'city' || rawVibe === 'offpath') {
+      return rawVibe;
+    }
+    return null;
+  });
+
+  const vibePreset = React.useMemo(() => {
+    if (activeVibe === 'sea') {
+      return {
+        label: 'Coastal & Sea Escape',
+        destination: 'Amalfi Coast, Italy',
+        query: 'coastal cafés, ferries, and cliffside views',
+        note: 'Pre-loaded for harbour mornings, ferry hops, and sunset tables by the water.',
+      };
+    }
+    if (activeVibe === 'city') {
+      return {
+        label: 'Walkable City Break',
+        destination: 'Rome, Italy',
+        query: 'neighborhood trattorias, espresso bars, and piazzas',
+        note: 'Pre-loaded for real neighborhood spots, smart pacing, and zero backtracking.',
+      };
+    }
+    if (activeVibe === 'offpath') {
+      return {
+        label: 'Off-the-Beaten-Path Escape',
+        destination: 'Queenstown, New Zealand',
+        query: 'alpine trails, local vineyards, and quiet overlooks',
+        note: 'Pre-loaded for scenic routes and independent spots beyond the usual tourist loop.',
+      };
+    }
+    return null;
+  }, [activeVibe]);
+
+  // Support direct /pricing, /passport, #passport-billing, and #whisk-passport deep-links
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isPassportRoute = /^\/(?:pricing|passport)\/?$/i.test(currentPath);
+    const hash = window.location.hash.toLowerCase();
+    const isPassportHash = hash === '#whisk-passport' || hash === '#passport-billing';
+    if (!isPassportRoute && !isPassportHash) return;
+    const timer = window.setTimeout(() => {
+      const target =
+        document.getElementById('passport-billing') || document.getElementById('whisk-passport');
+      target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [currentPath]);
   const [activeLegalDocId, setActiveLegalDocId] = React.useState<LegalDocId | null>(() => {
     if (typeof window === 'undefined') return null;
     const pathMatch = window.location.pathname.match(/^\/legal\/([a-z-]+)\/?$/i);
@@ -4951,6 +5008,8 @@ export default function App() {
     const normalizedParam =
       guideParam === 'sydney-australia-field-guide'
         ? 'three-days-in-sydney-without-a-car'
+        : guideParam === 'rome' || guideParam === 'rome-field-guide'
+        ? 'rome-trastevere-colosseum-golden-hour-guide'
         : guideParam;
     const matched = baseArticles.find(
       (g) =>
@@ -5661,7 +5720,7 @@ export default function App() {
               onOpenLegalDoc={openLegalDoc}
             />
           </div>
-          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} compact />
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} isAdmin={isAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} compact />
         </div>
         <AuthModal
           isOpen={isProfileGateOpen && !user}
@@ -5713,7 +5772,7 @@ export default function App() {
                }}
              />
            </div>
-           <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} compact />
+           <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} isAdmin={isAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} compact />
          </div>
          <AuthModal
            isOpen={isProfileGateOpen && !user}
@@ -5790,7 +5849,7 @@ export default function App() {
               onStartPlanning={() => handleStartPlanning()}
             />
           </div>
-          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} isAdmin={isAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
         </div>
         <AuthModal
           isOpen={isProfileGateOpen && !user}
@@ -5871,7 +5930,7 @@ export default function App() {
               onOpenLegalDoc={openLegalDoc}
             />
           </div>
-          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} isAdmin={isAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
         </div>
         <AuthModal
           isOpen={isProfileGateOpen && !user}
@@ -6052,7 +6111,36 @@ export default function App() {
         <>
           <section className="relative z-10 -mt-14 sm:-mt-20 md:-mt-24 lg:-mt-28 pt-20 sm:pt-28 md:pt-32 lg:pt-36 pb-10 sm:pb-14 bg-gradient-to-b from-white/95 via-white/92 to-white/85 backdrop-blur-sm rounded-[2.25rem] sm:rounded-[3.5rem] shadow-[0_-18px_50px_rgba(15,23,42,0.12)] transition-all duration-700">
             <div className="max-w-[1150px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
+              {vibePreset && (
+                <div className="bg-[var(--whisk-navy)] text-white rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+                  <div className="space-y-0.5">
+                    <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">
+                      Next Trip Vibe · {vibePreset.label}
+                    </div>
+                    <p className="text-sm font-medium text-slate-200">{vibePreset.note}</p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleStartPlanning(vibePreset.destination)}
+                      className="vibrant-gradient text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider cursor-pointer hover:opacity-95"
+                    >
+                      Plan {vibePreset.destination.split(',')[0]}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveVibe(null)}
+                      aria-label="Dismiss vibe bar"
+                      className="p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
               <PlacesExplorer
+                defaultDestination={vibePreset?.destination || ''}
+                defaultQuery={vibePreset?.query || ''}
                 savedPlaceNames={savedPlaceNames}
                 onSavePlace={handleSaveOrTogglePlace}
                 onSpotsDiscovered={handleSpotsDiscovered}
@@ -6071,6 +6159,7 @@ export default function App() {
             hasMultiple={shuffledArticles.length > 3}
           />
           <section id="whisk-passport" aria-label="Whisk Passport subscriptions and payments" className="relative z-10 py-10 sm:py-14">
+            <div id="passport-billing" className="scroll-mt-24" />
             <SubscriptionPaymentSection
               user={user}
               membershipTier={membershipTier}
@@ -6227,7 +6316,7 @@ export default function App() {
         onPaymentVerified={applyVerifiedCheckoutResult}
         promptReason={passportPromptReason}
       />
-      <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
+      <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} isAdmin={isAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
     </div>
   );
 }

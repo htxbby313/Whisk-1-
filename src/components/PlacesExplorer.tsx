@@ -21,6 +21,7 @@ import { buildStay22AllezUrl, sanitizeStay22Campaign } from '../utils/stay22';
 
 interface PlacesExplorerProps {
   defaultDestination?: string;
+  defaultQuery?: string;
   savedPlaceNames: Set<string>;
   onSavePlace: (place: {
     name: string;
@@ -32,14 +33,26 @@ interface PlacesExplorerProps {
   onSpotsDiscovered?: (spots: DiscoveredSpot[]) => void | Promise<void>;
 }
 
+function sanitizeDiscoveryError(raw?: string): string {
+  const msg = (raw || '').trim();
+  if (
+    !msg ||
+    /gemini|quota|rate limit|billing|settings\s*>\s*secrets|api[\s_-]*key|resource_exhausted/i.test(msg)
+  ) {
+    return 'Whisk is busy finding spots right now. Please try again in a moment, or explore a destination below.';
+  }
+  return msg;
+}
+
 export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
   defaultDestination = '',
+  defaultQuery = '',
   savedPlaceNames,
   onSavePlace,
   onSpotsDiscovered,
 }) => {
   const [destination, setDestination] = React.useState(defaultDestination);
-  const [query, setQuery] = React.useState('');
+  const [query, setQuery] = React.useState(defaultQuery);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [spots, setSpots] = React.useState<VerifiedSpotResult[]>([]);
@@ -54,6 +67,12 @@ export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
       setDestination(defaultDestination);
     }
   }, [defaultDestination]);
+
+  React.useEffect(() => {
+    if (defaultQuery) {
+      setQuery(defaultQuery);
+    }
+  }, [defaultQuery]);
 
   const handlePrev = React.useCallback(() => {
     setActiveIndex((prev) => (spots.length > 0 ? (prev - 1 + spots.length) % spots.length : 0));
@@ -137,7 +156,7 @@ export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
         await onSpotsDiscovered(discovered);
       }
     } catch (err: any) {
-      setError(err?.message || 'Unable to load curated spots right now.');
+      setError(sanitizeDiscoveryError(err?.message));
     } finally {
       setLoading(false);
     }
