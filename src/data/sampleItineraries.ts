@@ -1,4 +1,5 @@
 import { VerificationStatus } from '../../types';
+import { SYDNEY_HERO_IMAGE } from './destinationMedia';
 
 export interface SampleStop {
   id: string;
@@ -46,8 +47,7 @@ export const SYDNEY_SAMPLE_ITINERARY: SampleItineraryData = {
   subtitle: 'Example itinerary · Not personalized to your dates',
   budgetBand: 'Mid-range · Approx. $95–$165 USD/day (excl. lodging)',
   pace: 'Balanced walking & harbor ferries',
-  heroImageUrl:
-    'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Sydney_Opera_House_-_Dec_2008.jpg/1280px-Sydney_Opera_House_-_Dec_2008.jpg',
+  heroImageUrl: SYDNEY_HERO_IMAGE,
   heroAlt: 'Sydney Opera House and Sydney Harbour waterfront',
   verificationStatus: 'suggested',
   dayTitle: 'Day 1 Example · Circular Quay, The Rocks, Harbour Ferry & Surry Hills',

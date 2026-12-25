@@ -216,17 +216,17 @@ export const ChatBot: React.FC = () => {
   const activeMeta = MODE_META[mode];
 
   return (
-    <div className="fixed bottom-8 right-8 z-[200]">
+    <div className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-[200]">
       {!isOpen ? (
         <button
           onClick={() => setIsOpen(true)}
           aria-label="Open Whisk Travel Bestie chat"
-          className="vibrant-gradient text-white p-5 rounded-full shadow-[var(--shadow-orange)] hover:scale-110 transition-all group border-4 border-white cursor-pointer"
+          className="vibrant-gradient text-white p-4 rounded-full shadow-[var(--shadow-orange)] hover:scale-110 transition-all group border-4 border-white cursor-pointer"
         >
-          <MessageCircle className="w-8 h-8 group-hover:rotate-12 transition-transform" />
+          <MessageCircle className="w-7 h-7 group-hover:rotate-12 transition-transform" />
         </button>
       ) : (
-        <div className="bg-white rounded-[2.5rem] w-[92vw] max-w-[440px] h-[680px] shadow-2xl border-4 border-[var(--whisk-orange)] flex flex-col overflow-hidden animate-in slide-in-from-bottom-10 duration-500">
+        <div className="bg-white rounded-[2.5rem] w-[92vw] max-w-[440px] h-[680px] max-h-[calc(100dvh-5rem)] shadow-2xl border-4 border-[var(--whisk-orange)] flex flex-col overflow-hidden animate-in slide-in-from-bottom-10 duration-500">
           {/* Header */}
           <div className="vibrant-gradient p-5 text-white">
             <div className="flex items-center justify-between mb-3">

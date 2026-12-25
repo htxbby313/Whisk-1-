@@ -3,6 +3,7 @@ import { BedDouble, Calendar, ExternalLink, MapPin } from 'lucide-react';
 import {
   buildStay22AllezUrl,
   buildStay22EmbedMapUrl,
+  getDefaultStay22DateRange,
   isValidIsoDate,
   isValidStay22Coords,
 } from '../utils/stay22';
@@ -97,8 +98,19 @@ export const Stay22HotelMap: React.FC<Stay22HotelMapProps> = ({
     address ||
     destination
   ).trim();
-  const resolvedCheckin = activeFocus?.checkin || checkin;
-  const resolvedCheckout = activeFocus?.checkout || checkout;
+  const fallbackDates = React.useMemo(() => getDefaultStay22DateRange(3, 30), []);
+  const explicitCheckin = activeFocus?.checkin || checkin;
+  const explicitCheckout = activeFocus?.checkout || checkout;
+  const hasExplicitDates = isValidIsoDate(explicitCheckin);
+  const resolvedCheckin = hasExplicitDates ? explicitCheckin : fallbackDates.checkin;
+  const resolvedCheckout =
+    hasExplicitDates &&
+    isValidIsoDate(explicitCheckout) &&
+    explicitCheckout! >= resolvedCheckin!
+      ? explicitCheckout
+      : hasExplicitDates
+      ? explicitCheckout
+      : fallbackDates.checkout;
   const hasCoords = isValidStay22Coords(resolvedLat, resolvedLng);
 
   const iframeSrc = React.useMemo(
@@ -145,7 +157,7 @@ export const Stay22HotelMap: React.FC<Stay22HotelMapProps> = ({
             {dateRangeLabel && (
               <span className="inline-flex items-center gap-1 text-slate-500 font-semibold normal-case tracking-normal">
                 <Calendar className="w-3 h-3" />
-                {dateRangeLabel}
+                {hasExplicitDates ? dateRangeLabel : `Sample dates · ${dateRangeLabel}`}
               </span>
             )}
           </div>

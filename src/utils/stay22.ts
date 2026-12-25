@@ -47,6 +47,7 @@ export interface Stay22EmbedParams {
   campaign?: string | string[];
   lang?: string;
   currency?: string;
+  zoom?: number;
 }
 
 /**
@@ -106,6 +107,23 @@ export function addDaysToIsoDate(isoDate: string, days: number): string | undefi
   if (Number.isNaN(parsed.getTime())) return undefined;
   parsed.setUTCDate(parsed.getUTCDate() + days);
   return parsed.toISOString().slice(0, 10);
+}
+
+/**
+ * Generates a default upcoming stay date window (e.g. 30 days out for 3 nights)
+ * so embedded Stay22 hotel maps show real availability pins even on undated samples/guides.
+ */
+export function getDefaultStay22DateRange(
+  nights = 3,
+  leadDays = 30
+): { checkin: string; checkout: string } {
+  const now = new Date();
+  const checkinDate = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + leadDays)
+  );
+  const checkin = checkinDate.toISOString().slice(0, 10);
+  const checkout = addDaysToIsoDate(checkin, Math.max(1, nights)) || checkin;
+  return { checkin, checkout };
 }
 
 /**
@@ -263,7 +281,14 @@ export function buildStay22EmbedMapUrl(params: Stay22EmbedParams): string {
       const nextDay = addDaysToIsoDate(params.checkin.trim(), 1);
       if (nextDay) sp.set('checkout', nextDay);
     }
+  } else {
+    const fallbackDates = getDefaultStay22DateRange(3, 30);
+    sp.set('checkin', fallbackDates.checkin);
+    sp.set('checkout', fallbackDates.checkout);
   }
+
+  const zoom = typeof params.zoom === 'number' && Number.isFinite(params.zoom) ? Math.round(params.zoom) : 14;
+  sp.set('zoom', String(Math.min(18, Math.max(10, zoom))));
 
   appendCampaignParams(sp, params.campaign);
 

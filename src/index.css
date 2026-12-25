@@ -239,6 +239,14 @@ dialog::backdrop {
   --tw-enter-opacity: 0;
 }
 
+@utility slide-in-from-bottom-2 {
+  --tw-enter-translate-y: 0.5rem;
+}
+
+@utility slide-in-from-bottom-6 {
+  --tw-enter-translate-y: 1.5rem;
+}
+
 @utility slide-in-from-bottom-10 {
   --tw-enter-translate-y: 2.5rem;
 }
