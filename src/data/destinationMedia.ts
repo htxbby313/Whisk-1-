@@ -38,6 +38,8 @@ import capeTownImg from '../assets/images/cape_town_bo_kaap_1794882879751_1200.w
 import capeTownImg640 from '../assets/images/cape_town_bo_kaap_1794882879751_640.webp';
 import sydneyImg from '../assets/images/sydney_harbour_opera_1794882880146_1200.webp';
 import sydneyImg640 from '../assets/images/sydney_harbour_opera_1794882880146_640.webp';
+
+export { sydneyImg as SYDNEY_HERO_IMAGE };
 import cappadociaImg from '../assets/images/cappadocia_turkey_balloons_1795582004308_1200.webp';
 import cappadociaImg640 from '../assets/images/cappadocia_turkey_balloons_1795582004308_640.webp';
 import banffImg from '../assets/images/banff_moraine_lake_1795582005514_1200.webp';
@@ -487,6 +489,48 @@ export function getVerifiedDestinationImage(
   return LOCAL_TRAVEL_IMAGE_POOL[hashSeed(seedKey || 'whisk') % LOCAL_TRAVEL_IMAGE_POOL.length];
 }
 
+export function toReliablePhotoUrl(rawUrl?: string | null): string | null {
+  const raw = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+  if (!raw || raw === '/' || raw === '#') return null;
+  if (raw.startsWith('/api/photo-proxy?') || raw.startsWith('data:image/') || LOCAL_TRAVEL_IMAGE_SET.has(raw)) {
+    return raw;
+  }
+  try {
+    const parsed = new URL(raw);
+    if (
+      (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      (parsed.hostname.endsWith('.wikimedia.org') ||
+        parsed.hostname === 'wikimedia.org' ||
+        parsed.hostname.endsWith('.wikipedia.org') ||
+        parsed.hostname === 'wikipedia.org')
+    ) {
+      if (parsed.hostname === 'thumb.wikimedia.org') {
+        parsed.hostname = 'upload.wikimedia.org';
+      }
+      parsed.protocol = 'https:';
+      parsed.search = '';
+      return `/api/photo-proxy?url=${encodeURIComponent(parsed.toString())}`;
+    }
+    return raw;
+  } catch {
+    return raw.startsWith('/') ? raw : null;
+  }
+}
+
+const DESTINATION_CARD_GRADIENTS = [
+  'from-sky-500 via-cyan-600 to-teal-700',
+  'from-orange-500 via-rose-500 to-amber-500',
+  'from-indigo-500 via-sky-600 to-emerald-600',
+  'from-amber-500 via-orange-600 to-rose-600',
+  'from-emerald-500 via-teal-600 to-sky-700',
+  'from-rose-500 via-fuchsia-600 to-indigo-600',
+];
+
+export function getDestinationCardBackdrop(destination?: string): string {
+  const key = (destination || 'whisk').trim().toLowerCase() || 'whisk';
+  return DESTINATION_CARD_GRADIENTS[hashSeed(key) % DESTINATION_CARD_GRADIENTS.length];
+}
+
 /**
  * Returns a photo URL ONLY if it is genuinely verified for this specific post's destination.
  * Rejects stale Vite dev/build asset paths, mismatched local landmark photos (e.g. Paris photo
@@ -517,7 +561,7 @@ export function resolveVerifiedPostImage(post: {
       return exactLocal;
     }
 
-    if (raw.startsWith('data:image/')) {
+    if (raw.startsWith('/api/photo-proxy?') || raw.startsWith('data:image/')) {
       return raw;
     }
 
@@ -530,7 +574,7 @@ export function resolveVerifiedPostImage(post: {
         ) {
           return exactLocal;
         }
-        return raw;
+        return toReliablePhotoUrl(raw) || raw;
       }
     } catch {
       // Invalid URL
@@ -582,7 +626,7 @@ export function fetchVerifiedDestinationPhoto(
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       const url = typeof data?.imageUrl === 'string' && data.imageUrl.trim() ? data.imageUrl.trim() : null;
-      return url;
+      return toReliablePhotoUrl(url);
     })
     .catch(() => null);
 

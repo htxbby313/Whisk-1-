@@ -114,7 +114,6 @@ app.use(
           "'self'",
           "'unsafe-inline'",
           "'unsafe-eval'",
-          'https://cdn.tailwindcss.com',
           'https://maps.googleapis.com',
           'https://maps.gstatic.com',
           'https://apis.google.com',
@@ -3323,6 +3322,10 @@ function cleanWikimediaUrl(rawUrl: string): string {
       parsed.hostname.endsWith('wikimedia.org') ||
       parsed.hostname.endsWith('wikipedia.org')
     ) {
+      if (parsed.hostname === 'thumb.wikimedia.org') {
+        parsed.hostname = 'upload.wikimedia.org';
+      }
+      parsed.protocol = 'https:';
       parsed.search = '';
       return parsed.toString();
     }
@@ -3739,6 +3742,91 @@ app.get('/api/destination-photo', async (req, res) => {
     return res.json({ imageUrl, verified: Boolean(imageUrl) });
   } catch {
     return res.json({ imageUrl: null, verified: false });
+  }
+});
+
+// Strict same-origin cached proxy for verified Wikimedia/Wikipedia photos
+const photoProxyCache = new Map<
+  string,
+  { buffer: Buffer; contentType: string; expiresAt: number }
+>();
+
+function isAllowedProxyPhotoHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return (
+    lower === 'upload.wikimedia.org' ||
+    lower === 'thumb.wikimedia.org' ||
+    lower === 'commons.wikimedia.org' ||
+    lower.endsWith('.wikimedia.org') ||
+    lower.endsWith('.wikipedia.org')
+  );
+}
+
+app.get('/api/photo-proxy', async (req, res) => {
+  try {
+    const rawUrl = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    if (!rawUrl || !isSafeExternalHttpsUrl(rawUrl)) {
+      return res.status(400).end();
+    }
+    const parsed = new URL(rawUrl);
+    if (!isAllowedProxyPhotoHost(parsed.hostname)) {
+      return res.status(403).end();
+    }
+    parsed.search = '';
+    const canonicalUrl = cleanWikimediaUrl(parsed.toString());
+
+    const cached = photoProxyCache.get(canonicalUrl);
+    if (cached && cached.expiresAt > Date.now()) {
+      res.set({
+        'Content-Type': cached.contentType,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.send(cached.buffer);
+    }
+
+    const candidates = [canonicalUrl];
+    if (parsed.hostname === 'thumb.wikimedia.org') {
+      candidates.push(parsed.toString());
+    }
+
+    for (const candidateUrl of candidates) {
+      const upstream = await fetch(candidateUrl, {
+        signal: AbortSignal.timeout(5500),
+        headers: {
+          'User-Agent': 'WhiskTravel/1.0 (+https://whisk.travel)',
+          Accept: 'image/webp,image/avif,image/jpeg,image/png,image/*,*/*;q=0.8',
+        },
+      });
+      if (!upstream.ok) continue;
+      const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+      if (!contentType.startsWith('image/')) continue;
+
+      const arr = await upstream.arrayBuffer();
+      if (arr.byteLength === 0 || arr.byteLength > 4 * 1024 * 1024) continue;
+
+      const buffer = Buffer.from(arr);
+      photoProxyCache.set(canonicalUrl, {
+        buffer,
+        contentType,
+        expiresAt: Date.now() + 1000 * 60 * 60 * 6,
+      });
+      if (photoProxyCache.size > 120) {
+        const oldestKey = photoProxyCache.keys().next().value;
+        if (oldestKey) photoProxyCache.delete(oldestKey);
+      }
+
+      res.set({
+        'Content-Type': contentType,
+        'Cache-Control': 'public, max-age=86400',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      return res.send(buffer);
+    }
+
+    return res.status(502).end();
+  } catch {
+    return res.status(502).end();
   }
 });
 

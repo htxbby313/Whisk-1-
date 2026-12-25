@@ -16,6 +16,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { SampleItineraryData } from '../data/sampleItineraries';
+import { getDestinationCardBackdrop, getExactDestinationImage } from '../data/destinationMedia';
 import { LegalDocId } from '../legal/catalog';
 import { buildStay22AllezUrl, sanitizeStay22Campaign } from '../utils/stay22';
 import { getVerificationDisplay } from '../utils/verificationLabels';
@@ -44,7 +45,14 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
   onStartPersonalizedPlanner,
   onOpenLegalDoc,
 }) => {
-  const [heroImgFailed, setHeroImgFailed] = React.useState(false);
+  const [heroSrc, setHeroSrc] = React.useState<string | null>(
+    () => sample.heroImageUrl || getExactDestinationImage(sample.destination)
+  );
+  React.useEffect(() => {
+    setHeroSrc(sample.heroImageUrl || getExactDestinationImage(sample.destination));
+  }, [sample.slug, sample.heroImageUrl, sample.destination]);
+
+  const heroBackdrop = getDestinationCardBackdrop(sample.destination);
   const targetDestination = (retainedDestination || '').trim() || sample.destination;
   const showingFallbackForOtherDestination =
     Boolean(retainedDestination) &&
@@ -86,17 +94,23 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
       {/* Main Editorial Sheet */}
       <article className="bg-white rounded-3xl sm:rounded-[2.75rem] shadow-2xl border-2 border-white overflow-hidden">
         {/* Hero Cover */}
-        <div className="relative h-64 sm:h-80 md:h-[380px] bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] overflow-hidden">
-          {!heroImgFailed && (
+        <div className={`relative h-64 sm:h-80 md:h-[380px] bg-gradient-to-br ${heroBackdrop} overflow-hidden`}>
+          {heroSrc && (
             <img
-              src={sample.heroImageUrl}
+              src={heroSrc}
               alt={sample.heroAlt}
-              referrerPolicy="no-referrer"
-              onError={() => setHeroImgFailed(true)}
+              onError={() => {
+                const localFallback = getExactDestinationImage(sample.destination);
+                if (localFallback && heroSrc !== localFallback) {
+                  setHeroSrc(localFallback);
+                } else {
+                  setHeroSrc(null);
+                }
+              }}
               className="w-full h-full object-cover"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-transparent" />
           <div className="absolute bottom-6 left-6 right-6 sm:bottom-9 sm:left-10 sm:right-10 text-white space-y-2">
             <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-amber-300">
               {sample.subtitle}
