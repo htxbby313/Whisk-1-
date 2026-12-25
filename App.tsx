@@ -3134,7 +3134,8 @@ const BlogPostDisplay = ({
                       guideTitle: post.title,
                     }),
                   });
-                  if (!response.ok) {
+                  const payload = await response.json().catch(() => null);
+                  if (!response.ok || !payload || payload.ok !== true) {
                     setGuideEmailStatus('error');
                     return;
                   }
@@ -4726,7 +4727,15 @@ export default function App() {
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onPopState = () => setCurrentPath(window.location.pathname);
+    const onPopState = () => {
+      setCurrentPath(window.location.pathname);
+      const guideParam = parseGuideSlugFromLocation(window.location.pathname, window.location.search);
+      if (!guideParam) {
+        setViewingData(null);
+      }
+      const rawItineraryId = new URLSearchParams(window.location.search).get('itineraryId')?.trim() || '';
+      setPendingCheckoutItineraryId(/^[a-zA-Z0-9_-]{1,128}$/.test(rawItineraryId) ? rawItineraryId : '');
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -4734,6 +4743,11 @@ export default function App() {
   const [loading, setLoading] = React.useState(false);
   const [loadingStatus, setLoadingStatus] = React.useState('');
   const [itinerary, setItinerary] = React.useState<TripItinerary | null>(null);
+  const [pendingCheckoutItineraryId, setPendingCheckoutItineraryId] = React.useState<string>(() => {
+    if (typeof window === 'undefined') return '';
+    const raw = new URLSearchParams(window.location.search).get('itineraryId')?.trim() || '';
+    return /^[a-zA-Z0-9_-]{1,128}$/.test(raw) ? raw : '';
+  });
   const [showForm, setShowForm] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<'home' | 'my-trips'>('home');
   const [recentTrips, setRecentTrips] = React.useState<TripItinerary[]>([]);
@@ -5156,18 +5170,33 @@ export default function App() {
     return combined;
   }, [publicGuides, tripDerivedGuides]);
 
-  // Deep-link /guides/<slug> (and legacy ?guide=<slug>) for SEO / shared field guide links
+  // Keep the rendered guide aligned with /guides/<slug> on load, in-app navigation, and Back/Forward.
   React.useEffect(() => {
-    if (typeof window === 'undefined' || viewingData) return;
+    if (typeof window === 'undefined') return;
     const guideParam = parseGuideSlugFromLocation(window.location.pathname, window.location.search);
-    if (!guideParam) return;
+    if (!guideParam) {
+      setViewingData((prev) => (prev ? null : prev));
+      return;
+    }
     const matched = baseArticles.find(
       (g) => g.slug === guideParam || g.id === guideParam
     );
-    if (matched) {
-      setViewingData({ post: matched, itinerary: null });
-    }
-  }, [baseArticles, viewingData, currentPath]);
+    if (!matched) return;
+    setViewingData((prev) => {
+      if (prev && (prev.post.slug === matched.slug || prev.post.id === matched.id)) {
+        return prev;
+      }
+      return { post: matched, itinerary: null };
+    });
+  }, [baseArticles, currentPath]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const raw = new URLSearchParams(window.location.search).get('itineraryId')?.trim() || '';
+    setPendingCheckoutItineraryId(/^[a-zA-Z0-9_-]{1,128}$/.test(raw) ? raw : '');
+  }, [currentPath]);
+
+  const checkoutItineraryId = itinerary?.id || pendingCheckoutItineraryId || null;
 
   React.useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -6118,7 +6147,7 @@ export default function App() {
           user={user}
           membershipTier={membershipTier}
           isAdmin={isAdmin}
-          itineraryId={itinerary?.id || null}
+          itineraryId={checkoutItineraryId}
           onRequireAuth={openAuthModal}
           onOpenLegalDoc={openLegalDoc}
           onOpenFaq={handleOpenFaq}
@@ -6199,7 +6228,7 @@ export default function App() {
           user={user}
           membershipTier={membershipTier}
           isAdmin={isAdmin}
-          itineraryId={itinerary?.id || null}
+          itineraryId={checkoutItineraryId}
           onRequireAuth={openAuthModal}
           onOpenLegalDoc={openLegalDoc}
           onOpenFaq={handleOpenFaq}
@@ -6403,7 +6432,7 @@ export default function App() {
               user={user}
               membershipTier={membershipTier}
               isAdmin={isAdmin}
-              itineraryId={itinerary?.id || null}
+              itineraryId={checkoutItineraryId}
               onRequireAuth={openAuthModal}
               onOpenLegalDoc={openLegalDoc}
               onOpenFaq={handleOpenFaq}
@@ -6548,7 +6577,7 @@ export default function App() {
         user={user}
         membershipTier={membershipTier}
         isAdmin={isAdmin}
-        itineraryId={itinerary?.id || null}
+              itineraryId={checkoutItineraryId}
         onRequireAuth={openAuthModal}
         onOpenLegalDoc={openLegalDoc}
         onOpenFaq={handleOpenFaq}

@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { sendDay1ItineraryEmail, sendGuidePlannerEmail } from '../src/lib/emailService.ts';
+import {
+  buildDay1UnlockUrl,
+  sendDay1ItineraryEmail,
+  sendGuidePlannerEmail,
+} from '../src/lib/emailService.ts';
 
 test('lifecycle emails no-op when outbound email is not configured', async () => {
   const previousResend = process.env.RESEND_API_KEY;
@@ -42,4 +46,16 @@ test('lifecycle emails no-op when outbound email is not configured', async () =>
     if (previousSmtpPass === undefined) delete process.env.SMTP_PASS;
     else process.env.SMTP_PASS = previousSmtpPass;
   }
+});
+
+test('Day 1 unlock links carry a sanitized itineraryId for Single Trip checkout', () => {
+  assert.equal(
+    buildDay1UnlockUrl('https://whisk.travel', 'trip_abc-123'),
+    'https://whisk.travel/pricing?itineraryId=trip_abc-123'
+  );
+  assert.equal(
+    buildDay1UnlockUrl('https://whisk.travel/', 'bad id'),
+    'https://whisk.travel/pricing'
+  );
+  assert.equal(buildDay1UnlockUrl('https://whisk.travel'), 'https://whisk.travel/pricing');
 });

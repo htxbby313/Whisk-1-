@@ -594,6 +594,21 @@ function clipPlainText(value: unknown, maxLen: number): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
+const ITINERARY_ID_RE = /^[a-zA-Z0-9_-]{1,128}$/;
+
+export function sanitizeCheckoutItineraryId(raw?: string | null): string {
+  const id = typeof raw === 'string' ? raw.trim() : '';
+  return ITINERARY_ID_RE.test(id) ? id : '';
+}
+
+export function buildDay1UnlockUrl(appUrl: string, itineraryId?: string | null): string {
+  const base = (appUrl || 'https://whisk.travel').trim().replace(/\/+$/, '') || 'https://whisk.travel';
+  const safeId = sanitizeCheckoutItineraryId(itineraryId);
+  return safeId
+    ? `${base}/pricing?itineraryId=${encodeURIComponent(safeId)}`
+    : `${base}/pricing`;
+}
+
 export function isOutboundEmailConfigured(): boolean {
   return getEmailProviderStatus().activeProvider !== 'none';
 }
@@ -618,7 +633,7 @@ export async function sendDay1ItineraryEmail(params: {
   const tripTitle = clipPlainText(params.tripTitle, 140) || `${city} itinerary`;
   const dayTheme = clipPlainText(params.dayTheme, 140);
   const appUrl = (process.env.APP_URL || 'https://whisk.travel').trim().replace(/\/+$/, '');
-  const unlockUrl = `${appUrl}/pricing`;
+  const unlockUrl = buildDay1UnlockUrl(appUrl, params.itineraryId);
   const stops = (params.stops || [])
     .map((stop) => ({
       time: clipPlainText(stop.time, 40),
