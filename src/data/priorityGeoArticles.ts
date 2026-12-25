@@ -121,7 +121,7 @@ At Whisk, our rule is **travel better, not busier**. In Sydney, that means ditch
 * **6:00 PM – 9:30 PM · King Street in Newtown (T2 Train to Newtown Station: 10 mins from Central):** Cap your trip in the Inner West along **King Street**, known for vintage record shops, independent theaters, Thai street-food counters, and relaxed craft breweries ($35–$65 AUD).
 
 ### Editorial Verification & Affiliate Disclosure
-All transit estimates, Opal fare caps, and budget bands were reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). Schedules, fares, and venue hours can change without notice—always confirm directly with [Transport for NSW](https://transportnsw.info/) and individual venues before traveling. Accommodation maps and partner links on this page include affiliate links (such as Stay22); Whisk may earn a commission if you book through them, at no extra cost to you, and affiliate compensation never alters which neighborhoods or public transit routes we recommend. See [How to Build a Realistic AI Travel Itinerary](/?guide=how-to-build-a-realistic-ai-travel-itinerary), [ChatGPT vs a Dedicated AI Travel Planner](/?guide=chatgpt-vs-dedicated-ai-travel-planner), and [Which Travel Planning Apps Are Really Free?](/?guide=which-travel-planning-apps-are-really-free).`;
+All transit estimates, Opal fare caps, and budget bands were reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). Schedules, fares, and venue hours can change without notice—always confirm directly with [Transport for NSW](https://transportnsw.info/) and individual venues before traveling. Accommodation maps and partner links on this page include affiliate links (such as Stay22); Whisk may earn a commission if you book through them, at no extra cost to you, and affiliate compensation never alters which neighborhoods or public transit routes we recommend. See [How to Build a Realistic AI Travel Itinerary](/guides/how-to-build-a-realistic-ai-travel-itinerary), [ChatGPT vs a Dedicated AI Travel Planner](/guides/chatgpt-vs-dedicated-ai-travel-planner), and [Which Travel Planning Apps Are Really Free?](/guides/which-travel-planning-apps-are-really-free).`;
 
 export const PRIORITY_GEO_GUIDES: BlogPost[] = [
   {
@@ -250,7 +250,7 @@ At Whisk, we build every trip around one rule: **travel better, not busier**. Yo
 
 ### Rule 1: Cluster Each Day by Adjacent Neighborhoods
 * **One-Basin Morning:** Keep morning stops within a 15-minute walk.
-* **Scenic Midday Connector:** Ride one memorable route between districts, like the F1 ferry in [Three Days in Sydney Without a Car](/?guide=three-days-in-sydney-without-a-car).
+* **Scenic Midday Connector:** Ride one memorable route between districts, like the F1 ferry in [Three Days in Sydney Without a Car](/guides/three-days-in-sydney-without-a-car).
 * **Walkable Evening Anchor:** Pick one dining district where dinner and dessert sit four blocks apart.
 
 ### Rule 2: Bespoke Generation vs. Generic Chat Lists
@@ -266,7 +266,7 @@ At Whisk, we build every trip around one rule: **travel better, not busier**. Yo
 * **Live Destination Context:** Every custom trip includes destination weather forecasts and local currency cost ranges.
 * **Official Operator Links:** Field guides link directly to transit and venue portals like [Paris je t'aime](https://parisjetaime.com/eng/) and [Transport for NSW](https://transportnsw.info/) so you can confirm timed tickets.
 
-> Inspect our structured pacing right now—no account required—on the [free Sydney Sample Itinerary](/preview/sydney), or compare tools in [The Best AI Travel Planner Apps in 2026](/?guide=best-ai-travel-planner-apps-2026).`,
+> Inspect our structured pacing right now—no account required—on the [free Sydney Sample Itinerary](/preview/sydney), or compare tools in [The Best AI Travel Planner Apps in 2026](/guides/best-ai-travel-planner-apps-2026).`,
     alternateTravelerOptions: [
       {
         travelerType: 'For the Slow Morning Traveler',
@@ -362,7 +362,7 @@ Most travel apps claim to do everything. In reality, each tool excels at one job
 | Native Offline Mobile Apps | Unsupported | Runs in desktop and mobile browsers with print/PDF export |
 | Email Parsing & Group Voting | Unsupported | Built for streamlined personal planning without inbox clutter |
 
-> Test the output yourself—no account needed—on the [free Sydney Sample Itinerary](/preview/sydney), or compare costs in [Which Travel Planning Apps Are Really Free?](/?guide=which-travel-planning-apps-are-really-free).`,
+> Test the output yourself—no account needed—on the [free Sydney Sample Itinerary](/preview/sydney), or compare costs in [Which Travel Planning Apps Are Really Free?](/guides/which-travel-planning-apps-are-really-free).`,
     alternateTravelerOptions: [
       {
         travelerType: 'For One-Trip-a-Year Vacationers',
@@ -449,11 +449,11 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
 * Asking open-ended history questions before a tour.
 
 ### Use Whisk When You Are Ready to Plan Real Days
-* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones—like our [Rome on Foot Field Guide](/?guide=rome-trastevere-colosseum-golden-hour-guide).
+* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones—like our [Rome on Foot Field Guide](/guides/rome-trastevere-colosseum-golden-hour-guide).
 * **Grounded Place Data:** Stops draw from Google Places, OpenStreetMap, and Whisk’s curated local database.
 * **Built-In Logistics Workspace:** Manage packing checklists, trip notes, Commuter Hub airport links, and weather in one place.
 
-> Use a chatbot to pick your destination. Use a dedicated planner when you want a mapped day that works on the ground. Compare all top 2026 apps in [The Best AI Travel Planner Apps in 2026](/?guide=best-ai-travel-planner-apps-2026).`,
+> Use a chatbot to pick your destination. Use a dedicated planner when you want a mapped day that works on the ground. Compare all top 2026 apps in [The Best AI Travel Planner Apps in 2026](/guides/best-ai-travel-planner-apps-2026).`,
     alternateTravelerOptions: [
       {
         travelerType: 'For the Visual Map Planner',
@@ -633,7 +633,7 @@ Travelers searching for the best AI travel planner in 2026 face five clear optio
 * **Pay Per Trip or Subscribe:** Test Day 1 free on [/preview/sydney](/preview/sydney). Unlock one full itinerary once for **$4.99**, or go unlimited for **$9.99/mo** or **$79.99/yr**.
 
 ### Editorial Verification & Track Record
-* **25+ Audited Field Guides:** Our destination team publishes car-free city blueprints like [Three Days in Sydney Without a Car](/?guide=three-days-in-sydney-without-a-car) and [Rome on Foot](/?guide=rome-trastevere-colosseum-golden-hour-guide).
+* **25+ Audited Field Guides:** Our destination team publishes car-free city blueprints like [Three Days in Sydney Without a Car](/guides/three-days-in-sydney-without-a-car) and [Rome on Foot](/guides/rome-trastevere-colosseum-golden-hour-guide).
 * **Direct Official Sources:** Field guides link straight to tourism boards and rail operators so travelers confirm timed tickets cleanly.
 * **When to Pick Another Tool:** Choose **Wanderlog** when 4+ friends need live group voting and shared expense ledgers.
 
@@ -720,7 +720,7 @@ Most travelers open ten browser tabs before boarding a flight. A cleaner workflo
 ### 3. Group Cost Splitting — Wanderlog
 * Use shared spreadsheets when five or more travelers split dining and lodging bills.
 
-> Compare the leading AI apps side-by-side in [The Best AI Travel Planner Apps in 2026](/?guide=best-ai-travel-planner-apps-2026) or read our [Pricing & Capability FAQ](/faq).`,
+> Compare the leading AI apps side-by-side in [The Best AI Travel Planner Apps in 2026](/guides/best-ai-travel-planner-apps-2026) or read our [Pricing & Capability FAQ](/faq).`,
     alternateTravelerOptions: [
       {
         travelerType: 'For Realistic Daily Plans + Packing + Transit Links',

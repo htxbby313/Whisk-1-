@@ -14,10 +14,17 @@ import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { adminAuth, adminDb } from './src/lib/firebase-admin.ts';
 import { buildStay22AllezUrl, sanitizeStay22Campaign } from './src/utils/stay22.ts';
 import {
+  buildGuidePath,
+  isSafeGuideSlug,
+  normalizeGuideSlug,
+} from './src/utils/guideUrls.ts';
+import {
   checkWhiskTravelDns,
   getEmailProviderStatus,
   isValidRecipientEmail,
   sendAdminTestEmail,
+  sendDay1ItineraryEmail,
+  sendGuidePlannerEmail,
   sendPaymentReceiptEmail,
   sendWelcomeEmail,
   verifyEmailTransport,
@@ -173,6 +180,46 @@ app.use(
 // Trust the single reverse-proxy hop (Cloud Run / preview proxy) so rate limiting
 // resolves real client IPs accurately without allowing header spoofing.
 app.set('trust proxy', 1);
+
+// Permanent redirects from legacy query-parameter and alias guide URLs to /guides/<slug>
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return next();
+  }
+
+  const pathname = (req.path || '/').replace(/\/+$/, '') || '/';
+  const rawGuideQuery = typeof req.query.guide === 'string' ? req.query.guide.trim() : '';
+
+  if (pathname === '/' && rawGuideQuery) {
+    const slug = normalizeGuideSlug(rawGuideQuery);
+    if (isSafeGuideSlug(slug)) {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(req.query)) {
+        if (key === 'guide') continue;
+        if (typeof value === 'string' && value) params.set(key, value);
+      }
+      const qs = params.toString();
+      return res.redirect(301, `${buildGuidePath(slug)}${qs ? `?${qs}` : ''}`);
+    }
+  }
+
+  const aliasMatch = pathname.match(/^\/(?:guides|blog)\/([^/]+)$/i);
+  if (aliasMatch?.[1]) {
+    let rawSlug = aliasMatch[1];
+    try {
+      rawSlug = decodeURIComponent(rawSlug);
+    } catch {
+      // Keep the encoded path segment when decoding fails.
+    }
+    const canonicalSlug = normalizeGuideSlug(rawSlug);
+    const isBlogAlias = pathname.toLowerCase().startsWith('/blog/');
+    if (isSafeGuideSlug(canonicalSlug) && (isBlogAlias || canonicalSlug !== rawSlug)) {
+      return res.redirect(301, buildGuidePath(canonicalSlug));
+    }
+  }
+
+  return next();
+});
 
 // --- Stripe Payments & Subscription Store ---
 type PassportPlanKey = 'Single' | 'Monthly' | 'Annual';
@@ -5369,6 +5416,88 @@ app.post('/api/admin/email/check-dns', apiLimiter, requireAuth, requireAdmin, as
   }
 });
 
+const lifecycleEmailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 12,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many email requests, please try again later.' },
+});
+
+app.post('/api/email/day1-itinerary', lifecycleEmailLimiter, requireAuth, async (req: AuthRequest, res) => {
+  try {
+    const email = req.user?.email;
+    if (!email || !isValidRecipientEmail(email)) {
+      return res.status(400).json({ error: 'A verified account email is required to send this itinerary.' });
+    }
+
+    const destination = typeof req.body?.destination === 'string' ? req.body.destination.trim().slice(0, 120) : '';
+    if (!destination) {
+      return res.status(400).json({ error: 'Destination is required.' });
+    }
+
+    const stops = Array.isArray(req.body?.stops)
+      ? req.body.stops
+          .filter((stop: unknown) => stop && typeof stop === 'object')
+          .slice(0, 8)
+          .map((stop: { time?: unknown; location?: unknown }) => ({
+            time: typeof stop.time === 'string' ? stop.time : '',
+            location: typeof stop.location === 'string' ? stop.location : '',
+          }))
+      : [];
+
+    const result = await sendDay1ItineraryEmail({
+      to: email,
+      displayName: typeof req.user?.name === 'string' ? req.user.name : null,
+      destination,
+      tripTitle: typeof req.body?.tripTitle === 'string' ? req.body.tripTitle : undefined,
+      itineraryId: typeof req.body?.itineraryId === 'string' ? req.body.itineraryId.slice(0, 128) : undefined,
+      dayTheme: typeof req.body?.dayTheme === 'string' ? req.body.dayTheme : undefined,
+      stops,
+      unlocked: Boolean(req.body?.unlocked),
+    });
+
+    return res.json({
+      ok: Boolean(result.ok || result.skipped),
+      skipped: Boolean(result.skipped),
+    });
+  } catch (err: any) {
+    console.warn('Non-fatal Day 1 itinerary email warning:', err?.message || err);
+    return res.json({ ok: true, skipped: true });
+  }
+});
+
+app.post('/api/email/guide-planner', lifecycleEmailLimiter, async (req, res) => {
+  try {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+    const destination = typeof req.body?.destination === 'string' ? req.body.destination.trim().slice(0, 120) : '';
+    const guideSlug = typeof req.body?.guideSlug === 'string' ? normalizeGuideSlug(req.body.guideSlug) : '';
+    const guideTitle = typeof req.body?.guideTitle === 'string' ? req.body.guideTitle.trim().slice(0, 160) : '';
+
+    if (!isValidRecipientEmail(email)) {
+      return res.status(400).json({ error: 'Enter a valid email address.' });
+    }
+    if (!destination || !guideSlug || !isSafeGuideSlug(guideSlug)) {
+      return res.status(400).json({ error: 'A destination field guide is required.' });
+    }
+
+    const result = await sendGuidePlannerEmail({
+      to: email,
+      destination,
+      guideSlug,
+      guideTitle,
+    });
+
+    return res.json({
+      ok: Boolean(result.ok || result.skipped),
+      skipped: Boolean(result.skipped),
+    });
+  } catch (err: any) {
+    console.warn('Non-fatal guide planner email warning:', err?.message || err);
+    return res.json({ ok: true, skipped: true });
+  }
+});
+
 app.post('/api/admin/email/test', apiLimiter, requireAuth, requireAdmin, async (req: AuthRequest, res) => {
   try {
     const to = typeof req.body?.to === 'string' ? req.body.to.trim() : '';
@@ -6367,7 +6496,7 @@ At Whisk, we build every trip around one rule: **travel better, not busier**. Yo
 
 ### Rule 1: Cluster Each Day by Adjacent Neighborhoods
 * **One-Basin Morning:** Keep morning stops within a 15-minute walk.
-* **Scenic Midday Connector:** Ride one memorable route between districts, like the F1 ferry in [Three Days in Sydney Without a Car](/?guide=three-days-in-sydney-without-a-car).
+* **Scenic Midday Connector:** Ride one memorable route between districts, like the F1 ferry in [Three Days in Sydney Without a Car](/guides/three-days-in-sydney-without-a-car).
 * **Walkable Evening Anchor:** Pick one dining district where dinner and dessert sit four blocks apart.
 
 ### Rule 2: Bespoke Generation vs. Generic Chat Lists
@@ -6501,7 +6630,7 @@ Travelers searching for the best AI travel planner in 2026 face five clear optio
 * **Pay Per Trip or Subscribe:** Test Day 1 free on [/preview/sydney](/preview/sydney). Unlock one full itinerary once for **$4.99**, or go unlimited for **$9.99/mo** or **$79.99/yr**.
 
 ### Editorial Verification & Track Record
-* **25+ Audited Field Guides:** Our destination team publishes car-free city blueprints like [Three Days in Sydney Without a Car](/?guide=three-days-in-sydney-without-a-car) and [Rome on Foot](/?guide=rome-trastevere-colosseum-golden-hour-guide).
+* **25+ Audited Field Guides:** Our destination team publishes car-free city blueprints like [Three Days in Sydney Without a Car](/guides/three-days-in-sydney-without-a-car) and [Rome on Foot](/guides/rome-trastevere-colosseum-golden-hour-guide).
 * **Direct Official Sources:** Field guides link straight to tourism boards and rail operators so travelers confirm timed tickets cleanly.
 * **When to Pick Another Tool:** Choose **Wanderlog** when 4+ friends need live group voting and shared expense ledgers.`,
     faqs: [
@@ -6579,7 +6708,7 @@ Most travelers open ten browser tabs before boarding a flight. A cleaner workflo
       },
     ],
     officialLinks: [
-      { label: 'Best AI Travel Planner Apps in 2026', url: 'https://whisk.travel/?guide=best-ai-travel-planner-apps-2026' },
+      { label: 'Best AI Travel Planner Apps in 2026', url: 'https://whisk.travel/guides/best-ai-travel-planner-apps-2026' },
       { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
     ],
   },
@@ -6617,7 +6746,7 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
 * Asking open-ended history questions before a tour.
 
 ### Use Whisk When You Are Ready to Plan Real Days
-* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones—like our [Rome on Foot Field Guide](/?guide=rome-trastevere-colosseum-golden-hour-guide).
+* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones—like our [Rome on Foot Field Guide](/guides/rome-trastevere-colosseum-golden-hour-guide).
 * **Grounded Place Data:** Stops draw from Google Places, OpenStreetMap, and Whisk’s curated local database.
 * **Built-In Logistics Workspace:** Manage packing checklists, trip notes, Commuter Hub airport links, and weather in one place.`,
     faqs: [
@@ -6638,7 +6767,7 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
       },
     ],
     officialLinks: [
-      { label: 'Three Days in Sydney Without a Car', url: 'https://whisk.travel/?guide=three-days-in-sydney-without-a-car' },
+      { label: 'Three Days in Sydney Without a Car', url: 'https://whisk.travel/guides/three-days-in-sydney-without-a-car' },
       { label: 'Whisk Terms of Service', url: 'https://whisk.travel/legal/terms' },
     ],
   },
@@ -6894,11 +7023,16 @@ async function getPublishedGuidesMeta(): Promise<GuideMetaEntry[]> {
   }
   const items: GuideMetaEntry[] = [];
   try {
-    const snap = await adminDb
-      .collection('publishedGuides')
-      .where('isPublished', '==', true)
-      .limit(100)
-      .get();
+    const snap = await Promise.race([
+      adminDb
+        .collection('publishedGuides')
+        .where('isPublished', '==', true)
+        .limit(100)
+        .get(),
+      new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('Published guides lookup timed out')), 2500);
+      }),
+    ]);
     snap.forEach((docSnap) => {
       const data = docSnap.data() || {};
       const slug = typeof data.slug === 'string' && data.slug.trim() ? data.slug.trim() : docSnap.id;
@@ -7074,8 +7208,17 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     ? renderSsrMarkdownBody(entry.content)
     : { html: `<section id="overview"><p>${escapeHtmlAttr(entry.description)}</p></section>`, tocItems: [] };
 
+  const cityName = (entry.destination || 'your destination').split(',')[0]?.trim() || 'your destination';
+  const plannerHref = `/?destination=${encodeURIComponent(entry.destination || cityName)}`;
+  const hotelSearchUrl = buildStay22AllezUrl({
+    category: 'accommodation',
+    address: entry.destination || cityName,
+    campaign: ['whisk', 'ssr_guide_hotels', sanitizeStay22Campaign(entry.slug || cityName)],
+  });
+
   const tocLinks: Array<{ id: string; label: string }> = [
     { id: 'key-takeaways', label: 'Key Takeaways' },
+    { id: 'plan-this-trip', label: `Plan ${cityName}` },
     ...renderedBody.tocItems,
   ];
   if (entry.officialLinks && entry.officialLinks.length > 0) {
@@ -7123,6 +7266,12 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
   </header>
   ${tocHtml}
   ${takeawaysHtml}
+  <section id="plan-this-trip" aria-label="Build a custom itinerary">
+    <h2>Build your custom ${escapeHtmlAttr(cityName)} itinerary free</h2>
+    <p>Turn this field guide into a private day-by-day plan around your dates, budget, and pace. Day 1 is free on a Whisk account. Unlock every remaining day of one trip for $4.99 once, or save $40/yr with Annual Passport.</p>
+    <p><a href="${escapeHtmlAttr(plannerHref)}">Build your custom ${escapeHtmlAttr(cityName)} itinerary free →</a></p>
+    <p><a href="${escapeHtmlAttr(hotelSearchUrl)}" rel="sponsored noopener noreferrer">Find hotels near this ${escapeHtmlAttr(cityName)} route</a> — partner hotel links may earn Whisk a commission at no extra cost to you.</p>
+  </section>
   ${renderedBody.html}
   ${officialLinksHtml}
   ${faqsHtml}
@@ -7130,8 +7279,8 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Stops are grounded across Google Places, OpenStreetMap, and curated destination research; confirm final timed tickets and live schedules on linked official portals. Partner links (such as Stay22) may earn a commission at no cost to you. Report updates to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
     <nav aria-label="Whisk Resources and Legal Policies">
       <a href="/preview/sydney">Free Sydney Sample</a> ·
-      <a href="/?guide=best-ai-travel-planner-apps-2026">Best AI Travel Planners (2026)</a> ·
-      <a href="/?guide=three-days-in-sydney-without-a-car">Sydney Without a Car</a> ·
+      <a href="/guides/best-ai-travel-planner-apps-2026">Best AI Travel Planners (2026)</a> ·
+      <a href="/guides/three-days-in-sydney-without-a-car">Sydney Without a Car</a> ·
       <a href="/faq">Pricing &amp; Capability FAQ</a> ·
       <a href="/legal/privacy">Privacy Policy</a> ·
       <a href="/legal/refunds">Refund Policy</a> ·
@@ -7143,10 +7292,11 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
   const schemaGraph: Record<string, unknown>[] = [
     {
       '@context': 'https://schema.org',
-      '@type': 'TravelGuide',
+      '@type': 'Article',
       headline,
       description: entry.description,
       url: canonicalUrl,
+      mainEntityOfPage: canonicalUrl,
       datePublished: verifiedAt,
       dateModified: verifiedAt,
       author: {
@@ -7158,11 +7308,37 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
         '@type': 'Organization',
         name: 'Whisk',
         url: PRODUCTION_DOMAIN,
+        logo: {
+          '@type': 'ImageObject',
+          url: `${PRODUCTION_DOMAIN}/img/whisk-travel-logo.png`,
+        },
       },
       about: {
         '@type': 'Place',
         name: entry.destination,
       },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'TravelGuide',
+      headline,
+      description: entry.description,
+      url: canonicalUrl,
+      datePublished: verifiedAt,
+      dateModified: verifiedAt,
+      about: {
+        '@type': 'Place',
+        name: entry.destination,
+      },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Whisk', item: `${PRODUCTION_DOMAIN}/` },
+        { '@type': 'ListItem', position: 2, name: 'Field Guides', item: `${PRODUCTION_DOMAIN}/blog` },
+        { '@type': 'ListItem', position: 3, name: headline, item: canonicalUrl },
+      ],
     },
   ];
 
@@ -7307,7 +7483,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       .filter((entry) => researchSlugSet.has(entry.slug))
       .map(
         (entry) =>
-          `<li><a href="/?guide=${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
+          `<li><a href="/guides/${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
             entry.headline || entry.title
           )}</strong></a> — ${escapeHtmlAttr(entry.description)}</li>`
       )
@@ -7316,7 +7492,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       .filter((entry) => !researchSlugSet.has(entry.slug))
       .map(
         (entry) =>
-          `<li><a href="/?guide=${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
+          `<li><a href="/guides/${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
             entry.headline || entry.title
           )}</strong></a> (${escapeHtmlAttr(entry.destination)}) — ${escapeHtmlAttr(entry.description)}</li>`
       )
@@ -7575,15 +7751,31 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       canonicalUrl,
       ogType: 'website',
       ssrBodyHtml: pricingSsrHtml,
+      jsonLdScript: JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: 'Whisk',
+        url: PRODUCTION_DOMAIN,
+        applicationCategory: 'TravelApplication',
+        operatingSystem: 'All',
+        offers: [
+          { '@type': 'Offer', name: 'Free Sample & Day 1 Preview', price: '0', priceCurrency: 'USD' },
+          { '@type': 'Offer', name: 'Single Trip Unlock', price: '4.99', priceCurrency: 'USD' },
+          { '@type': 'Offer', name: 'Monthly Passport', price: '9.99', priceCurrency: 'USD' },
+          { '@type': 'Offer', name: 'Annual Passport', price: '79.99', priceCurrency: 'USD' },
+        ],
+      }),
     };
   }
 
-  // 3. Field guide query deep-links (/?guide=<slug>)
-  const rawGuideParam = typeof req.query.guide === 'string' ? req.query.guide.trim() : '';
-  const guideParam =
-    rawGuideParam === 'rome' || rawGuideParam === 'rome-field-guide'
-      ? 'rome-trastevere-colosseum-golden-hour-guide'
-      : rawGuideParam;
+  // 3. Field guide path URLs (/guides/<slug>) with legacy query fallback handled by 301s
+  const pathGuideMatch = pathname.match(/^\/guides\/([^/]+)$/i);
+  const rawGuideParam = pathGuideMatch?.[1]
+    ? pathGuideMatch[1]
+    : typeof req.query.guide === 'string'
+    ? req.query.guide.trim()
+    : '';
+  const guideParam = normalizeGuideSlug(rawGuideParam);
   if (guideParam) {
     const known = KNOWN_GUIDE_META[guideParam];
     const firestoreGuides = await getPublishedGuidesMeta();
@@ -7591,7 +7783,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     const entry = matched ? { ...known, ...matched, content: matched.content || known?.content, faqs: matched.faqs || known?.faqs, officialLinks: known?.officialLinks } : known;
 
     if (entry) {
-      const canonicalUrl = `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(entry.slug)}`;
+      const canonicalUrl = `${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(entry.slug)}`;
       const { ssrBodyHtml, jsonLdScript } = buildCrawlableGuideSsr(entry, canonicalUrl);
       return {
         title: entry.title,
@@ -7607,7 +7799,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       .replace(/^guide_[a-z0-9_]+$/i, 'Destination')
       .replace(/-/g, ' ')
       .replace(/\b\w/g, (ch) => ch.toUpperCase());
-    const canonicalUrl = `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(guideParam)}`;
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(guideParam)}`;
     return {
       title: `${readable} | Whisk`,
       description: `Explore neighborhoods, dining ideas, and local walks with Whisk.`,
@@ -7631,7 +7823,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     .filter((entry): entry is GuideMetaEntry => Boolean(entry))
     .map(
       (entry) =>
-        `<li><a href="/?guide=${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
+        `<li><a href="/guides/${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
           entry.headline || entry.title
         )}</strong></a> — ${escapeHtmlAttr(entry.description)}</li>`
     )
@@ -7806,7 +7998,7 @@ app.get('/llms.txt', async (_req, res) => {
     .filter((entry): entry is GuideMetaEntry => Boolean(entry))
     .map(
       (entry) =>
-        `- [${entry.headline || entry.title}](${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(entry.slug)}): ${entry.description}`
+        `- [${entry.headline || entry.title}](${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(entry.slug)}): ${entry.description}`
     )
     .join('\n');
 
@@ -7855,7 +8047,7 @@ app.get('/llms-full.txt', async (_req, res) => {
   const sections = Object.values(KNOWN_GUIDE_META)
     .filter((entry, idx, arr) => arr.findIndex((e) => e.slug === entry.slug) === idx)
     .map((entry) => {
-      const url = `${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(entry.slug)}`;
+      const url = `${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(entry.slug)}`;
       const heading = entry.headline || entry.title;
       const summary = entry.geoSummary || entry.description;
       const details = entry.content ? `\n\n${entry.content}` : '';
@@ -7887,11 +8079,15 @@ ${sections}
 
 app.get('/sitemap.xml', async (_req, res) => {
   const slugSet = new Set<string>(generatedGuideSlugs);
-  const firestoreGuides = await getPublishedGuidesMeta();
-  for (const g of firestoreGuides) {
-    if (g.slug && !g.slug.startsWith('guide_')) {
-      slugSet.add(g.slug);
+  try {
+    const firestoreGuides = await getPublishedGuidesMeta();
+    for (const g of firestoreGuides) {
+      if (g.slug && !g.slug.startsWith('guide_')) {
+        slugSet.add(g.slug);
+      }
     }
+  } catch {
+    // Known editorial slugs still publish when Firestore is unavailable.
   }
 
   const urls = [
@@ -7903,9 +8099,12 @@ app.get('/sitemap.xml', async (_req, res) => {
     ...PUBLIC_LEGAL_DOCS.map(
       (docEntry) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}${docEntry.publicPath}`)}</loc></url>`
     ),
-    ...Array.from(slugSet).map(
-      (slug) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}/?guide=${encodeURIComponent(slug)}`)}</loc></url>`
-    ),
+    ...Array.from(slugSet)
+      .map((slug) => normalizeGuideSlug(slug))
+      .filter((slug, idx, arr) => slug && isSafeGuideSlug(slug) && arr.indexOf(slug) === idx)
+      .map(
+        (slug) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}${buildGuidePath(slug)}`)}</loc></url>`
+      ),
   ].join('\n');
 
   res
@@ -7995,6 +8194,10 @@ async function startServer() {
     ensureStarterBetaPromoCodes().catch(() => {});
   });
 }
+
+process.on('unhandledRejection', (reason) => {
+  console.warn('Non-fatal unhandledRejection:', reason);
+});
 
 startServer().catch((err) => {
   console.error('Server startup failed:', err);

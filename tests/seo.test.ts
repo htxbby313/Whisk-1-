@@ -54,6 +54,12 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
   const serverSource = fs.readFileSync(path.join(WORKSPACE_ROOT, 'server.ts'), 'utf8');
   assert.match(serverSource, /app\.get\(['"]\/sitemap\.xml['"]/);
   assert.match(serverSource, /app\.get\(['"]\/robots\.txt['"]/);
+  assert.match(serverSource, /res\.redirect\(301/);
+  assert.match(serverSource, /\/guides\//);
+  assert.doesNotMatch(
+    serverSource,
+    /sitemap\.xml[\s\S]{0,1200}\/\?guide=/
+  );
 
   for (const legalPath of expectedLegalPaths) {
     const docId = legalPath.replace('/legal/', '');
@@ -102,22 +108,17 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     ];
     for (const slug of priorityGuideSlugs) {
       assert.equal(
-        locs.some((loc) => {
-          try {
-            const parsed = new URL(loc);
-            return (
-              parsed.origin === EXPECTED_ORIGIN &&
-              parsed.pathname === '/' &&
-              parsed.searchParams.get('guide') === slug
-            );
-          } catch {
-            return false;
-          }
-        }),
+        locs.some((loc) => isExactWhiskUrl(loc, `/guides/${slug}`)),
         true,
         `sitemap.xml must include priority GEO guide slug: ${slug}`
       );
     }
+
+    assert.equal(
+      locs.some((loc) => loc.includes('?guide=')),
+      false,
+      'sitemap.xml must not list query-parameter guide URLs'
+    );
 
     const robotsRes = await fetch(new URL('/robots.txt', liveBaseUrl));
     assert.equal(robotsRes.status, 200);
@@ -133,9 +134,29 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(robotsTxt, /User-agent:\s*OAI-SearchBot/i);
     assert.match(robotsTxt, /User-agent:\s*ClaudeBot/i);
 
+    const legacySydneyRedirect = await fetch(
+      new URL('/?guide=three-days-in-sydney-without-a-car', liveBaseUrl),
+      { redirect: 'manual' }
+    );
+    assert.equal(legacySydneyRedirect.status, 301);
+    assert.equal(
+      new URL(legacySydneyRedirect.headers.get('location') || '', liveBaseUrl).pathname,
+      '/guides/three-days-in-sydney-without-a-car'
+    );
+
+    const aliasSydneyRedirect = await fetch(
+      new URL('/guides/sydney-australia-field-guide', liveBaseUrl),
+      { redirect: 'manual' }
+    );
+    assert.equal(aliasSydneyRedirect.status, 301);
+    assert.equal(
+      new URL(aliasSydneyRedirect.headers.get('location') || '', liveBaseUrl).pathname,
+      '/guides/three-days-in-sydney-without-a-car'
+    );
+
     // Verify both Sydney guide slugs and /preview/sydney deliver substantive crawlable SSR <article> HTML
     for (const sydneyPath of [
-      '/?guide=three-days-in-sydney-without-a-car',
+      '/guides/three-days-in-sydney-without-a-car',
       '/?guide=sydney-australia-field-guide',
     ]) {
       const sydneyRes = await fetch(new URL(sydneyPath, liveBaseUrl));
@@ -146,6 +167,9 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
       assert.match(sydneyHtml, /2026-12-06/);
       assert.match(sydneyHtml, /transportnsw\.info/i);
       assert.match(sydneyHtml, /privacy@whisk\.travel/i);
+      assert.match(sydneyHtml, /rel="canonical"[^>]+href="https:\/\/whisk\.travel\/guides\/three-days-in-sydney-without-a-car"/i);
+      assert.match(sydneyHtml, /Build your custom Sydney itinerary free/i);
+      assert.match(sydneyHtml, /stay22\.com/i);
     }
 
     // Verify new 2026 AI Travel Planner comparison guides deliver substantive crawlable SSR HTML
@@ -153,7 +177,7 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
       'best-ai-travel-planner-apps-2026',
       'best-apps-to-plan-a-trip-2026',
     ]) {
-      const cmpRes = await fetch(new URL(`/?guide=${comparisonSlug}`, liveBaseUrl));
+      const cmpRes = await fetch(new URL(`/guides/${comparisonSlug}`, liveBaseUrl));
       assert.equal(cmpRes.status, 200);
       const cmpHtml = await cmpRes.text();
       assert.match(cmpHtml, /<article[^>]*data-ssr-guide=/i);
@@ -163,6 +187,7 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
       assert.match(cmpHtml, /Commuter Hub/i);
       assert.match(cmpHtml, /Whisk\.com/i);
       assert.match(cmpHtml, /2026-12-16/);
+      assert.match(cmpHtml, /"@type":"Article"/);
     }
 
     const previewRes = await fetch(new URL('/preview/sydney', liveBaseUrl));
@@ -170,6 +195,8 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     const previewHtml = await previewRes.text();
     assert.match(previewHtml, /<article[^>]*data-ssr-guide="preview-sydney"/i);
     assert.match(previewHtml, /2026-12-06/);
+    assert.match(previewHtml, /\$4\.99/);
+    assert.match(previewHtml, /\$79\.99/);
 
     assert.equal(
       locs.some((loc) => isExactWhiskUrl(loc, '/blog')),
@@ -221,6 +248,8 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(llmsTxt, /https:\/\/whisk\.travel\/preview\/sydney/);
     assert.match(llmsTxt, /Whisk\.com/i);
     assert.match(llmsTxt, /best-ai-travel-planner-apps-2026/);
+    assert.match(llmsTxt, /https:\/\/whisk\.travel\/guides\/best-ai-travel-planner-apps-2026/);
+    assert.doesNotMatch(llmsTxt, /\?guide=/);
 
     const llmsFullRes = await fetch(new URL('/llms-full.txt', liveBaseUrl));
     assert.equal(llmsFullRes.status, 200);

@@ -419,6 +419,7 @@ const PLANS: Array<{
     billingDisclosure: 'One-time payment. No subscription.',
     ctaLabel: 'Unlock this trip — $4.99 once',
     accent: 'saffron-gradient',
+    savingsNote: 'Best for one trip · No subscription',
     icon: <MapPin className="w-5 h-5" />,
     features: [
       'Unlock every day of one itinerary. No subscription.',
@@ -496,6 +497,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
   const [showPromoEntry, setShowPromoEntry] = React.useState(false);
   const [redeemingPromo, setRedeemingPromo] = React.useState(false);
   const [promoError, setPromoError] = React.useState<string | null>(null);
+  const pendingCheckoutPlanRef = React.useRef<PassportPlan | null>(null);
 
   React.useEffect(() => {
     let active = true;
@@ -578,6 +580,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
     setCompletedEmbedded(null);
 
     if (!user) {
+      pendingCheckoutPlanRef.current = planKey;
       onRequireAuth();
       return;
     }
@@ -619,6 +622,13 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
 
     await launchHostedCheckout(planKey);
   };
+
+  React.useEffect(() => {
+    if (!user || !pendingCheckoutPlanRef.current) return;
+    const planKey = pendingCheckoutPlanRef.current;
+    pendingCheckoutPlanRef.current = null;
+    void handleCheckout(planKey);
+  }, [user]);
 
   const handleEmbeddedComplete = React.useCallback(async () => {
     if (!embeddedSession) return;
@@ -745,7 +755,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
             </h2>
             <p className="text-slate-600 text-sm sm:text-base font-medium leading-relaxed">
               {promptReason ||
-                'Start free, then upgrade whenever you want full multi-day itineraries, vetted local stays, dining picks, and Commuter Hub links.'}
+                'Day 1 is free. Unlock this trip for $4.99 once, or save $40/yr with Annual Passport at $79.99/year.'}
             </p>
           </div>
 
@@ -1061,7 +1071,13 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
               return (
                 <div
                   key={plan.key}
-                  className="rounded-3xl p-6 sm:p-7 flex flex-col border transition-all bg-slate-50/90 border-slate-200/90"
+                  className={`rounded-3xl p-6 sm:p-7 flex flex-col border transition-all ${
+                    plan.key === 'Single'
+                      ? 'bg-amber-50/80 border-amber-300 shadow-md'
+                      : plan.key === 'Annual'
+                      ? 'bg-emerald-50/70 border-emerald-200'
+                      : 'bg-slate-50/90 border-slate-200/90'
+                  }`}
                 >
                   <div className="flex items-center justify-between mb-5">
                     <div className={`${plan.accent} text-white p-3 rounded-2xl shadow-md`}>
@@ -1117,9 +1133,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                         ? 'Active Plan'
                         : submittingPlan === plan.key
                         ? 'Loading Checkout...'
-                        : user
-                        ? plan.ctaLabel
-                        : `Sign In to Choose ${plan.name}`}
+                        : plan.ctaLabel}
                     </span>
                   </button>
                 </div>
