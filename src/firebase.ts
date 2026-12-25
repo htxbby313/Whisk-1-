@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, OAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import {
+  all as allCrashlyticsBreadcrumbs,
   breadcrumbs,
   flush as flushCrashlytics,
   getCrashlytics,
@@ -31,7 +32,7 @@ export const auth = getAuth(app);
 export const crashlyticsOptions: CrashlyticsOptions = {
   appVersion: '1.0.0',
   captureUnhandledErrors: true,
-  features: [breadcrumbs()],
+  features: [breadcrumbs({ capture: allCrashlyticsBreadcrumbs() })],
   customAttributes: {
     app_name: 'whisk',
     platform: 'web',

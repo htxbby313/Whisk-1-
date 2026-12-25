@@ -107,6 +107,11 @@ import {
   isValidStay22Coords,
   sanitizeStay22Campaign,
 } from './src/utils/stay22';
+import {
+  buildGuidePath,
+  parseGuideSlugFromHref,
+  parseGuideSlugFromLocation,
+} from './src/utils/guideUrls';
 import { StoryExporterModal } from './src/components/StoryExporterModal';
 import { AuthModal } from './src/components/AuthModal';
 import { LegalModal } from './src/components/LegalModal';
@@ -1581,7 +1586,7 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
     }
   };
 
-  const guideHref = `/?guide=${encodeURIComponent(post.slug || post.id)}`;
+  const guideHref = `/guides/${encodeURIComponent(post.slug || post.id)}`;
   const cleanSummary = cleanGuideSummaryText(
     post.metaDescription,
     post.destination,
@@ -2079,17 +2084,19 @@ const ActionSidebar = ({
                 Unlock Full Trip
               </h3>
               <p className="text-xs text-slate-500">
-                {recommendations.length} booking links & all days
+                Day 1 is free · {recommendations.length} booking links unlock with the full trip
               </p>
             </div>
           </div>
-
+          <p className="text-xs text-slate-600 font-medium leading-relaxed">
+            Unlock this itinerary for <strong>$4.99 once</strong>, or save <strong>$40/yr</strong> with Annual Passport.
+          </p>
           <button
             type="button"
             onClick={onOpenPassport}
-            className="w-full vibrant-gradient text-white py-3 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer"
+            className="w-full vibrant-gradient text-white py-3 rounded-xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer"
           >
-            <Crown className="w-4 h-4" /> Unlock Passport
+            <Crown className="w-4 h-4" /> Unlock this trip — $4.99
           </button>
         </div>
       )}
@@ -2416,7 +2423,9 @@ function isSafeGuideHref(href: string): boolean {
   if (
     trimmed.startsWith('/preview/') ||
     trimmed === '/preview' ||
+    trimmed.startsWith('/guides/') ||
     trimmed.startsWith('/?guide=') ||
+    trimmed.startsWith('/?destination=') ||
     trimmed.startsWith('/legal/') ||
     trimmed === '/faq' ||
     trimmed === '/blog' ||
@@ -2528,6 +2537,8 @@ const BlogPostDisplay = ({
   const [galleryPhotos, setGalleryPhotos] = React.useState<Array<{ url: string; caption: string }>>([]);
   const [lightboxIndex, setLightboxIndex] = React.useState<number | null>(null);
   const [openFaqIndex, setOpenFaqIndex] = React.useState<number>(0);
+  const [guideEmail, setGuideEmail] = React.useState('');
+  const [guideEmailStatus, setGuideEmailStatus] = React.useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
 
   React.useEffect(() => {
     const initialCover = resolveVerifiedPostImage(post);
@@ -2614,7 +2625,7 @@ const BlogPostDisplay = ({
   const readMinutes = Math.max(2, Math.ceil(wordCount / 180));
   const destinationCity = post.destination.split(',')[0].trim();
   const canonicalGuideSlug = post.slug || post.id || encodeURIComponent(post.destination);
-  const shareUrl = `https://whisk.travel/?guide=${encodeURIComponent(canonicalGuideSlug)}`;
+  const shareUrl = `https://whisk.travel/guides/${encodeURIComponent(canonicalGuideSlug)}`;
   const cleanMetaSummary = cleanGuideSummaryText(
     post.metaDescription,
     post.destination,
@@ -2638,18 +2649,12 @@ const BlogPostDisplay = ({
 
   const handleInlineLinkClick = React.useCallback(
     (href: string, e: React.MouseEvent<HTMLAnchorElement>) => {
-      if (href.startsWith('/?guide=')) {
-        const rawSlug = decodeURIComponent(href.slice('/?guide='.length).trim());
-        const normalizedSlug =
-          rawSlug === 'sydney-australia-field-guide'
-            ? 'three-days-in-sydney-without-a-car'
-            : rawSlug;
+      const linkedGuideSlug = parseGuideSlugFromHref(href);
+      if (linkedGuideSlug) {
         const targetPost = allPosts.find(
           (p) =>
-            p.slug === rawSlug ||
-            p.id === rawSlug ||
-            p.slug === normalizedSlug ||
-            p.id === normalizedSlug
+            p.slug === linkedGuideSlug ||
+            p.id === linkedGuideSlug
         );
         if (targetPost && onSelectPost) {
           e.preventDefault();
@@ -3099,17 +3104,91 @@ const BlogPostDisplay = ({
                   Ready for {destinationCity}?
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 font-medium">
-                  Build a tailored day-by-day plan around your dates, home airport, and pace.
+                  Day 1 is free. Unlock every remaining day of one trip for $4.99 once, or save $40/yr with Annual Passport.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => onPlanDestination(post.destination)}
-                className="vibrant-gradient text-white py-3 px-5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer whitespace-nowrap shrink-0"
+                className="vibrant-gradient text-white py-3 px-5 rounded-2xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Plane className="w-4 h-4" /> Plan This Trip
+                Build your custom {destinationCity} itinerary free →
               </button>
             </div>
+
+            <form
+              className="rounded-3xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const email = guideEmail.trim();
+                if (!email) return;
+                setGuideEmailStatus('sending');
+                try {
+                  const response = await fetch('/api/email/guide-planner', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      email,
+                      destination: post.destination,
+                      guideSlug: post.slug || post.id,
+                      guideTitle: post.title,
+                    }),
+                  });
+                  if (!response.ok) {
+                    setGuideEmailStatus('error');
+                    return;
+                  }
+                  setGuideEmailStatus('sent');
+                } catch {
+                  setGuideEmailStatus('error');
+                }
+              }}
+            >
+              <h3 className="text-base font-black text-[var(--whisk-navy)] tracking-tight">
+                Email me this {destinationCity} guide
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-600 font-medium">
+                Optional. We will send this field guide plus a free planner link. No newsletter signup required.
+              </p>
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <input
+                  type="email"
+                  required
+                  value={guideEmail}
+                  onChange={(e) => {
+                    setGuideEmail(e.target.value);
+                    if (guideEmailStatus !== 'idle') setGuideEmailStatus('idle');
+                  }}
+                  placeholder="you@email.com"
+                  className="flex-1 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium text-[var(--whisk-navy)] outline-none focus:border-[var(--whisk-navy)]"
+                />
+                <button
+                  type="submit"
+                  disabled={guideEmailStatus === 'sending'}
+                  className="px-5 py-3 rounded-2xl bg-[var(--whisk-navy)] text-white text-xs font-bold tracking-wide cursor-pointer disabled:opacity-60"
+                >
+                  {guideEmailStatus === 'sending' ? 'Sending…' : 'Send guide'}
+                </button>
+              </div>
+              {guideEmailStatus === 'sent' && (
+                <p className="text-xs font-semibold text-emerald-700">
+                  If email delivery is configured, the guide is on its way. You can also{' '}
+                  <button
+                    type="button"
+                    onClick={() => onPlanDestination(post.destination)}
+                    className="underline cursor-pointer"
+                  >
+                    build your custom {destinationCity} itinerary free
+                  </button>
+                  .
+                </p>
+              )}
+              {guideEmailStatus === 'error' && (
+                <p className="text-xs font-semibold text-rose-700">
+                  We could not send that email right now. You can still build the itinerary on Whisk.
+                </p>
+              )}
+            </form>
 
             {/* Collapsible Q&A Accordion */}
             {post.faqs && post.faqs.length > 0 && (
@@ -3298,18 +3377,17 @@ const BlogPostDisplay = ({
               </h3>
               <p className="text-sm text-slate-600 leading-relaxed font-medium">
                 {isAuthenticated
-                  ? 'Get a private day-by-day itinerary built around your dates, home airport, budget, and pace.'
-                  : 'Preview a complete example day before signing up—no account or card needed.'}
+                  ? 'Get a private day-by-day itinerary built around your dates, home airport, budget, and pace. Day 1 is free.'
+                  : 'Create a free account to generate Day 1, or preview a complete sample day first—no card needed.'}
               </p>
-              {isAuthenticated || !onOpenSamplePreview ? (
-                <button
-                  type="button"
-                  onClick={() => onPlanDestination(post.destination)}
-                  className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
-                >
-                  Plan {destinationCity} <ArrowRight className="w-4 h-4" />
-                </button>
-              ) : (
+              <button
+                type="button"
+                onClick={() => onPlanDestination(post.destination)}
+                className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
+              >
+                Build your custom {destinationCity} itinerary free →
+              </button>
+              {!isAuthenticated && onOpenSamplePreview && (
                 <a
                   href="/preview/sydney"
                   onClick={(e) => {
@@ -3318,9 +3396,9 @@ const BlogPostDisplay = ({
                       onOpenSamplePreview(post.destination);
                     }
                   }}
-                  className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer no-underline"
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[var(--whisk-navy)] font-bold text-xs tracking-wide cursor-pointer no-underline"
                 >
-                  See a sample itinerary <ArrowRight className="w-4 h-4" />
+                  See a free sample itinerary
                 </a>
               )}
             </div>
@@ -3423,7 +3501,6 @@ const WhiskPassportModal = ({
           promptReason={promptReason}
           compact
           onRequireAuth={() => {
-            onClose();
             onRequireAuth();
           }}
           onOpenLegalDoc={onOpenLegalDoc}
@@ -4758,6 +4835,7 @@ export default function App() {
       !window.location.search.includes('guide=') &&
       !window.location.pathname.startsWith('/preview') &&
       !window.location.pathname.startsWith('/blog') &&
+      !window.location.pathname.startsWith('/guides/') &&
       !window.location.pathname.startsWith('/faq')
     ) {
       window.history.replaceState(null, '', `/legal/${docId}`);
@@ -4778,6 +4856,11 @@ export default function App() {
   const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
   const isFaqRoute = /^\/faqs?\/?$/i.test(currentPath);
+  const isPricingRoute = /^\/(?:pricing|passport)\/?$/i.test(currentPath);
+  const guideSlugFromRoute =
+    typeof window !== 'undefined'
+      ? parseGuideSlugFromLocation(currentPath, window.location.search)
+      : parseGuideSlugFromLocation(currentPath);
 
   React.useEffect(() => {
     if (user && !needsLegalConsent && pendingPlannerAfterAuth) {
@@ -5073,29 +5156,26 @@ export default function App() {
     return combined;
   }, [publicGuides, tripDerivedGuides]);
 
-  // Deep-link ?guide=<slug> for direct SEO / shared field guide links
+  // Deep-link /guides/<slug> (and legacy ?guide=<slug>) for SEO / shared field guide links
   React.useEffect(() => {
     if (typeof window === 'undefined' || viewingData) return;
-    const params = new URLSearchParams(window.location.search);
-    const guideParam = params.get('guide');
+    const guideParam = parseGuideSlugFromLocation(window.location.pathname, window.location.search);
     if (!guideParam) return;
-    const normalizedParam =
-      guideParam === 'sydney-australia-field-guide'
-        ? 'three-days-in-sydney-without-a-car'
-        : guideParam === 'rome' || guideParam === 'rome-field-guide'
-        ? 'rome-trastevere-colosseum-golden-hour-guide'
-        : guideParam;
     const matched = baseArticles.find(
-      (g) =>
-        g.slug === guideParam ||
-        g.id === guideParam ||
-        g.slug === normalizedParam ||
-        g.id === normalizedParam
+      (g) => g.slug === guideParam || g.id === guideParam
     );
     if (matched) {
       setViewingData({ post: matched, itinerary: null });
     }
-  }, [baseArticles, viewingData]);
+  }, [baseArticles, viewingData, currentPath]);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const destinationParam = new URLSearchParams(window.location.search).get('destination')?.trim();
+    if (destinationParam) {
+      setPlannerPrefillDestination(destinationParam);
+    }
+  }, []);
 
   // Dynamic <head> metadata + canonical URL + JSON-LD structured data updater
   React.useEffect(() => {
@@ -5155,12 +5235,12 @@ export default function App() {
       return;
     }
 
-    // 3. Field guide view (/?guide=<slug>)
+    // 3. Field guide view (/guides/<slug>)
     if (viewingData?.post) {
       const p = viewingData.post;
       const guideTitle = p.seoTitle || `${p.title} | Whisk`;
       const guideDesc = cleanGuideSummaryText(p.metaDescription, p.destination, p.geoSummary);
-      const guideUrl = `${CANONICAL_ORIGIN}/?guide=${encodeURIComponent(p.slug || p.id)}`;
+      const guideUrl = `${CANONICAL_ORIGIN}/guides/${encodeURIComponent(p.slug || p.id)}`;
 
       document.title = guideTitle;
       setMetaTag('meta[name="description"]', guideDesc);
@@ -5176,9 +5256,11 @@ export default function App() {
         const schemaGraph: Record<string, unknown>[] = [
           {
             '@context': 'https://schema.org',
-            '@type': 'TravelGuide',
+            '@type': 'Article',
             headline: p.title,
             description: guideDesc,
+            url: guideUrl,
+            mainEntityOfPage: guideUrl,
             image: p.imageUrl,
             datePublished: p.createdAt,
             author: { '@type': 'Organization', name: 'Coleman & Co. Holdings LLC' },
@@ -5196,6 +5278,15 @@ export default function App() {
                   }
                 : {}),
             },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Whisk', item: `${CANONICAL_ORIGIN}/` },
+              { '@type': 'ListItem', position: 2, name: 'Field Guides', item: `${CANONICAL_ORIGIN}/blog` },
+              { '@type': 'ListItem', position: 3, name: p.title, item: guideUrl },
+            ],
           },
         ];
         if (p.faqs && p.faqs.length > 0) {
@@ -5283,6 +5374,41 @@ export default function App() {
       return;
     }
 
+    // 3.7. Dedicated pricing route (/pricing, /passport)
+    if (isPricingRoute) {
+      const pricingTitle = 'Whisk Passport & Single Trip Pricing ($0 Free Sample to $79.99/yr) | Whisk';
+      const pricingDesc =
+        'Try Whisk free with the Sydney sample and Day 1 custom previews, unlock one trip forever for $4.99, or upgrade to Monthly ($9.99/mo) or Annual Passport ($79.99/yr, save $40/yr).';
+      const pricingUrl = `${CANONICAL_ORIGIN}/pricing`;
+
+      document.title = pricingTitle;
+      setMetaTag('meta[name="description"]', pricingDesc);
+      setMetaTag('meta[property="og:type"]', 'website');
+      setMetaTag('meta[property="og:title"]', pricingTitle);
+      setMetaTag('meta[property="og:description"]', pricingDesc);
+      setMetaTag('meta[property="og:url"]', pricingUrl);
+      setMetaTag('meta[name="twitter:title"]', pricingTitle);
+      setMetaTag('meta[name="twitter:description"]', pricingDesc);
+      if (canonicalEl) canonicalEl.setAttribute('href', pricingUrl);
+      if (jsonLdEl) {
+        jsonLdEl.textContent = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'SoftwareApplication',
+          name: 'Whisk',
+          url: CANONICAL_ORIGIN,
+          applicationCategory: 'TravelApplication',
+          operatingSystem: 'All',
+          offers: [
+            { '@type': 'Offer', name: 'Free Sample & Day 1 Preview', price: '0', priceCurrency: 'USD' },
+            { '@type': 'Offer', name: 'Single Trip Unlock', price: '4.99', priceCurrency: 'USD' },
+            { '@type': 'Offer', name: 'Monthly Passport', price: '9.99', priceCurrency: 'USD' },
+            { '@type': 'Offer', name: 'Annual Passport', price: '79.99', priceCurrency: 'USD' },
+          ],
+        });
+      }
+      return;
+    }
+
     // 4. Home default
     const defaultTitle = 'Whisk — Personalized Travel Itineraries & Local Guides';
     const defaultDesc =
@@ -5307,7 +5433,7 @@ export default function App() {
         description: defaultDesc,
       });
     }
-  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isBlogRoute, isFaqRoute]);
+  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isBlogRoute, isFaqRoute, isPricingRoute]);
 
   React.useEffect(() => {
     if (baseArticles.length > 0 && shuffledArticles.length === 0) {
@@ -5372,8 +5498,8 @@ export default function App() {
     const hasSubscription = membershipTier === 'Explorer' || membershipTier === 'Cartographer';
     const isFreeFirstTrip = recentTrips.length === 0;
     if (!hasSubscription && !isFreeFirstTrip && !singleTripUnlockedCredit) {
-      setPassportPromptReason(
-        'Your first trip preview was free! Activate Whisk Passport ($4.99 single trip, $9.99/mo, or $79.99/yr) to generate and unlock more itineraries.'
+            setPassportPromptReason(
+        'Your first trip preview was free. Unlock one more itinerary for $4.99 once, or save $40/yr with Annual Passport ($79.99/yr).'
       );
       setIsMembershipModalOpen(true);
       return;
@@ -5431,6 +5557,32 @@ export default function App() {
       await persistTrip(finalItinerary);
       setLoading(false);
 
+      if (user.email) {
+        void user.getIdToken().then((idToken) => {
+          const dayOne = finalItinerary.days[0];
+          return fetch('/api/email/day1-itinerary', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({
+              destination: finalItinerary.destination,
+              tripTitle: finalItinerary.title,
+              itineraryId: finalItinerary.id,
+              dayTheme: dayOne?.theme,
+              unlocked: Boolean(finalItinerary.unlocked),
+              stops: (dayOne?.activities || []).slice(0, 8).map((activity) => ({
+                time: activity.time,
+                location: activity.location,
+              })),
+            }),
+          });
+        }).catch(() => {
+          // Lifecycle email is best-effort and must never block itinerary delivery.
+        });
+      }
+
       // If the public toggle is enabled, publish an edited public-safe Field Guide directly into the homepage post rotation
       if (params.publishPublicGuide !== false) {
         (async () => {
@@ -5481,8 +5633,7 @@ export default function App() {
     setViewingData({ post, itinerary: null });
     if (typeof window !== 'undefined') {
       const guideKey = post.slug || post.id;
-      window.history.replaceState(null, '', `/?guide=${encodeURIComponent(guideKey)}`);
-      setCurrentPath('/');
+      navigateTo(buildGuidePath(guideKey));
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -5511,8 +5662,12 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (typeof window !== 'undefined' && window.location.search.includes('guide=')) {
-      window.history.replaceState(null, '', window.location.pathname);
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.search.includes('guide=') ||
+        Boolean(parseGuideSlugFromLocation(window.location.pathname, window.location.search)))
+    ) {
+      navigateTo('/');
     }
   };
 
@@ -5525,7 +5680,9 @@ export default function App() {
       isPreviewRoute ||
       isBlogRoute ||
       isFaqRoute ||
-      (typeof window !== 'undefined' && window.location.search.includes('guide='))
+      (typeof window !== 'undefined' &&
+        (window.location.search.includes('guide=') ||
+          Boolean(parseGuideSlugFromLocation(window.location.pathname, window.location.search))))
     ) {
       navigateTo('/');
     }
@@ -5815,6 +5972,14 @@ export default function App() {
           onSelectDoc={openLegalDoc}
           onClose={closeLegalDoc}
         />
+      </div>
+    );
+  }
+
+  if (guideSlugFromRoute && !viewingData && !publicGuidesLoaded) {
+    return (
+      <div className="min-h-screen whisk-ombre-bg flex items-center justify-center px-6">
+        <p className="text-sm font-bold text-[var(--whisk-navy)]">Loading field guide…</p>
       </div>
     );
   }

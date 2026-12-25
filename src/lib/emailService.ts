@@ -45,7 +45,7 @@ export const WHISK_EMAIL_ALIASES: Record<
 export interface EmailDeliveryLogEntry {
   id: string;
   timestamp: string;
-  template: 'welcome' | 'receipt' | 'test';
+  template: 'welcome' | 'receipt' | 'test' | 'day1' | 'guide';
   from: string;
   toMasked: string;
   subject: string;
@@ -305,7 +305,7 @@ async function dispatchEmail(params: {
   subject: string;
   html: string;
   text: string;
-  template: 'welcome' | 'receipt' | 'test';
+  template: 'welcome' | 'receipt' | 'test' | 'day1' | 'guide';
   dedupeKey?: string;
 }): Promise<{ ok: boolean; skipped?: boolean; provider?: 'resend' | 'smtp'; messageId?: string; error?: string }> {
   const recipient = params.to.trim();
@@ -330,6 +330,7 @@ async function dispatchEmail(params: {
   if (!resendApiKey && !transporter) {
     return {
       ok: false,
+      skipped: true,
       error:
         'Outgoing email provider is not configured yet. Add RESEND_API_KEY or SMTP credentials in Settings → Secrets.',
     };
@@ -585,6 +586,135 @@ export async function sendPaymentReceiptEmail(params: {
     text,
     template: params.isTest ? 'test' : 'receipt',
     dedupeKey: !params.isTest && params.sessionId ? `receipt:${params.sessionId}` : undefined,
+  });
+}
+
+function clipPlainText(value: unknown, maxLen: number): string {
+  if (typeof value !== 'string') return '';
+  return value.replace(/\s+/g, ' ').trim().slice(0, maxLen);
+}
+
+export function isOutboundEmailConfigured(): boolean {
+  return getEmailProviderStatus().activeProvider !== 'none';
+}
+
+export async function sendDay1ItineraryEmail(params: {
+  to: string;
+  displayName?: string | null;
+  destination: string;
+  tripTitle?: string;
+  itineraryId?: string;
+  dayTheme?: string;
+  stops?: Array<{ time?: string; location?: string }>;
+  unlocked?: boolean;
+}) {
+  if (!isOutboundEmailConfigured()) {
+    return { ok: true, skipped: true as const };
+  }
+
+  const firstName = (params.displayName || '').trim().split(/\s+/)[0] || 'Traveler';
+  const destination = clipPlainText(params.destination, 120) || 'your destination';
+  const city = destination.split(',')[0]?.trim() || destination;
+  const tripTitle = clipPlainText(params.tripTitle, 140) || `${city} itinerary`;
+  const dayTheme = clipPlainText(params.dayTheme, 140);
+  const appUrl = (process.env.APP_URL || 'https://whisk.travel').trim().replace(/\/+$/, '');
+  const unlockUrl = `${appUrl}/pricing`;
+  const stops = (params.stops || [])
+    .map((stop) => ({
+      time: clipPlainText(stop.time, 40),
+      location: clipPlainText(stop.location, 80),
+    }))
+    .filter((stop) => stop.location)
+    .slice(0, 8);
+
+  const stopsHtml =
+    stops.length > 0
+      ? `<ul style="margin:0 0 14px;padding-left:18px;">${stops
+          .map(
+            (stop) =>
+              `<li style="margin:0 0 6px;">${stop.time ? `<strong>${escapeHtml(stop.time)}</strong> · ` : ''}${escapeHtml(stop.location)}</li>`
+          )
+          .join('')}</ul>`
+      : `<p style="margin:0 0 14px;">Your Day 1 route for <strong>${escapeHtml(city)}</strong> is ready in Whisk.</p>`;
+
+  const unlockCopy = params.unlocked
+    ? `<p style="margin:0;">Every day of this itinerary is already unlocked on your account.</p>`
+    : `<p style="margin:0 0 14px;">Day 1 is yours to keep. Unlock every remaining day of this trip for <strong>$4.99 once</strong> (no subscription), or save <strong>$40/yr</strong> with Annual Passport at $79.99/year.</p>`;
+
+  const html = wrapEditorialEmailLayout({
+    eyebrow: 'Your Day 1 itinerary',
+    heading: `${city} Day 1 is ready, ${firstName}.`,
+    bodyHtml: `
+      <p style="margin:0 0 14px;">Hi ${escapeHtml(firstName)},</p>
+      <p style="margin:0 0 14px;"><strong>${escapeHtml(tripTitle)}</strong>${dayTheme ? ` · ${escapeHtml(dayTheme)}` : ''}</p>
+      ${stopsHtml}
+      ${unlockCopy}
+      <p style="margin:0;">Partner hotel maps on Whisk may earn a commission if you book, at no extra cost to you.</p>
+    `,
+    ctaLabel: params.unlocked ? 'Open your itinerary' : 'Unlock this trip — $4.99 once',
+    ctaUrl: params.unlocked ? appUrl : unlockUrl,
+  });
+
+  const stopsText = stops.map((stop) => `- ${stop.time ? `${stop.time} · ` : ''}${stop.location}`).join('\n');
+  const text = `Hi ${firstName},\n\nYour Day 1 itinerary for ${city} is ready.\n${tripTitle}${dayTheme ? ` · ${dayTheme}` : ''}\n\n${stopsText}\n\n${
+    params.unlocked
+      ? `Open Whisk: ${appUrl}`
+      : `Unlock every remaining day for $4.99 once, or save $40/yr with Annual Passport: ${unlockUrl}`
+  }\n\n— The Whisk Team`;
+
+  return dispatchEmail({
+    to: params.to,
+    fromAlias: 'hello',
+    replyTo: WHISK_EMAIL_ALIASES.support.address,
+    subject: `Your ${city} Day 1 itinerary is ready`,
+    html,
+    text,
+    template: 'day1',
+    dedupeKey: params.itineraryId ? `day1:${params.itineraryId}` : undefined,
+  });
+}
+
+export async function sendGuidePlannerEmail(params: {
+  to: string;
+  destination: string;
+  guideSlug: string;
+  guideTitle?: string;
+}) {
+  if (!isOutboundEmailConfigured()) {
+    return { ok: true, skipped: true as const };
+  }
+
+  const destination = clipPlainText(params.destination, 120) || 'your destination';
+  const city = destination.split(',')[0]?.trim() || destination;
+  const slug = clipPlainText(params.guideSlug, 160);
+  const title = clipPlainText(params.guideTitle, 160) || `${city} field guide`;
+  const appUrl = (process.env.APP_URL || 'https://whisk.travel').trim().replace(/\/+$/, '');
+  const guideUrl = `${appUrl}/guides/${encodeURIComponent(slug)}`;
+  const plannerUrl = `${appUrl}/?destination=${encodeURIComponent(destination)}`;
+
+  const html = wrapEditorialEmailLayout({
+    eyebrow: 'Field guide + planner',
+    heading: `Build your custom ${city} itinerary free.`,
+    bodyHtml: `
+      <p style="margin:0 0 14px;">Here is the Whisk guide you asked for: <a href="${escapeHtml(guideUrl)}" style="color:#0F172A;font-weight:700;">${escapeHtml(title)}</a>.</p>
+      <p style="margin:0 0 14px;">When you are ready, generate a private day-by-day ${escapeHtml(city)} itinerary around your dates, budget, and pace. Day 1 is free on a Whisk account.</p>
+      <p style="margin:0;">You received this because you asked Whisk to email this guide. Reply to support@whisk.travel if you want it removed.</p>
+    `,
+    ctaLabel: `Build your custom ${city} itinerary free`,
+    ctaUrl: plannerUrl,
+  });
+
+  const text = `Here is the Whisk guide you asked for: ${title}\n${guideUrl}\n\nBuild your custom ${city} itinerary free: ${plannerUrl}\nDay 1 is free on a Whisk account.\n\n— The Whisk Team`;
+
+  return dispatchEmail({
+    to: params.to,
+    fromAlias: 'hello',
+    replyTo: WHISK_EMAIL_ALIASES.support.address,
+    subject: `Your ${city} field guide + free itinerary starter`,
+    html,
+    text,
+    template: 'guide',
+    dedupeKey: `guide-capture:${params.to.trim().toLowerCase()}:${slug}`,
   });
 }
 

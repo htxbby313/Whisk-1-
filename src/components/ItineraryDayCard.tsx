@@ -658,14 +658,14 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
               Unlock Day {day.dayNumber}
             </h4>
             <p className="text-xs text-slate-600 font-medium mb-4">
-              Unlock every day and booking link with Whisk Passport.
+              Day 1 stays free. Unlock every remaining day of this trip for $4.99 once, or save $40/yr with Annual Passport.
             </p>
             <button
               type="button"
               onClick={onUnlock}
-              className="w-full vibrant-gradient text-white py-2.5 px-4 rounded-xl font-bold text-xs uppercase tracking-wider cursor-pointer"
+              className="w-full vibrant-gradient text-white py-2.5 px-4 rounded-xl font-bold text-xs tracking-wide cursor-pointer"
             >
-              Unlock Full Trip
+              Unlock this trip — $4.99
             </button>
           </div>
         </div>

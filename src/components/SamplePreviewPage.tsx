@@ -406,6 +406,9 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   Annual Passport — $79.99/year, renews automatically until canceled.
                 </p>
+                <p className="text-xs font-semibold text-emerald-700">
+                  Save $40/yr vs. monthly ($119.88/yr).
+                </p>
                 <p className="text-xs text-slate-500">
                   Canceling stops future renewals.
                 </p>
