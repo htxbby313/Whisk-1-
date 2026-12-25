@@ -21,6 +21,8 @@ import { LegalDocId } from '../legal/catalog';
 import { buildStay22AllezUrl, sanitizeStay22Campaign } from '../utils/stay22';
 import { getVerificationDisplay } from '../utils/verificationLabels';
 import { Stay22HotelMap } from './Stay22HotelMap';
+import { TripEssentials } from './TripEssentials';
+import { RelatedGuides } from './RelatedGuides';
 
 interface SamplePreviewPageProps {
   sample: SampleItineraryData;
@@ -291,6 +293,10 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
             }))}
           />
 
+          <TripEssentials destination={sample.destination} />
+
+          <RelatedGuides currentSlug="three-days-in-sydney-without-a-car" />
+
           {/* Remaining Days + First Auth Boundary */}
           <section
             aria-labelledby="remaining-days-heading"
@@ -430,7 +436,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
             </div>
 
             <p className="text-xs text-slate-500 leading-relaxed">
-              <strong className="text-slate-700">Scope &amp; Affiliate Disclosure:</strong> This free sample displays a fixed Day 1 Sydney route and Days 2–3 outline (last checked December 6, 2026); it is not personalized to your travel dates until you generate a trip. Whisk is not a licensed travel agent. Outbound Stay22 hotel map and partner links may earn an affiliate commission at no extra cost to you without affecting which neighborhoods or public transit routes are recommended.
+              <strong className="text-slate-700">Scope &amp; Affiliate Disclosure:</strong> This free sample displays a fixed Day 1 Sydney route and Days 2–3 outline (last checked December 6, 2026); it is not personalized to your travel dates until you generate a trip. Whisk is not a licensed travel agent. Outbound Stay22 hotel map and partner links may earn an affiliate commission at no extra cost to you without affecting which neighborhoods or public transit routes are recommended. Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
             </p>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500">

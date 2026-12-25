@@ -52,6 +52,10 @@ import serengetiImg from '../assets/images/serengeti_safari_sunset_1795582008492
 import serengetiImg640 from '../assets/images/serengeti_safari_sunset_1795582008492_640.webp';
 import lofotenImg from '../assets/images/lofoten_norway_cabins_1795582008972_1200.webp';
 import lofotenImg640 from '../assets/images/lofoten_norway_cabins_1795582008972_640.webp';
+import queenstownImg from '../assets/images/queenstown_lake_wakatipu_1200.webp';
+import queenstownImg640 from '../assets/images/queenstown_lake_wakatipu_640.webp';
+import goaImg from '../assets/images/goa_mandrem_beach_1200.webp';
+import goaImg640 from '../assets/images/goa_mandrem_beach_640.webp';
 
 const WEBP_640_BY_1200: Record<string, string> = {
   [parisImg]: parisImg640,
@@ -80,6 +84,8 @@ const WEBP_640_BY_1200: Record<string, string> = {
   [havanaImg]: havanaImg640,
   [serengetiImg]: serengetiImg640,
   [lofotenImg]: lofotenImg640,
+  [queenstownImg]: queenstownImg640,
+  [goaImg]: goaImg640,
 };
 
 /**
@@ -336,6 +342,24 @@ export const LANDMARK_POLAROIDS: PolaroidLandmark[] = [
     visualTags: ['snow-peak', 'water-reflection', 'waterfront-boats', 'night-dusk'],
     similarTo: ['Banff, Canada', 'Kirkjufell, Iceland', 'Swiss Alps, Zermatt', 'Venice, Italy'],
   },
+  {
+    name: 'Queenstown, New Zealand',
+    region: 'Lake Wakatipu · Alps',
+    url: queenstownImg,
+    accentColor: '#00B4FF',
+    fallbackGradient: 'from-[#00B4FF] to-[#00E676]',
+    visualTags: ['green-mountains', 'blue-water-day', 'coastal-bay'],
+    similarTo: ['Banff, Canada', 'Zermatt, Switzerland', 'Kirkjufell, Iceland'],
+  },
+  {
+    name: 'Goa, India',
+    region: 'Mandrem Beach · Coast',
+    url: goaImg,
+    accentColor: '#FFCC00',
+    fallbackGradient: 'from-[#FFCC00] to-[#00B4FF]',
+    visualTags: ['coastal-bay', 'blue-water-day', 'bright-blue-sky'],
+    similarTo: ['Bali, Indonesia', 'Amalfi Coast, Italy', 'Cape Town, South Africa'],
+  },
 ];
 
 // Strict city/landmark-specific keys ONLY — never broad country keys that could assign
@@ -394,6 +418,13 @@ export const DESTINATION_IMAGE_BY_KEY: Record<string, string[]> = {
   havana: [havanaImg],
   serengeti: [serengetiImg],
   lofoten: [lofotenImg],
+  queenstown: [queenstownImg],
+  wakatipu: [queenstownImg],
+  centralotago: [queenstownImg],
+  arrowtown: [queenstownImg],
+  goa: [goaImg],
+  fontainhas: [goaImg],
+  mandrem: [goaImg],
 };
 
 export const LOCAL_TRAVEL_IMAGE_POOL = [
@@ -423,6 +454,8 @@ export const LOCAL_TRAVEL_IMAGE_POOL = [
   havanaImg,
   serengetiImg,
   lofotenImg,
+  queenstownImg,
+  goaImg,
 ];
 
 const LOCAL_TRAVEL_IMAGE_SET = new Set<string>(LOCAL_TRAVEL_IMAGE_POOL);

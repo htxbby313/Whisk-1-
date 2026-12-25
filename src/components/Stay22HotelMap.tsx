@@ -227,7 +227,7 @@ export const Stay22HotelMap: React.FC<Stay22HotelMapProps> = ({
       {/* Honest Affiliate Disclosure Footer */}
       <div className="px-4 sm:px-6 py-2.5 bg-slate-50/90 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
         <span>
-          Partner hotel map &amp; links — Whisk may earn a commission if you book, at no extra cost to you.
+          Partner hotel map &amp; links — Whisk may earn a commission if you book, at no extra cost to you. Bookings are subject to the local laws and regulations of the destination.
         </span>
         {hasCoords && (
           <span className="text-slate-400 tabular-nums whitespace-nowrap">
