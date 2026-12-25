@@ -56,6 +56,7 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
   assert.match(serverSource, /app\.get\(['"]\/robots\.txt['"]/);
   assert.match(serverSource, /res\.redirect\(301/);
   assert.match(serverSource, /\/guides\//);
+  assert.match(serverSource, /\/destinations/);
   assert.doesNotMatch(
     serverSource,
     /sitemap\.xml[\s\S]{0,1200}\/\?guide=/
@@ -170,6 +171,9 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
       assert.match(sydneyHtml, /rel="canonical"[^>]+href="https:\/\/whisk\.travel\/guides\/three-days-in-sydney-without-a-car"/i);
       assert.match(sydneyHtml, /Build your custom Sydney itinerary free/i);
       assert.match(sydneyHtml, /stay22\.com/i);
+      assert.match(sydneyHtml, /More Car-Free City Guides/i);
+      assert.match(sydneyHtml, /\/guides\/rome-trastevere-colosseum-golden-hour-guide/);
+      assert.match(sydneyHtml, /\/destinations/);
     }
 
     // Verify new 2026 AI Travel Planner comparison guides deliver substantive crawlable SSR HTML
@@ -197,12 +201,28 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(previewHtml, /2026-12-06/);
     assert.match(previewHtml, /\$4\.99/);
     assert.match(previewHtml, /\$79\.99/);
+    assert.match(previewHtml, /Trip Essentials for Sydney/i);
+    assert.match(previewHtml, /\/destinations/);
 
     assert.equal(
       locs.some((loc) => isExactWhiskUrl(loc, '/blog')),
       true,
       'sitemap.xml must include exact https://whisk.travel/blog URL'
     );
+    assert.equal(
+      locs.some((loc) => isExactWhiskUrl(loc, '/destinations')),
+      true,
+      'sitemap.xml must include exact https://whisk.travel/destinations URL'
+    );
+
+    const destinationsRes = await fetch(new URL('/destinations', liveBaseUrl));
+    assert.equal(destinationsRes.status, 200);
+    const destinationsHtml = await destinationsRes.text();
+    assert.match(destinationsHtml, /<main[^>]*data-ssr-destinations="whisk-destinations"/i);
+    assert.match(destinationsHtml, /rel="canonical"[^>]+href="https:\/\/whisk\.travel\/destinations"/i);
+    assert.match(destinationsHtml, /\/guides\/three-days-in-sydney-without-a-car/);
+    assert.match(destinationsHtml, /\/preview\/sydney/);
+    assert.match(destinationsHtml, /destination=Sydney/);
 
     const blogRes = await fetch(new URL('/blog', liveBaseUrl));
     assert.equal(blogRes.status, 200);
@@ -249,6 +269,7 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(llmsTxt, /Whisk\.com/i);
     assert.match(llmsTxt, /best-ai-travel-planner-apps-2026/);
     assert.match(llmsTxt, /https:\/\/whisk\.travel\/guides\/best-ai-travel-planner-apps-2026/);
+    assert.match(llmsTxt, /https:\/\/whisk\.travel\/destinations/);
     assert.doesNotMatch(llmsTxt, /\?guide=/);
 
     const llmsFullRes = await fetch(new URL('/llms-full.txt', liveBaseUrl));

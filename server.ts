@@ -19,6 +19,18 @@ import {
   normalizeGuideSlug,
 } from './src/utils/guideUrls.ts';
 import {
+  DESTINATION_GUIDES,
+  buildPlannerHref,
+  getDestinationGuideBySlug,
+  getRelatedDestinationGuides,
+  listDestinationRegions,
+} from './src/data/destinationCatalog.ts';
+import {
+  buildTripEssentialsPartners,
+  readTripEssentialsConfigFromEnv,
+  renderTripEssentialsSsrHtml,
+} from './src/utils/tripEssentials.ts';
+import {
   checkWhiskTravelDns,
   getEmailProviderStatus,
   isValidRecipientEmail,
@@ -1147,6 +1159,13 @@ async function generateContentWithResilience(options: {
 // Health Check
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
+});
+
+app.get('/api/public/trip-essentials', (req, res) => {
+  const rawDestination = typeof req.query.destination === 'string' ? req.query.destination : '';
+  const destination = rawDestination.replace(/[<>]/g, '').trim().slice(0, 120) || 'your destination';
+  const partners = buildTripEssentialsPartners(destination, readTripEssentialsConfigFromEnv());
+  res.json({ destination, partners });
 });
 
 // Nearest Major Airport lookup from browser geolocation coordinates
@@ -7209,18 +7228,35 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     : { html: `<section id="overview"><p>${escapeHtmlAttr(entry.description)}</p></section>`, tocItems: [] };
 
   const cityName = (entry.destination || 'your destination').split(',')[0]?.trim() || 'your destination';
-  const plannerHref = `/?destination=${encodeURIComponent(entry.destination || cityName)}`;
+  const plannerHref = buildPlannerHref(entry.destination || cityName);
   const hotelSearchUrl = buildStay22AllezUrl({
     category: 'accommodation',
     address: entry.destination || cityName,
     campaign: ['whisk', 'ssr_guide_hotels', sanitizeStay22Campaign(entry.slug || cityName)],
   });
+  const relatedGuides = getRelatedDestinationGuides(entry.slug, 6);
+  const relatedGuidesHtml =
+    relatedGuides.length > 0
+      ? `<section id="related-guides" aria-label="More Car-Free City Guides"><h2>More Car-Free City Guides</h2><ul>${relatedGuides
+          .map(
+            (guide) =>
+              `<li><a href="/guides/${encodeURIComponent(guide.slug)}"><strong>${escapeHtmlAttr(
+                guide.title
+              )}</strong></a> (${escapeHtmlAttr(guide.destination)}) — ${escapeHtmlAttr(guide.description)}</li>`
+          )
+          .join('')}</ul><p><a href="/destinations">Browse all destination guides</a></p></section>`
+      : '';
+  const tripEssentialsHtml = renderTripEssentialsSsrHtml(entry.destination || cityName);
 
   const tocLinks: Array<{ id: string; label: string }> = [
     { id: 'key-takeaways', label: 'Key Takeaways' },
     { id: 'plan-this-trip', label: `Plan ${cityName}` },
     ...renderedBody.tocItems,
   ];
+  if (relatedGuides.length > 0) {
+    tocLinks.push({ id: 'related-guides', label: 'More Car-Free City Guides' });
+  }
+  tocLinks.push({ id: 'trip-essentials', label: 'Trip Essentials' });
   if (entry.officialLinks && entry.officialLinks.length > 0) {
     tocLinks.push({ id: 'official-sources', label: 'Official Sources' });
   }
@@ -7270,14 +7306,18 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     <h2>Build your custom ${escapeHtmlAttr(cityName)} itinerary free</h2>
     <p>Turn this field guide into a private day-by-day plan around your dates, budget, and pace. Day 1 is free on a Whisk account. Unlock every remaining day of one trip for $4.99 once, or save $40/yr with Annual Passport.</p>
     <p><a href="${escapeHtmlAttr(plannerHref)}">Build your custom ${escapeHtmlAttr(cityName)} itinerary free →</a></p>
+    <p><a href="/preview/sydney">See the free Sydney sample itinerary</a> · <a href="/destinations">Browse all destination guides</a></p>
     <p><a href="${escapeHtmlAttr(hotelSearchUrl)}" rel="sponsored noopener noreferrer">Find hotels near this ${escapeHtmlAttr(cityName)} route</a> — partner hotel links may earn Whisk a commission at no extra cost to you.</p>
   </section>
   ${renderedBody.html}
   ${officialLinksHtml}
   ${faqsHtml}
+  ${relatedGuidesHtml}
+  ${tripEssentialsHtml}
   <footer>
     <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Stops are grounded across Google Places, OpenStreetMap, and curated destination research; confirm final timed tickets and live schedules on linked official portals. Partner links (such as Stay22) may earn a commission at no cost to you. Report updates to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
     <nav aria-label="Whisk Resources and Legal Policies">
+      <a href="/destinations">Destination Guides</a> ·
       <a href="/preview/sydney">Free Sydney Sample</a> ·
       <a href="/guides/best-ai-travel-planner-apps-2026">Best AI Travel Planners (2026)</a> ·
       <a href="/guides/three-days-in-sydney-without-a-car">Sydney Without a Car</a> ·
@@ -7431,6 +7471,13 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       <li><strong>Annual Passport:</strong> $79.99/year (save $40/yr vs. monthly), renews automatically until canceled. Canceling stops future renewals.</li>
     </ul>
   </section>
+  <section id="plan-this-trip" aria-label="Build a custom itinerary">
+    <h2>Build your custom Sydney itinerary free</h2>
+    <p>Turn this sample into a private day-by-day plan around your dates, budget, and pace.</p>
+    <p><a href="${escapeHtmlAttr(buildPlannerHref('Sydney, Australia'))}">Build your custom Sydney itinerary free →</a></p>
+    <p><a href="/guides/three-days-in-sydney-without-a-car">Read the full Sydney field guide</a> · <a href="/destinations">Browse all destination guides</a></p>
+  </section>
+  ${renderTripEssentialsSsrHtml('Sydney, Australia')}
 </article>`;
     const previewJsonLd = JSON.stringify({
       '@context': 'https://schema.org',
@@ -7636,6 +7683,73 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     };
   }
 
+  // 2.55. Programmatic destination index (/destinations)
+  if (/^\/destinations$/i.test(pathname)) {
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/destinations`;
+    const destinationsTitle = 'Destination Field Guides — Car-Free City Blueprints | Whisk';
+    const destinationsDesc =
+      'Browse Whisk destination field guides for Sydney, Rome, Paris, Tokyo, and more. Open a car-free city guide, preview the free Sydney sample, or start a custom itinerary.';
+    const regionSections = listDestinationRegions()
+      .map((region) => {
+        const items = DESTINATION_GUIDES.filter((guide) => guide.region === region)
+          .map(
+            (guide) =>
+              `<li><a href="/guides/${encodeURIComponent(guide.slug)}"><strong>${escapeHtmlAttr(
+                guide.title
+              )}</strong></a> (${escapeHtmlAttr(guide.destination)}) — ${escapeHtmlAttr(
+                guide.description
+              )} · <a href="${escapeHtmlAttr(buildPlannerHref(guide.destination))}">Plan ${escapeHtmlAttr(
+                guide.city
+              )} free</a></li>`
+          )
+          .join('\n');
+        return `<section aria-label="${escapeHtmlAttr(region)} destination guides"><h2>${escapeHtmlAttr(
+          region
+        )}</h2><ul>${items}</ul></section>`;
+      })
+      .join('\n');
+    const destinationsSsrHtml = `<main data-ssr-destinations="whisk-destinations" class="max-w-5xl mx-auto px-6 py-10">
+  <header>
+    <p>Whisk (whisk.travel) · Destination Field Guides</p>
+    <h1>Car-Free City Guides &amp; Neighborhood Destination Blueprints</h1>
+    <p>Browse curated destination guides, then turn any city into a free Day 1 itinerary around your dates, budget, and pace.</p>
+    <nav aria-label="Destination hub actions">
+      <a href="${escapeHtmlAttr(buildPlannerHref(''))}">Plan a trip free</a> ·
+      <a href="/preview/sydney">Free Sydney sample itinerary</a> ·
+      <a href="/blog">All journal guides</a>
+    </nav>
+  </header>
+  ${regionSections}
+  <footer>
+    <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel). Partner hotel maps and outbound links may earn a commission at no extra cost to you.</p>
+  </footer>
+</main>`;
+    const destinationsJsonLd = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'CollectionPage',
+      name: destinationsTitle,
+      description: destinationsDesc,
+      url: canonicalUrl,
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: DESTINATION_GUIDES.map((guide, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: guide.title,
+          url: `${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(guide.slug)}`,
+        })),
+      },
+    });
+    return {
+      title: destinationsTitle,
+      description: destinationsDesc,
+      canonicalUrl,
+      ogType: 'website',
+      ssrBodyHtml: destinationsSsrHtml,
+      jsonLdScript: destinationsJsonLd,
+    };
+  }
+
   // 2.6. Dedicated Pricing, Free Sample & Capability FAQ page (/faq, /faqs)
   if (/^\/faqs?$/i.test(pathname)) {
     const canonicalUrl = `${PRODUCTION_DOMAIN}/faq`;
@@ -7780,7 +7894,19 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     const known = KNOWN_GUIDE_META[guideParam];
     const firestoreGuides = await getPublishedGuidesMeta();
     const matched = firestoreGuides.find((g) => g.slug === guideParam || g.id === guideParam);
-    const entry = matched ? { ...known, ...matched, content: matched.content || known?.content, faqs: matched.faqs || known?.faqs, officialLinks: known?.officialLinks } : known;
+    const catalogGuide = getDestinationGuideBySlug(guideParam);
+    const catalogFallback = catalogGuide
+      ? {
+          slug: catalogGuide.slug,
+          title: `${catalogGuide.title} | Whisk`,
+          headline: catalogGuide.title,
+          description: catalogGuide.description,
+          destination: catalogGuide.destination,
+        }
+      : undefined;
+    const entry = matched
+      ? { ...known, ...matched, content: matched.content || known?.content, faqs: matched.faqs || known?.faqs, officialLinks: known?.officialLinks }
+      : known || catalogFallback;
 
     if (entry) {
       const canonicalUrl = `${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(entry.slug)}`;
@@ -7836,6 +7962,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     <p>Whisk (whisk.travel) builds custom, non-template itineraries from your exact dates, pace, and budget. Every trip grounds real places across Google Places, OpenStreetMap, and our curated database.</p>
     <nav aria-label="Primary Navigation">
       <a href="/preview/sydney">Explore Free Sydney Sample (No Sign-Up)</a> ·
+      <a href="/destinations">Browse Destination Guides</a> ·
       <a href="/blog">Browse All Field Guides</a> ·
       <a href="/pricing">Passport &amp; Single-Trip Pricing</a> ·
       <a href="/faq">Pricing &amp; Capability FAQ</a>
@@ -8017,6 +8144,7 @@ Brand Disambiguation: **Whisk (${PRODUCTION_DOMAIN})** is a dedicated AI travel 
 ## Core Pages
 - [Whisk Home & Trip Planner](${PRODUCTION_DOMAIN}/): Build bespoke multi-day itineraries and explore real-world local places.
 - [Free Public Sydney Sample Itinerary](${PRODUCTION_DOMAIN}/preview/sydney): Complete Day 1 Sydney example route with time windows, Opal ferry fares, and neighborhood hotel map (no sign-up or card required).
+- [Destination Guides Hub](${PRODUCTION_DOMAIN}/destinations): Index of curated car-free city guides with planner CTAs and related neighborhood blueprints.
 - [The Whisk Journal (All Field Guides)](${PRODUCTION_DOMAIN}/blog): 25+ curated destination field guides, 2026 app comparison tables, and transit-first city blueprints.
 - [Pricing, Free Sample & Capability FAQ](${PRODUCTION_DOMAIN}/faq): Detailed answers on pricing, built-in travel logistics, Whisk.com disambiguation, cancellation, and Whisk's Public Capability Matrix.
 - [Whisk Passport & Single-Trip Pricing](${PRODUCTION_DOMAIN}/pricing): Plan comparison from $0 free previews to Annual Passport ($79.99/yr).
@@ -8030,6 +8158,12 @@ Brand Disambiguation: **Whisk (${PRODUCTION_DOMAIN})** is a dedicated AI travel 
 
 ## Priority Field Guides & 2026 Comparisons
 ${guideLines}
+
+## Destination Field Guides
+${DESTINATION_GUIDES.map(
+  (guide) =>
+    `- [${guide.title}](${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(guide.slug)}): ${guide.destination} — ${guide.description}`
+).join('\n')}
 
 ## Policies & Contact
 - [Terms of Service](${PRODUCTION_DOMAIN}/legal/terms)
@@ -8093,6 +8227,7 @@ app.get('/sitemap.xml', async (_req, res) => {
   const urls = [
     `  <url><loc>${PRODUCTION_DOMAIN}/</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/blog</loc></url>`,
+    `  <url><loc>${PRODUCTION_DOMAIN}/destinations</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/faq</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/pricing</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/preview/sydney</loc></url>`,

@@ -20,6 +20,8 @@ import { LegalDocId } from '../legal/catalog';
 import { buildStay22AllezUrl, sanitizeStay22Campaign } from '../utils/stay22';
 import { getVerificationDisplay } from '../utils/verificationLabels';
 import { Stay22HotelMap } from './Stay22HotelMap';
+import { TripEssentials } from './TripEssentials';
+import { RelatedGuides } from './RelatedGuides';
 
 interface SamplePreviewPageProps {
   sample: SampleItineraryData;
@@ -276,6 +278,10 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
               address: `${stop.neighborhood}, ${sample.destination}`,
             }))}
           />
+
+          <TripEssentials destination={sample.destination} />
+
+          <RelatedGuides currentSlug="three-days-in-sydney-without-a-car" />
 
           {/* Remaining Days + First Auth Boundary */}
           <section

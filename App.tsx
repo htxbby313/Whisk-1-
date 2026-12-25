@@ -101,6 +101,9 @@ import { WeatherForecast } from './src/components/WeatherForecast';
 import { ItineraryMap } from './src/components/ItineraryMap';
 import { ItineraryDayCard } from './src/components/ItineraryDayCard';
 import { Stay22HotelMap } from './src/components/Stay22HotelMap';
+import { TripEssentials } from './src/components/TripEssentials';
+import { RelatedGuides } from './src/components/RelatedGuides';
+import { DestinationsHubPage } from './src/components/DestinationsHubPage';
 import {
   buildStay22AllezUrl,
   getStay22CtaLabel,
@@ -1327,6 +1330,16 @@ const Navbar = ({ user, username, membershipTier, isAdmin, signingIn, onHome, on
             >
               Discover
             </button>
+            <a
+              href="/destinations"
+              className={`text-sm font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer no-underline ${
+                typeof window !== 'undefined' && window.location.pathname.startsWith('/destinations')
+                  ? 'text-[var(--whisk-terracotta)] underline underline-offset-8 decoration-2'
+                  : 'text-slate-600 hover:text-[var(--whisk-navy)]'
+              }`}
+            >
+              Destinations
+            </a>
             {onOpenBlog && (
               <a
                 href="/blog"
@@ -1864,6 +1877,12 @@ const WhiskBlogPage = ({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <a
+              href="/destinations"
+              className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[var(--whisk-navy)] text-xs font-bold transition-colors no-underline cursor-pointer"
+            >
+              Destination Guides
+            </a>
             <a
               href="/preview/sydney"
               onClick={(e) => {
@@ -2429,6 +2448,7 @@ function isSafeGuideHref(href: string): boolean {
     trimmed.startsWith('/legal/') ||
     trimmed === '/faq' ||
     trimmed === '/blog' ||
+    trimmed === '/destinations' ||
     trimmed === '/pricing'
   ) {
     return true;
@@ -3075,6 +3095,14 @@ const BlogPostDisplay = ({
               </section>
             )}
 
+            <RelatedGuides
+              currentSlug={post.slug || post.id}
+              onOpenGuide={(slug) => {
+                const matched = allPosts.find((item) => item.slug === slug || item.id === slug);
+                if (matched && onSelectPost) onSelectPost(matched);
+              }}
+            />
+
             {/* Widescale Stay22 Interactive Hotel Map for every Field Guide */}
             <Stay22HotelMap
               title={`Where to Stay in ${destinationCity}`}
@@ -3403,51 +3431,7 @@ const BlogPostDisplay = ({
               )}
             </div>
 
-            {/* Traveler Essentials / Partner Links Card */}
-            <div className="bg-white rounded-[3rem] p-8 shadow-xl border-2 border-white space-y-4">
-              <div className="flex items-center gap-3">
-                <div className="cyan-gradient p-2.5 rounded-xl text-white shadow-sm">
-                  <Wifi className="w-5 h-5" />
-                </div>
-                <div>
-                  <h4 className="font-black text-base text-[var(--whisk-navy)] tracking-tight">Traveler Essentials</h4>
-                  <p className="text-[11px] font-bold text-slate-400">Mobile Data & Airport Lounges</p>
-                </div>
-              </div>
-              <p className="text-[11px] text-slate-500 font-medium leading-relaxed bg-slate-50 border border-slate-100 rounded-xl px-3 py-2">
-                Some links may be affiliate links. If you book through them, Whisk may earn a commission.
-              </p>
-              <div className="space-y-3 pt-1">
-                <a
-                  href="https://airalo.tp.st/kU2qA8i9"
-                  target="_blank"
-                  rel="sponsored noopener noreferrer"
-                  className="group block p-3.5 rounded-2xl bg-slate-50 hover:bg-sky-50 border border-slate-100 hover:border-sky-200 transition-all"
-                >
-                  <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[var(--whisk-azure)] mb-1">
-                    <span>{destinationCity} eSIM Data</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[var(--whisk-azure)]" />
-                  </div>
-                  <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                    Instant 4G/5G mobile connectivity without expensive international roaming fees.
-                  </p>
-                </a>
-                <a
-                  href="https://prioritypass.tp.st/u5mG3P8m"
-                  target="_blank"
-                  rel="sponsored noopener noreferrer"
-                  className="group block p-3.5 rounded-2xl bg-slate-50 hover:bg-amber-50 border border-slate-100 hover:border-amber-200 transition-all"
-                >
-                  <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-amber-700 mb-1">
-                    <span>VIP Airport Lounges</span>
-                    <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-700" />
-                  </div>
-                  <p className="text-xs text-slate-600 font-medium leading-relaxed">
-                    Quiet flight departure lounge passes with complimentary refreshments & fast Wi-Fi worldwide.
-                  </p>
-                </a>
-              </div>
-            </div>
+            <TripEssentials destination={post.destination} heading="Traveler Essentials" />
           </div>
         </div>
       </div>
@@ -3546,6 +3530,12 @@ const LegalFooter = ({
         aria-label="Legal and Privacy"
         className="flex flex-wrap items-center justify-center gap-x-5 sm:gap-x-6 gap-y-2.5 sm:gap-y-3 text-xs font-bold text-slate-300"
       >
+        <a
+          href="/destinations"
+          className="hover:text-white underline-offset-4 hover:underline transition-colors py-1"
+        >
+          Destinations
+        </a>
         {onOpenBlog && (
           <a
             href="/blog"
@@ -4290,6 +4280,7 @@ const ItineraryDisplay = ({
               />
             );
           })()}
+          <TripEssentials destination={itinerary.destination} />
         </div>
 
         {(() => {
@@ -4836,6 +4827,7 @@ export default function App() {
       !window.location.pathname.startsWith('/preview') &&
       !window.location.pathname.startsWith('/blog') &&
       !window.location.pathname.startsWith('/guides/') &&
+      !window.location.pathname.startsWith('/destinations') &&
       !window.location.pathname.startsWith('/faq')
     ) {
       window.history.replaceState(null, '', `/legal/${docId}`);
@@ -4855,6 +4847,7 @@ export default function App() {
   const isPreviewRoute = Boolean(previewMatch);
   const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
+  const isDestinationsRoute = /^\/destinations\/?$/i.test(currentPath);
   const isFaqRoute = /^\/faqs?\/?$/i.test(currentPath);
   const isPricingRoute = /^\/(?:pricing|passport)\/?$/i.test(currentPath);
   const guideSlugFromRoute =
@@ -4866,11 +4859,11 @@ export default function App() {
     if (user && !needsLegalConsent && pendingPlannerAfterAuth) {
       setIsProfileGateOpen(false);
       setPendingPlannerAfterAuth(false);
-      if (!isPreviewRoute && !isBlogRoute && !isFaqRoute) {
+      if (!isPreviewRoute && !isBlogRoute && !isDestinationsRoute && !isFaqRoute) {
         setShowForm(true);
       }
     }
-  }, [user, needsLegalConsent, pendingPlannerAfterAuth, isPreviewRoute, isBlogRoute, isFaqRoute]);
+  }, [user, needsLegalConsent, pendingPlannerAfterAuth, isPreviewRoute, isBlogRoute, isDestinationsRoute, isFaqRoute]);
 
   const openAuthModal = React.useCallback((mode?: 'signin' | 'signup') => {
     clearAuthError();
@@ -4939,6 +4932,7 @@ export default function App() {
         window.location.pathname.startsWith('/blog') ||
         window.location.pathname.startsWith('/faq') ||
         window.location.pathname.startsWith('/guides') ||
+        window.location.pathname.startsWith('/destinations') ||
         window.location.pathname.startsWith('/journal'))
     ) {
       navigateTo('/', true);
@@ -5308,6 +5302,34 @@ export default function App() {
       return;
     }
 
+    // 3.45. Destination field-guide hub (/destinations)
+    if (isDestinationsRoute) {
+      const destinationsTitle = 'Destination Field Guides — Car-Free City Blueprints | Whisk';
+      const destinationsDesc =
+        'Browse Whisk destination field guides for Sydney, Rome, Paris, Tokyo, and more. Open a car-free city guide, preview the free Sydney sample, or start a custom itinerary.';
+      const destinationsUrl = `${CANONICAL_ORIGIN}/destinations`;
+
+      document.title = destinationsTitle;
+      setMetaTag('meta[name="description"]', destinationsDesc);
+      setMetaTag('meta[property="og:type"]', 'website');
+      setMetaTag('meta[property="og:title"]', destinationsTitle);
+      setMetaTag('meta[property="og:description"]', destinationsDesc);
+      setMetaTag('meta[property="og:url"]', destinationsUrl);
+      setMetaTag('meta[name="twitter:title"]', destinationsTitle);
+      setMetaTag('meta[name="twitter:description"]', destinationsDesc);
+      if (canonicalEl) canonicalEl.setAttribute('href', destinationsUrl);
+      if (jsonLdEl) {
+        jsonLdEl.textContent = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: destinationsTitle,
+          url: destinationsUrl,
+          description: destinationsDesc,
+        });
+      }
+      return;
+    }
+
     // 3.5. Dedicated Blog & Field Guides webpage (/blog)
     if (isBlogRoute) {
       const blogTitle = 'The Whisk Journal — Destination Field Guides & Travel Blog | Whisk';
@@ -5433,7 +5455,7 @@ export default function App() {
         description: defaultDesc,
       });
     }
-  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isBlogRoute, isFaqRoute, isPricingRoute]);
+  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isBlogRoute, isDestinationsRoute, isFaqRoute, isPricingRoute]);
 
   React.useEffect(() => {
     if (baseArticles.length > 0 && shuffledArticles.length === 0) {
@@ -5679,6 +5701,7 @@ export default function App() {
     if (
       isPreviewRoute ||
       isBlogRoute ||
+      isDestinationsRoute ||
       isFaqRoute ||
       (typeof window !== 'undefined' &&
         (window.location.search.includes('guide=') ||
@@ -6045,6 +6068,93 @@ export default function App() {
            promptReason={passportPromptReason}
          />
        </div>
+    );
+  }
+
+  if (isDestinationsRoute) {
+    return (
+      <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative whisk-ombre-bg transition-all duration-700">
+        {mapsQuotaExceeded && <MapsQuotaBanner />}
+        <div className="relative z-10 flex flex-col min-h-screen justify-between">
+          <div>
+            <Navbar
+              user={user}
+              username={username}
+              membershipTier={membershipTier}
+              isAdmin={isAdmin}
+              signingIn={signingIn}
+              onHome={handleReturnHome}
+              onOpenBlog={handleOpenBlog}
+              isBlogRoute={false}
+              onOpenFaq={handleOpenFaq}
+              isFaqRoute={false}
+              onMyTrips={() => {
+                if (user) {
+                  navigateTo('/');
+                  setActiveTab('my-trips');
+                  setItinerary(null);
+                } else {
+                  openAuthModal('signin');
+                }
+              }}
+              onOpenAdmin={handleOpenAdmin}
+              onSignIn={() => openAuthModal('signin')}
+              onLogOut={handleLogOut}
+              activeTab={'home'}
+              onUpgrade={handleUnlock}
+            />
+            <DestinationsHubPage
+              onBackHome={handleReturnHome}
+              onOpenGuide={(slug) => {
+                const matched = baseArticles.find((post) => post.slug === slug || post.id === slug);
+                if (matched) {
+                  handleViewPost(matched);
+                  return;
+                }
+                navigateTo(`/guides/${encodeURIComponent(slug)}`);
+              }}
+              onOpenSamplePreview={() => handleOpenSamplePreview()}
+              onStartPlanning={(destination) => handleStartPlanning(destination)}
+            />
+          </div>
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} isAdmin={isAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} />
+        </div>
+        <AuthModal
+          isOpen={isProfileGateOpen && !user}
+          initialMode={authModalInitialMode}
+          onOpenLegalDoc={openLegalDoc}
+          onClose={() => {
+            setIsProfileGateOpen(false);
+            setPendingPlannerAfterAuth(false);
+            clearAuthError();
+          }}
+        />
+        <LegalConsentModal
+          isOpen={Boolean(user && needsLegalConsent)}
+          onOpenLegalDoc={openLegalDoc}
+        />
+        <LegalModal
+          activeDocId={activeLegalDocId}
+          onSelectDoc={openLegalDoc}
+          onClose={closeLegalDoc}
+        />
+        <WhiskPassportModal
+          isOpen={isMembershipModalOpen}
+          onClose={() => {
+            setIsMembershipModalOpen(false);
+            setPassportPromptReason(null);
+          }}
+          user={user}
+          membershipTier={membershipTier}
+          isAdmin={isAdmin}
+          itineraryId={itinerary?.id || null}
+          onRequireAuth={openAuthModal}
+          onOpenLegalDoc={openLegalDoc}
+          onOpenFaq={handleOpenFaq}
+          onPaymentVerified={applyVerifiedCheckoutResult}
+          promptReason={passportPromptReason}
+        />
+      </div>
     );
   }
 
