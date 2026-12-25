@@ -59,6 +59,7 @@ test('SSR Trip Essentials HTML includes disclosure copy and configured partner l
   assert.match(html, /rel="sponsored noopener noreferrer"/);
   assert.match(html, /partner_id=WHISKGYG/);
   assert.match(html, /commission/);
+  assert.match(html, /local laws and regulations/i);
 });
 
 test('readTripEssentialsConfigFromEnv ignores blank optional IDs', () => {

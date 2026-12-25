@@ -22,6 +22,7 @@ import {
   DESTINATION_GUIDES,
   buildPlannerHref,
   getDestinationGuideBySlug,
+  getDestinationPublicImage,
   getRelatedDestinationGuides,
   listDestinationRegions,
 } from './src/data/destinationCatalog.ts';
@@ -2700,7 +2701,8 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
     10. Niche & Off-Path Experiences (Full-Service Standard): When a traveler requests a niche local experience (such as hunting, fly fishing, alpine ridge trekking, natural wine, or avoiding tourist traps), NEVER strip away full-service trip planning—they still get the complete standard itinerary with round-trip flights, great boutique stays/lodges, local dining, and smooth day-by-day pacing alongside their niche pursuit.
         - Hunting & Seasonal Pursuits: Actively verify the real, legal hunting/fishing/access season dates for the destination and the traveler's exact selected travel dates (${travelDatesContext}). Note the open season status clearly; if their chosen dates fall outside legal open season for a requested species, explicitly warn them in the summary/tip and recommend legal in-season species, private game preserves, or the exact open-season dates instead.
         - Real Contacts & Outfitters: Name REAL, established local outfitters, licensed guides, game ranches, clubs, or regional wildlife/conservation offices travelers can actually reach out to (include their real business name, town, and booking/website reference in recommendations and insider tips).
-    11. EVERY OTHER DAY — OPTIONS FOR A DIFFERENT KIND OF TRAVELER (CRITICAL): On every other day of the itinerary (Day 2, Day 4, Day 6, etc., or Day 1 if the trip is 1 day), populate 'alternateTravelerOptions' with exactly 2 real-world places or experiences in ${params.destination} tailored for a DIFFERENT type of traveler than this itinerary's core mood (e.g., if this trip leans food & culture, suggest one for an "Outdoor & Adventure Explorer" and one for a "Slow Luxury & Wellness Traveler"; if this trip leans adventure or niche outdoor pursuits, suggest one for a "Culinary & Wine Lover" and one for a "Design & Art Seeker"). On odd days (Day 1, Day 3, Day 5...), omit 'alternateTravelerOptions' or leave it empty so the rhythm stays effortless.`;
+    11. EVERY OTHER DAY — OPTIONS FOR A DIFFERENT KIND OF TRAVELER (CRITICAL): On every other day of the itinerary (Day 2, Day 4, Day 6, etc., or Day 1 if the trip is 1 day), populate 'alternateTravelerOptions' with exactly 2 real-world places or experiences in ${params.destination} tailored for a DIFFERENT type of traveler than this itinerary's core mood (e.g., if this trip leans food & culture, suggest one for an "Outdoor & Adventure Explorer" and one for a "Slow Luxury & Wellness Traveler"; if this trip leans adventure or niche outdoor pursuits, suggest one for a "Culinary & Wine Lover" and one for a "Design & Art Seeker"). On odd days (Day 1, Day 3, Day 5...), omit 'alternateTravelerOptions' or leave it empty so the rhythm stays effortless.
+    12. LOCAL LAWS & BOOKING COMPLIANCE (CRITICAL): All itinerary recommendations, lodging/tour/activity bookings, permits, transit rules, and travel guidance MUST respect the local laws, licensing, and booking regulations of the destination country or jurisdiction. If planning South Africa, follow South African laws; if planning Japan, follow Japanese laws; apply the same rule for every other destination. Recommend licensed operators only. Include practical local compliance notes where relevant, such as official permit or entry requirements, licensed-guide rules, park or heritage booking windows, drone/photography restrictions, alcohol or transport rules, and other destination-specific booking regulations. Never suggest unlicensed guiding, illegal wildlife activities, or bookings that bypass official local requirements.`;
 
     const { response: structResponse } = await generateContentWithResilience({
       model: 'gemini-4-hydrogen',
@@ -4672,13 +4674,13 @@ function buildChatConfig(mode: string, latitude?: number, longitude?: number) {
     config.thinkingConfig = { thinkingLevel: ThinkingLevel.XHIGH };
     config.tools = [{ googleSearch: {} }];
     config.systemInstruction =
-      'You are the Master Deep-Reasoning Planner at Whisk. Think step-by-step through seasonal logistics, transit connections, crowd timing, and accessibility constraints to craft airtight travel strategies.';
+      'You are the Master Deep-Reasoning Planner at Whisk. Think step-by-step through seasonal logistics, transit connections, crowd timing, accessibility constraints, and the local laws, licensing, and booking regulations of the destination country or jurisdiction.';
   } else if (mode === 'complex') {
     model = 'gemini-4-hydrogen';
     config.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
     config.tools = [{ googleSearch: {} }];
     config.systemInstruction =
-      "You are Whisk's Interactive Trip Architect. Help users restructure multi-day routes, compare detailed budgets, optimize neighborhood sequences, and adapt plans interactively to changing preferences.";
+      "You are Whisk's Interactive Trip Architect. Help users restructure multi-day routes, compare detailed budgets, optimize neighborhood sequences, and adapt plans interactively to changing preferences. Keep every recommendation aligned with the destination's local laws, licensed operators, permits, and booking rules.";
   }
 
   return { model, config };
@@ -7322,17 +7324,32 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     address: entry.destination || cityName,
     campaign: ['whisk', 'ssr_guide_hotels', sanitizeStay22Campaign(entry.slug || cityName)],
   });
+  const catalogGuide = getDestinationGuideBySlug(entry.slug);
+  const guideImageSrc = catalogGuide ? getDestinationPublicImage(catalogGuide.imageKey) : '';
+  const guideImageAlt = catalogGuide?.imageAlt || `Photograph of ${entry.destination}`;
+  const guideHeroHtml = guideImageSrc
+    ? `<figure><img src="${escapeHtmlAttr(guideImageSrc)}" alt="${escapeHtmlAttr(
+        guideImageAlt
+      )}" width="1200" height="800" /><figcaption>${escapeHtmlAttr(guideImageAlt)}</figcaption></figure>
+    <p>${escapeHtmlAttr(catalogGuide?.region || '')} · ${escapeHtmlAttr(
+        catalogGuide?.daysLabel || ''
+      )} · ${escapeHtmlAttr(catalogGuide?.transitStyle || '')}</p>`
+    : '';
   const relatedGuides = getRelatedDestinationGuides(entry.slug, 6);
   const relatedGuidesHtml =
     relatedGuides.length > 0
-      ? `<section id="related-guides" aria-label="More Car-Free City Guides"><h2>More Car-Free City Guides</h2><ul>${relatedGuides
+      ? `<section id="related-guides" aria-label="More Destination Guides"><h2>More Destination Guides</h2><p>Featured guides from around the world. Whisk can also plan any other city, country, or region.</p><ul>${relatedGuides
           .map(
             (guide) =>
-              `<li><a href="/guides/${encodeURIComponent(guide.slug)}"><strong>${escapeHtmlAttr(
+              `<li><img src="${escapeHtmlAttr(getDestinationPublicImage(guide.imageKey))}" alt="${escapeHtmlAttr(
+                guide.imageAlt
+              )}" width="640" height="426" /><a href="/guides/${encodeURIComponent(guide.slug)}"><strong>${escapeHtmlAttr(
                 guide.title
-              )}</strong></a> (${escapeHtmlAttr(guide.destination)}) — ${escapeHtmlAttr(guide.description)}</li>`
+              )}</strong></a> (${escapeHtmlAttr(guide.destination)}) — ${escapeHtmlAttr(guide.description)} · <a href="${escapeHtmlAttr(
+                buildPlannerHref(guide.destination)
+              )}">Plan ${escapeHtmlAttr(guide.city)} Trip</a></li>`
           )
-          .join('')}</ul><p><a href="/destinations">Browse all destination guides</a></p></section>`
+          .join('')}</ul><p><a href="/destinations">Browse all destination guides</a> · <a href="/?destination=">Plan anywhere in the world</a></p></section>`
       : '';
   const tripEssentialsHtml = renderTripEssentialsSsrHtml(entry.destination || cityName);
 
@@ -7342,7 +7359,7 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     ...renderedBody.tocItems,
   ];
   if (relatedGuides.length > 0) {
-    tocLinks.push({ id: 'related-guides', label: 'More Car-Free City Guides' });
+    tocLinks.push({ id: 'related-guides', label: 'More Destination Guides' });
   }
   tocLinks.push({ id: 'trip-essentials', label: 'Trip Essentials' });
   if (entry.officialLinks && entry.officialLinks.length > 0) {
@@ -7384,7 +7401,8 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
 
   const ssrBodyHtml = `<article data-ssr-guide="${escapeHtmlAttr(entry.slug)}" class="max-w-4xl mx-auto px-6 py-10">
   <header>
-    <p>Whisk (whisk.travel) · Travel better, not busier</p>
+    <p>Whisk (whisk.travel) · Worldwide AI travel itinerary planner</p>
+    ${guideHeroHtml}
     <h1>${escapeHtmlAttr(headline)}</h1>
     <p>By <span>${escapeHtmlAttr(author)}</span> · Reviewed by <span>${escapeHtmlAttr(reviewedBy)}</span> · Last checked <time datetime="${escapeHtmlAttr(verifiedAt)}">${escapeHtmlAttr(verifiedAt)}</time></p>
   </header>
@@ -7393,8 +7411,9 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
   <section id="plan-this-trip" aria-label="Build a custom itinerary">
     <h2>Build your custom ${escapeHtmlAttr(cityName)} itinerary free</h2>
     <p>Turn this field guide into a private day-by-day plan around your dates, budget, and pace. Day 1 is free on a Whisk account. Unlock every remaining day of one trip for $4.99 once, or save $40/yr with Annual Passport.</p>
-    <p><a href="${escapeHtmlAttr(plannerHref)}">Build your custom ${escapeHtmlAttr(cityName)} itinerary free →</a></p>
-    <p><a href="/preview/sydney">See the free Sydney sample itinerary</a> · <a href="/destinations">Browse all destination guides</a></p>
+    <p><a href="${escapeHtmlAttr(plannerHref)}">Plan ${escapeHtmlAttr(cityName)} Trip →</a></p>
+    <p>Whisk plans custom itineraries for any destination on earth. <a href="/destinations">Explore featured guides or plan anywhere in the world</a>.</p>
+    <p>Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.</p>
     <p><a href="${escapeHtmlAttr(hotelSearchUrl)}" rel="sponsored noopener noreferrer">Find hotels near this ${escapeHtmlAttr(cityName)} route</a> — partner hotel links may earn Whisk a commission at no extra cost to you.</p>
   </section>
   ${renderedBody.html}
@@ -7774,42 +7793,49 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   // 2.55. Programmatic destination index (/destinations)
   if (/^\/destinations$/i.test(pathname)) {
     const canonicalUrl = `${PRODUCTION_DOMAIN}/destinations`;
-    const destinationsTitle = 'Destination Field Guides — Car-Free City Blueprints | Whisk';
+    const destinationsTitle = 'Plan Anywhere in the World — Destination Guides | Whisk';
     const destinationsDesc =
-      'Browse Whisk destination field guides for Sydney, Rome, Paris, Tokyo, and more. Open a car-free city guide, preview the free Sydney sample, or start a custom itinerary.';
-    const regionSections = listDestinationRegions()
-      .map((region) => {
-        const items = DESTINATION_GUIDES.filter((guide) => guide.region === region)
-          .map(
-            (guide) =>
-              `<li><a href="/guides/${encodeURIComponent(guide.slug)}"><strong>${escapeHtmlAttr(
-                guide.title
-              )}</strong></a> (${escapeHtmlAttr(guide.destination)}) — ${escapeHtmlAttr(
-                guide.description
-              )} · <a href="${escapeHtmlAttr(buildPlannerHref(guide.destination))}">Plan ${escapeHtmlAttr(
-                guide.city
-              )} free</a></li>`
-          )
-          .join('\n');
-        return `<section aria-label="${escapeHtmlAttr(region)} destination guides"><h2>${escapeHtmlAttr(
-          region
-        )}</h2><ul>${items}</ul></section>`;
-      })
-      .join('\n');
+      'Explore featured Whisk destination guides or plan a custom AI itinerary for anywhere in the world. Open a city guide or start planning Lisbon, Seoul, Banff, Patagonia, or any other destination.';
+    const destinationCards = DESTINATION_GUIDES.map(
+      (guide) =>
+        `<article>
+          <img src="${escapeHtmlAttr(getDestinationPublicImage(guide.imageKey))}" alt="${escapeHtmlAttr(
+            guide.imageAlt
+          )}" width="640" height="426" />
+          <p>${escapeHtmlAttr(guide.region)} · ${escapeHtmlAttr(guide.daysLabel)} · ${escapeHtmlAttr(
+            guide.transitStyle
+          )}</p>
+          <h2><a href="/guides/${encodeURIComponent(guide.slug)}">${escapeHtmlAttr(guide.title)}</a></h2>
+          <p>${escapeHtmlAttr(guide.destination)} — ${escapeHtmlAttr(guide.description)}</p>
+          <p><a href="/guides/${encodeURIComponent(guide.slug)}">Read Guide</a> · <a href="${escapeHtmlAttr(
+            buildPlannerHref(guide.destination)
+          )}">Plan ${escapeHtmlAttr(guide.city)} Trip</a></p>
+        </article>`
+    ).join('\n');
     const destinationsSsrHtml = `<main data-ssr-destinations="whisk-destinations" class="max-w-5xl mx-auto px-6 py-10">
   <header>
-    <p>Whisk (whisk.travel) · Destination Field Guides</p>
-    <h1>Car-Free City Guides &amp; Neighborhood Destination Blueprints</h1>
-    <p>Browse curated destination guides, then turn any city into a free Day 1 itinerary around your dates, budget, and pace.</p>
+    <p>Whisk (whisk.travel) · Worldwide AI Travel Itinerary Planner</p>
+    <img src="/img/destinations/sydney.webp" alt="Sydney Opera House and Harbour Bridge, one of Whisk’s featured worldwide destinations" width="1200" height="800" />
+    <h1>Explore featured guides or plan a custom itinerary for anywhere in the world</h1>
+    <p>Whisk builds day-by-day trips for any city, country, or region. Browse destination-matched field guides, or start planning a place that is not in the featured set.</p>
+    <form action="/" method="get" aria-label="Plan anywhere in the world">
+      <label for="ssr-worldwide-destination">Plan anywhere in the world</label>
+      <input id="ssr-worldwide-destination" name="destination" type="text" placeholder="Lisbon, Seoul, Patagonia, Banff" />
+      <button type="submit">Plan this trip</button>
+    </form>
     <nav aria-label="Destination hub actions">
-      <a href="${escapeHtmlAttr(buildPlannerHref(''))}">Plan a trip free</a> ·
-      <a href="/preview/sydney">Free Sydney sample itinerary</a> ·
+      <a href="/">Plan a trip free</a> ·
+      <a href="/preview/sydney">See a live sample itinerary</a> ·
       <a href="/blog">All journal guides</a>
     </nav>
   </header>
-  ${regionSections}
+  <section aria-label="Featured destination guides">
+    ${destinationCards}
+  </section>
   <footer>
     <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel). Partner hotel maps and outbound links may earn a commission at no extra cost to you.</p>
+    <p>Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.</p>
+    <p><a href="/preview/sydney">See a live sample itinerary</a></p>
   </footer>
 </main>`;
     const destinationsJsonLd = JSON.stringify({

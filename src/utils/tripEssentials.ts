@@ -173,7 +173,7 @@ export function renderTripEssentialsSsrHtml(
     .join('');
   return `<section id="trip-essentials" aria-label="Trip Essentials partner links"><h2>Trip Essentials for ${escapeHtml(
     city
-  )}</h2><p>Optional partner links for tours, mobile data, insurance, and airport lounges. Whisk may earn a commission if you book, at no extra cost to you.</p><ul>${items}</ul></section>`;
+  )}</h2><p>Optional partner links for tours, mobile data, insurance, and airport lounges. Whisk may earn a commission if you book, at no extra cost to you.</p><p>Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.</p><ul>${items}</ul></section>`;
 }
 
 function escapeHtml(value: string): string {

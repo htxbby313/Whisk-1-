@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   DESTINATION_GUIDES,
   buildPlannerHref,
   getDestinationGuideBySlug,
+  getDestinationPublicImage,
   getRelatedDestinationGuides,
   isResearchGuideSlug,
 } from '../src/data/destinationCatalog.ts';
@@ -35,6 +38,21 @@ test('related destination guides exclude the current city and prefer nearby regi
 
 test('planner hrefs prefill destination query params', () => {
   assert.equal(buildPlannerHref('Sydney, Australia'), '/?destination=Sydney%2C%20Australia');
+  assert.equal(buildPlannerHref('Lisbon, Portugal'), '/?destination=Lisbon%2C%20Portugal');
   assert.equal(isResearchGuideSlug('best-ai-travel-planner-apps-2026'), true);
   assert.equal(isResearchGuideSlug('three-days-in-sydney-without-a-car'), false);
+});
+
+test('every curated destination has a public image file and exact local photo match', () => {
+  const publicDir = path.join(process.cwd(), 'public', 'img', 'destinations');
+  for (const entry of DESTINATION_GUIDES) {
+    const publicPath = path.join(publicDir, `${entry.imageKey}.webp`);
+    assert.equal(fs.existsSync(publicPath), true, `Missing public image for ${entry.city}`);
+    assert.equal(getDestinationPublicImage(entry.imageKey), `/img/destinations/${entry.imageKey}.webp`);
+    assert.ok(entry.imageAlt.length > 20, `Missing descriptive alt text for ${entry.city}`);
+  }
+
+  const mediaSource = fs.readFileSync(path.join(process.cwd(), 'src', 'data', 'destinationMedia.ts'), 'utf8');
+  assert.match(mediaSource, /queenstown:\s*\[queenstownImg\]/);
+  assert.match(mediaSource, /goa:\s*\[goaImg\]/);
 });

@@ -64,6 +64,9 @@ export const TripEssentials: React.FC<TripEssentialsProps> = ({
         <p className="text-xs text-slate-500 font-medium mt-1">
           Optional partner links. Whisk may earn a commission if you book, at no extra cost to you.
         </p>
+        <p className="text-xs text-slate-500 font-medium">
+          Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
+        </p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {partners.map((partner) => (

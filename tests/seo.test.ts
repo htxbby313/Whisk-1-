@@ -57,6 +57,9 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
   assert.match(serverSource, /res\.redirect\(301/);
   assert.match(serverSource, /\/guides\//);
   assert.match(serverSource, /\/destinations/);
+  assert.match(serverSource, /LOCAL LAWS & BOOKING COMPLIANCE/);
+  assert.match(serverSource, /South African laws/);
+  assert.match(serverSource, /Japanese laws/);
   assert.doesNotMatch(
     serverSource,
     /sitemap\.xml[\s\S]{0,1200}\/\?guide=/
@@ -171,8 +174,9 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
       assert.match(sydneyHtml, /rel="canonical"[^>]+href="https:\/\/whisk\.travel\/guides\/three-days-in-sydney-without-a-car"/i);
       assert.match(sydneyHtml, /Build your custom Sydney itinerary free/i);
       assert.match(sydneyHtml, /stay22\.com/i);
-      assert.match(sydneyHtml, /More Car-Free City Guides/i);
-      assert.match(sydneyHtml, /\/guides\/rome-trastevere-colosseum-golden-hour-guide/);
+      assert.match(sydneyHtml, /More Destination Guides/i);
+      assert.match(sydneyHtml, /\/img\/destinations\/sydney\.webp/);
+      assert.match(sydneyHtml, /\/guides\/queenstown-central-otago-new-zealand-guide/);
       assert.match(sydneyHtml, /\/destinations/);
     }
 
@@ -223,6 +227,13 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(destinationsHtml, /\/guides\/three-days-in-sydney-without-a-car/);
     assert.match(destinationsHtml, /\/preview\/sydney/);
     assert.match(destinationsHtml, /destination=Sydney/);
+    assert.match(destinationsHtml, /anywhere in the world/i);
+    assert.match(destinationsHtml, /\/img\/destinations\/rome\.webp/);
+    assert.match(destinationsHtml, /\/img\/destinations\/queenstown\.webp/);
+    assert.match(destinationsHtml, /\/img\/destinations\/goa\.webp/);
+    assert.match(destinationsHtml, /Plan Rome Trip/);
+    assert.match(destinationsHtml, /local laws and regulations/i);
+    assert.doesNotMatch(destinationsHtml, /Plan Sydney free[\s\S]*Plan Rome free/);
 
     const blogRes = await fetch(new URL('/blog', liveBaseUrl));
     assert.equal(blogRes.status, 200);

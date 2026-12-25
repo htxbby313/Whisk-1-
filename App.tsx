@@ -104,6 +104,7 @@ import { Stay22HotelMap } from './src/components/Stay22HotelMap';
 import { TripEssentials } from './src/components/TripEssentials';
 import { RelatedGuides } from './src/components/RelatedGuides';
 import { DestinationsHubPage } from './src/components/DestinationsHubPage';
+import { WorldwidePlannerBar } from './src/components/WorldwidePlannerBar';
 import {
   buildStay22AllezUrl,
   getStay22CtaLabel,
@@ -3099,7 +3100,11 @@ const BlogPostDisplay = ({
               currentSlug={post.slug || post.id}
               onOpenGuide={(slug) => {
                 const matched = allPosts.find((item) => item.slug === slug || item.id === slug);
-                if (matched && onSelectPost) onSelectPost(matched);
+                if (matched && onSelectPost) {
+                  onSelectPost(matched);
+                  return;
+                }
+                window.location.assign(`/guides/${encodeURIComponent(slug)}`);
               }}
             />
 
@@ -3140,7 +3145,7 @@ const BlogPostDisplay = ({
                 onClick={() => onPlanDestination(post.destination)}
                 className="vibrant-gradient text-white py-3 px-5 rounded-2xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer whitespace-nowrap shrink-0"
               >
-                Build your custom {destinationCity} itinerary free →
+                Plan {destinationCity} Trip →
               </button>
             </div>
 
@@ -3407,15 +3412,18 @@ const BlogPostDisplay = ({
               <p className="text-sm text-slate-600 leading-relaxed font-medium">
                 {isAuthenticated
                   ? 'Get a private day-by-day itinerary built around your dates, home airport, budget, and pace. Day 1 is free.'
-                  : 'Create a free account to generate Day 1, or preview a complete sample day first—no card needed.'}
+                  : 'Create a free account to generate Day 1 for this destination or any other place in the world.'}
               </p>
               <button
                 type="button"
                 onClick={() => onPlanDestination(post.destination)}
                 className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
               >
-                Build your custom {destinationCity} itinerary free →
+                Plan {destinationCity} Trip →
               </button>
+              <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
+                Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
+              </p>
               {!isAuthenticated && onOpenSamplePreview && (
                 <a
                   href="/preview/sydney"
@@ -3427,10 +3435,16 @@ const BlogPostDisplay = ({
                   }}
                   className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[var(--whisk-navy)] font-bold text-xs tracking-wide cursor-pointer no-underline"
                 >
-                  See a free sample itinerary
+                  See a live sample itinerary
                 </a>
               )}
             </div>
+
+            <WorldwidePlannerBar
+              compact
+              heading="Plan anywhere in the world"
+              onPlanDestination={(destination) => onPlanDestination(destination)}
+            />
 
             <TripEssentials destination={post.destination} heading="Traveler Essentials" />
           </div>
@@ -4873,7 +4887,10 @@ export default function App() {
     if (user && !needsLegalConsent && pendingPlannerAfterAuth) {
       setIsProfileGateOpen(false);
       setPendingPlannerAfterAuth(false);
-      if (!isPreviewRoute && !isBlogRoute && !isDestinationsRoute && !isFaqRoute) {
+      if (isDestinationsRoute || isBlogRoute || isFaqRoute) {
+        navigateTo('/', true);
+      }
+      if (!isPreviewRoute) {
         setShowForm(true);
       }
     }
