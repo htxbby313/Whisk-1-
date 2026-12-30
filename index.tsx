@@ -4,7 +4,7 @@ import { FirebaseCrashlytics } from 'firebase/crashlytics/react';
 import './src/index.css';
 import App from './App';
 import { startAffiliateLinkPreservation } from './src/lib/preserveAffiliateLinks';
-import { app, crashlyticsOptions } from './src/firebase';
+import { app, crashlytics, crashlyticsOptions } from './src/firebase';
 import { FirebaseProvider } from './src/context/AuthContext';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
 
@@ -28,10 +28,43 @@ if (!rootElement) {
 
 startAffiliateLinkPreservation();
 
+class CrashlyticsMountGuard extends React.Component<
+  { children: React.ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error) {
+    console.warn('Crashlytics React mount skipped:', error);
+  }
+
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
+
+function SafeFirebaseCrashlytics() {
+  if (!crashlytics) return null;
+  try {
+    return (
+      <CrashlyticsMountGuard>
+        <FirebaseCrashlytics firebaseApp={app} crashlyticsOptions={crashlyticsOptions} />
+      </CrashlyticsMountGuard>
+    );
+  } catch (mountErr) {
+    console.warn('Crashlytics React mount skipped:', mountErr);
+    return null;
+  }
+}
+
 const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
-    <FirebaseCrashlytics firebaseApp={app} crashlyticsOptions={crashlyticsOptions} />
+    <SafeFirebaseCrashlytics />
     <ErrorBoundary>
       <FirebaseProvider>
         <App />

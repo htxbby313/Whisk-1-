@@ -2,6 +2,7 @@ import { initializeApp, getApps, getApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider, OAuthProvider } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import {
+  all as allCrashlyticsBreadcrumbs,
   breadcrumbs,
   flush as flushCrashlytics,
   getCrashlytics,
@@ -28,17 +29,61 @@ export const app =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const crashlyticsOptions: CrashlyticsOptions = {
+const crashlyticsBaseOptions: CrashlyticsOptions = {
   appVersion: '1.0.0',
   captureUnhandledErrors: true,
-  features: [breadcrumbs()],
   customAttributes: {
     app_name: 'whisk',
     platform: 'web',
   },
 };
-export const crashlytics: Crashlytics | null =
-  typeof window !== 'undefined' ? getCrashlytics(app, crashlyticsOptions) : null;
+
+function buildCrashlyticsOptions(): CrashlyticsOptions {
+  try {
+    // firebase@13.5.1 / @firebase/crashlytics@0.2.1 requires a capture array.
+    // breadcrumbs() with no arguments throws synchronously and would block React mount.
+    return {
+      ...crashlyticsBaseOptions,
+      features: [breadcrumbs({ capture: allCrashlyticsBreadcrumbs() })],
+    };
+  } catch (optionsErr) {
+    console.warn('Crashlytics breadcrumbs options skipped:', optionsErr);
+    return crashlyticsBaseOptions;
+  }
+}
+
+function initCrashlytics(): {
+  instance: Crashlytics | null;
+  options: CrashlyticsOptions;
+} {
+  const preferredOptions = buildCrashlyticsOptions();
+  if (typeof window === 'undefined') {
+    return { instance: null, options: preferredOptions };
+  }
+  try {
+    return {
+      instance: getCrashlytics(app, preferredOptions),
+      options: preferredOptions,
+    };
+  } catch (initErr) {
+    console.warn('Crashlytics initialization skipped:', initErr);
+    if (preferredOptions.features) {
+      try {
+        return {
+          instance: getCrashlytics(app, crashlyticsBaseOptions),
+          options: crashlyticsBaseOptions,
+        };
+      } catch (fallbackErr) {
+        console.warn('Crashlytics fallback initialization skipped:', fallbackErr);
+      }
+    }
+    return { instance: null, options: preferredOptions };
+  }
+}
+
+const crashlyticsInit = initCrashlytics();
+export const crashlyticsOptions: CrashlyticsOptions = crashlyticsInit.options;
+export const crashlytics: Crashlytics | null = crashlyticsInit.instance;
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 export const appleProvider = new OAuthProvider('apple.com');
