@@ -2,6 +2,7 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 import fs from 'fs';
+import zlib from 'zlib';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -26,6 +27,13 @@ import {
   getRelatedDestinationGuides,
   listDestinationRegions,
 } from './src/data/destinationCatalog.ts';
+import { HOMEPAGE_MISSING_GUIDES, listAllDestinationGuides } from './src/data/homepageDestinations.ts';
+import {
+  SAMPLE_PREVIEW_SLUGS,
+  isSamplePreviewSlug,
+  resolveSampleItinerary,
+} from './src/data/sampleItineraries.ts';
+import { renderGuideModulesSsrHtml } from './src/lib/guideModules.ts';
 import {
   buildTripEssentialsPartners,
   readTripEssentialsConfigFromEnv,
@@ -193,10 +201,58 @@ app.use(
 // resolves real client IPs accurately without allowing header spoofing.
 app.set('trust proxy', 1);
 
+app.use((req, res, next) => {
+  const host = String(req.headers.host || '').split(':')[0].toLowerCase();
+  if (host === 'www.whisk.travel') {
+    const target = `https://whisk.travel${req.originalUrl || '/'}`;
+    return res.redirect(301, target);
+  }
+  return next();
+});
+
+app.use((req, res, next) => {
+  const accept = String(req.headers['accept-encoding'] || '');
+  if (!/\bgzip\b/.test(accept) || req.method === 'HEAD') return next();
+  const originalSend = res.send.bind(res);
+  res.send = ((body?: any) => {
+    const type = String(res.getHeader('Content-Type') || '');
+    const compressible =
+      typeof body === 'string' || Buffer.isBuffer(body)
+        ? /text\/|javascript|json|xml|svg/.test(type) || type === ''
+        : false;
+    if (!compressible || res.getHeader('Content-Encoding')) {
+      return originalSend(body);
+    }
+    const buf = Buffer.isBuffer(body) ? body : Buffer.from(String(body));
+    if (buf.length < 1024) return originalSend(body);
+    zlib.gzip(buf, (err, zipped) => {
+      if (err) return originalSend(body);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.removeHeader('Content-Length');
+      originalSend(zipped);
+    });
+    return res;
+  }) as typeof res.send;
+  return next();
+});
+
+app.use((req, res, next) => {
+  if (req.path.startsWith('/assets/')) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  }
+  return next();
+});
+
 // Permanent redirects from legacy query-parameter and alias guide URLs to /guides/<slug>
 app.use((req, res, next) => {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     return next();
+  }
+
+  const previewRedirect = (req.path || '').match(/^\/preview\/([a-z0-9-]+)\/?$/i);
+  if (previewRedirect?.[1] && !isSamplePreviewSlug(previewRedirect[1])) {
+    return res.redirect(301, '/preview/sydney');
   }
 
   const pathname = (req.path || '/').replace(/\/+$/, '') || '/';
@@ -251,6 +307,58 @@ interface BillingRecord {
 
 const DATA_DIR = path.resolve(__dirname, 'data');
 const BILLING_STORE_FILE = path.resolve(DATA_DIR, 'whisk-billing-store.json');
+const FUNNEL_STORE_FILE = path.resolve(DATA_DIR, 'whisk-funnel-store.json');
+
+type FunnelEventName =
+  | 'homepage_visit'
+  | 'trip_start'
+  | 'signup'
+  | 'checkout_started'
+  | 'purchase'
+  | 'checkout_completed_single'
+  | 'subscription_canceled'
+  | 'payment_failed';
+
+interface FunnelStore {
+  counts: Record<string, number>;
+  revenueCents: number;
+  updatedAt: string;
+}
+
+function loadFunnelStore(): FunnelStore {
+  try {
+    if (!fs.existsSync(FUNNEL_STORE_FILE)) {
+      return { counts: {}, revenueCents: 0, updatedAt: new Date().toISOString() };
+    }
+    const parsed = JSON.parse(fs.readFileSync(FUNNEL_STORE_FILE, 'utf-8'));
+    return {
+      counts: parsed?.counts && typeof parsed.counts === 'object' ? parsed.counts : {},
+      revenueCents: typeof parsed?.revenueCents === 'number' ? parsed.revenueCents : 0,
+      updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return { counts: {}, revenueCents: 0, updatedAt: new Date().toISOString() };
+  }
+}
+
+function saveFunnelStore(store: FunnelStore): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmpPath = `${FUNNEL_STORE_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, FUNNEL_STORE_FILE);
+  } catch (err) {
+    console.warn('Non-fatal funnel store write warning:', (err as Error)?.message || err);
+  }
+}
+
+function recordFunnelEvent(event: FunnelEventName, revenueCents = 0): void {
+  const store = loadFunnelStore();
+  store.counts[event] = (store.counts[event] || 0) + 1;
+  if (revenueCents > 0) store.revenueCents += revenueCents;
+  store.updatedAt = new Date().toISOString();
+  saveFunnelStore(store);
+}
 
 const PASSPORT_PLANS: Record<
   PassportPlanKey,
@@ -560,6 +668,8 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
           status: 'active',
           itineraryId,
         });
+        recordFunnelEvent('purchase', typeof session.amount_total === 'number' ? session.amount_total : 0);
+        if (resolvedPlan === 'Single') recordFunnelEvent('checkout_completed_single');
         if (receiptRecipient && isValidRecipientEmail(receiptRecipient)) {
           const planInfo = resolvedPlan ? PASSPORT_PLANS[resolvedPlan] : PASSPORT_PLANS.Single;
           const amountFormatted =
@@ -579,6 +689,7 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
     } else if (event.type === 'checkout.session.async_payment_failed') {
       const session = event.data.object as Stripe.Checkout.Session;
       console.warn('Stripe async payment failed for checkout session:', session.id);
+      recordFunnelEvent('payment_failed');
     } else if (event.type === 'invoice.paid' || event.type === 'invoice.payment_failed') {
       const invoice = event.data.object as Stripe.Invoice;
       const customerId = typeof invoice.customer === 'string' ? invoice.customer : invoice.customer?.id;
@@ -605,6 +716,10 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
               ? new Date(linePeriodEnd * 1000).toISOString()
               : matched.currentPeriodEnd || null,
         });
+        if (event.type === 'invoice.payment_failed') recordFunnelEvent('payment_failed');
+        if (event.type === 'invoice.paid' && typeof invoice.amount_paid === 'number') {
+          recordFunnelEvent('purchase', invoice.amount_paid);
+        }
       }
     } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {
       const sub = event.data.object as Stripe.Subscription;
@@ -615,6 +730,7 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
       );
       if (matched) {
         const isCanceled = event.type === 'customer.subscription.deleted' || sub.status === 'canceled';
+        if (isCanceled) recordFunnelEvent('subscription_canceled');
         const periodEndEpoch = (sub as any).current_period_end;
         await applyVerifiedBillingUpdate({
           uid: matched.uid,
@@ -4302,6 +4418,7 @@ const generatedGuideSlugs = new Set<string>([
   'banff-moraine-lake-canadian-rockies-guide',
   'cape-town-bo-kaap-table-mountain-coastal-guide',
   'havana-vieja-malecon-classic-architecture-guide',
+  ...HOMEPAGE_MISSING_GUIDES.map((guide) => guide.slug || guide.id),
 ]);
 
 function extractCentroidCoordinates(itinerary: any): { latitude: number; longitude: number } | undefined {
@@ -5045,6 +5162,7 @@ app.post('/api/payments/create-checkout-session', apiLimiter, requireAuth, async
     const baseUrl = resolveSafeBaseUrl(req);
     const rawPriceId = (process.env[plan.envPriceKey] || '').trim();
     const configuredPriceId = /^price_[a-zA-Z0-9]+$/.test(rawPriceId) ? rawPriceId : '';
+    recordFunnelEvent('checkout_started');
     const store = loadBillingStore();
     const existingCustomerId = store[uid]?.stripeCustomerId;
     const safeUserEmail =
@@ -5368,6 +5486,48 @@ const requireAdmin = async (
 
 // --- Admin Beta Tester & Promo Code Management Routes ---
 const VALID_PROMO_GRANTS: PromoGrantType[] = ['single_trip', 'explorer', 'cartographer', 'lifetime'];
+
+app.post('/api/funnel/event', apiLimiter, (req, res) => {
+  const event = typeof req.body?.event === 'string' ? req.body.event.trim() : '';
+  const allowed: FunnelEventName[] = ['homepage_visit', 'trip_start', 'signup', 'checkout_started', 'purchase'];
+  if (!allowed.includes(event as FunnelEventName)) {
+    return res.status(400).json({ error: 'Unknown funnel event.' });
+  }
+  recordFunnelEvent(event as FunnelEventName);
+  return res.json({ ok: true });
+});
+
+app.get('/api/admin/revenue', apiLimiter, requireAuth, requireAdmin, (_req: AuthRequest, res) => {
+  const billing = loadBillingStore();
+  const records = Object.values(billing);
+  const funnel = loadFunnelStore();
+  const activeSubscriptions = records.filter(
+    (rec) =>
+      (rec.tier === 'Explorer' || rec.tier === 'Cartographer') &&
+      (rec.status === 'active' || rec.status === 'trialing')
+  ).length;
+  const pastDue = records.filter((rec) => rec.status === 'past_due').length;
+  const canceled = records.filter((rec) => rec.status === 'canceled').length;
+  const unlockedSingles = records.reduce((sum, rec) => sum + (rec.unlockedItineraryIds?.length || 0), 0);
+  return res.json({
+    revenueCents: funnel.revenueCents,
+    checkoutStarted: funnel.counts.checkout_started || 0,
+    purchases: funnel.counts.purchase || 0,
+    singleUnlocks: funnel.counts.checkout_completed_single || unlockedSingles,
+    activeSubscriptions,
+    cancellations: funnel.counts.subscription_canceled || canceled,
+    failedPayments: funnel.counts.payment_failed || pastDue,
+    funnel: {
+      homepageVisits: funnel.counts.homepage_visit || 0,
+      tripStarts: funnel.counts.trip_start || 0,
+      signups: funnel.counts.signup || 0,
+      checkoutsStarted: funnel.counts.checkout_started || 0,
+      purchases: funnel.counts.purchase || 0,
+    },
+    stripeDashboardUrl: 'https://dashboard.stripe.com/',
+    updatedAt: funnel.updatedAt,
+  });
+});
 
 app.get('/api/admin/promo-codes', apiLimiter, requireAuth, requireAdmin, async (_req: AuthRequest, res) => {
   try {
@@ -6563,13 +6723,13 @@ const SYDNEY_SSR_CONTENT = `## Why Sydney Punishes Car Rentals—and Rewards Slo
 Most rushed Sydney itineraries fail for one reason: travelers treat a sprawling harbour city like a checklist of disconnected pins. At Whisk, our rule is **travel better, not busier**: ditch the rental car, tap your contactless card or phone at Circular Quay's Opal ferry turnstiles, and anchor each day around a single harbour basin or inner-east neighborhood.
 
 ### Transport Assumptions & Official Verification Links (Last Checked: December 6, 2026)
-* **Contactless Opal Tap-On Fares:** Tap any Visa, Mastercard, Amex, or mobile wallet when boarding and alighting ferries, trains, light rail, and buses. Adult daily fares cap at $18.70 AUD (Monday–Thursday) and $9.35 AUD (Friday–Sunday), with a $50 AUD weekly cap. Confirm current fare tables at [Transport for NSW (transportnsw.info)](https://transportnsw.info/tickets-opal/opal/fares-payments/adult-fares).
+* **Contactless Opal Tap-On Fares:** Tap any Visa, Mastercard, Amex, or mobile wallet when boarding and alighting ferries, trains, light rail, and buses. Adult daily fares cap at $19.30 AUD (Monday–Thursday) and $9.65 AUD (Friday–Sunday and public holidays), with a $50 AUD weekly cap. Confirm current fare tables at [Transport for NSW (transportnsw.info)](https://transportnsw.info/tickets-fares/fares/adult-opal-fares).
 * **Airport Station Access Fee:** The T8 Airport & South Line train from Sydney Airport (SYD) to Circular Quay takes ~13 minutes and carries a separate airport station gate access fee (~$17.34 AUD adult, not counted toward the daily Opal cap).
 * **Official Visitor & Venue Sources:** Confirm live ferry timetables, special-event forecourt closures, and coastal track advisories via [Sydney.com (Destination NSW)](https://www.sydney.com/), [Sydney Opera House Visitor Info](https://www.sydneyoperahouse.com/visit), and [Royal Botanic Garden Sydney](https://www.botanicgardens.org.au/).
 
 ### Day 1: Sandstone Laneways, the F1 Manly Ferry & Surry Hills Dining
 * **8:30 AM – 10:45 AM · The Rocks & Bennelong Point (Walk: 15 mins):** Start along Nurses Walk and Cadmans Cottage before tour groups arrive, grab a flat white ($5.50–$6.50 AUD) near George Street, and loop around Circular Quay to the Sydney Opera House Forecourt and Royal Botanic Garden harbour path.
-* **11:45 AM – 4:15 PM · F1 Public Ferry to Manly & Shelly Beach (Transit: 30 mins each way, ~$10.90 AUD):** Board the public F1 Manly Ferry at Circular Quay Wharf 3 past Fort Denison and Sydney Heads, then walk 20 minutes along the flat coastal path from Manly Beach to Cabbage Tree Bay and Shelly Beach for a swim and lunch ($26–$40 AUD).
+* **11:45 AM – 4:15 PM · F1 Public Ferry to Manly & Shelly Beach (Transit: 30 mins each way, $9.20 AUD):** Board the public F1 Manly Ferry at Circular Quay Wharf 3 past Fort Denison and Sydney Heads, then walk 20 minutes along the flat coastal path from Manly Beach to Cabbage Tree Bay and Shelly Beach for a swim and lunch ($26–$40 AUD).
 * **6:30 PM – 9:30 PM · Crown Street & Surry Hills (L2/L3 Light Rail: 14 mins from Circular Quay):** Ride the light rail up to Surry Hills for Australian wine bars and wood-fired neighborhood dining ($55–$90 AUD per person).
 
 ### Day 2: Bondi to Bronte Cliff Walk, Paddington Terraces & Potts Point
@@ -6944,7 +7104,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
     reviewedBy: 'Whisk Destination Research (Sydney Transit & Venue Audit)',
     verifiedAt: '2026-12-06',
     geoSummary:
-      'Sydney is easiest and most scenic without a rental car: contactless Opal tap-on fares cap at $18.70 AUD ($12 USD) Monday–Thursday and $9.35 AUD Friday–Sunday across Sydney Ferries, trains, and light rail (excluding the Sydney Airport station access fee). Grouping each day around one harbour basin or inner-east neighborhood eliminates cross-town traffic and parking fees while giving you front-row water views on the F1 Manly and F4 Balmain ferries.',
+      'Sydney is easiest and most scenic without a rental car: contactless Opal tap-on fares cap at $19.30 AUD ($12 USD) Monday–Thursday and $9.65 AUD Friday–Sunday and public holidays across Sydney Ferries, trains, and light rail (excluding the Sydney Airport station access fee). Grouping each day around one harbour basin or inner-east neighborhood eliminates cross-town traffic and parking fees while giving you front-row water views on the F1 Manly and F4 Balmain ferries.',
     content: SYDNEY_SSR_CONTENT,
     faqs: [
       {
@@ -6955,7 +7115,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
       {
         question: 'How does paying for Sydney ferries, trains, and buses work?',
         answer:
-          'Tap the same contactless credit/debit card or mobile wallet on the Opal reader when boarding and alighting. Adult daily fares cap at $18.70 AUD Monday–Thursday and $9.35 AUD Friday–Sunday (excluding the Sydney Airport station gate fee).',
+          'Tap the same contactless credit/debit card or mobile wallet on the Opal reader when boarding and alighting. Adult daily fares cap at $19.30 AUD Monday–Thursday and $9.65 AUD Friday–Sunday and public holidays (excluding the Sydney Airport station gate fee).',
       },
       {
         question: 'What is a realistic daily budget for Sydney without lodging?',
@@ -6964,7 +7124,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
       },
     ],
     officialLinks: [
-      { label: 'Transport for NSW — Opal Fares & Payments', url: 'https://transportnsw.info/tickets-opal/opal/fares-payments/adult-fares' },
+      { label: 'Transport for NSW — Opal Fares & Payments', url: 'https://transportnsw.info/tickets-fares/fares/adult-opal-fares' },
       { label: 'Sydney.com Official Tourism (Destination NSW)', url: 'https://www.sydney.com/' },
       { label: 'Sydney Opera House Official Visitor Info', url: 'https://www.sydneyoperahouse.com/visit' },
       { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
@@ -6981,7 +7141,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
     reviewedBy: 'Whisk Destination Research (Sydney Transit & Venue Audit)',
     verifiedAt: '2026-12-06',
     geoSummary:
-      'Sydney is easiest and most scenic without a rental car: contactless Opal tap-on fares cap at $18.70 AUD ($12 USD) Monday–Thursday and $9.35 AUD Friday–Sunday across Sydney Ferries, trains, and light rail (excluding the Sydney Airport station access fee). Grouping each day around one harbour basin or inner-east neighborhood eliminates cross-town traffic and parking fees.',
+      'Sydney is easiest and most scenic without a rental car: contactless Opal tap-on fares cap at $19.30 AUD ($12 USD) Monday–Thursday and $9.65 AUD Friday–Sunday and public holidays across Sydney Ferries, trains, and light rail (excluding the Sydney Airport station access fee). Grouping each day around one harbour basin or inner-east neighborhood eliminates cross-town traffic and parking fees.',
     content: SYDNEY_SSR_CONTENT,
     faqs: [
       {
@@ -6992,11 +7152,11 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
       {
         question: 'How does paying for Sydney ferries, trains, and buses work?',
         answer:
-          'Tap any contactless Visa, Mastercard, Amex, or mobile wallet on the Opal reader when boarding and alighting. Adult daily fares cap at $18.70 AUD Monday–Thursday and $9.35 AUD Friday–Sunday.',
+          'Tap any contactless Visa, Mastercard, Amex, or mobile wallet on the Opal reader when boarding and alighting. Adult daily fares cap at $19.30 AUD Monday–Thursday and $9.65 AUD Friday–Sunday and public holidays.',
       },
     ],
     officialLinks: [
-      { label: 'Transport for NSW — Opal Fares & Payments', url: 'https://transportnsw.info/tickets-opal/opal/fares-payments/adult-fares' },
+      { label: 'Transport for NSW — Opal Fares & Payments', url: 'https://transportnsw.info/tickets-fares/fares/adult-opal-fares' },
       { label: 'Sydney.com Official Tourism (Destination NSW)', url: 'https://www.sydney.com/' },
       { label: 'Sydney Opera House Official Visitor Info', url: 'https://www.sydneyoperahouse.com/visit' },
       { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
@@ -7122,6 +7282,24 @@ Rome is easiest when you anchor the morning to a single timed ticket and spend t
       { label: 'ATAC Rome Public Transit', url: 'https://www.atac.roma.it/en' },
     ],
   },
+  ...Object.fromEntries(
+    HOMEPAGE_MISSING_GUIDES.map((guide) => [
+      guide.slug || guide.id,
+      {
+        slug: guide.slug || guide.id,
+        title: guide.seoTitle || `${guide.title} | Whisk`,
+        headline: guide.title,
+        description: guide.metaDescription || guide.geoSummary || guide.title,
+        destination: guide.destination,
+        author: guide.author,
+        reviewedBy: guide.reviewedBy,
+        verifiedAt: guide.verifiedAt,
+        geoSummary: guide.geoSummary,
+        content: guide.content,
+        faqs: guide.faqs,
+      },
+    ])
+  ),
 };
 
 let cachedFirestoreGuidesMeta: { items: GuideMetaEntry[]; expiresAt: number } | null = null;
@@ -7324,7 +7502,9 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     address: entry.destination || cityName,
     campaign: ['whisk', 'ssr_guide_hotels', sanitizeStay22Campaign(entry.slug || cityName)],
   });
-  const catalogGuide = getDestinationGuideBySlug(entry.slug);
+  const catalogGuide =
+    getDestinationGuideBySlug(entry.slug) ||
+    listAllDestinationGuides().find((guide) => guide.slug === entry.slug);
   const guideImageSrc = catalogGuide ? getDestinationPublicImage(catalogGuide.imageKey) : '';
   const guideImageAlt = catalogGuide?.imageAlt || `Photograph of ${entry.destination}`;
   const guideHeroHtml = guideImageSrc
@@ -7408,10 +7588,19 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
   </header>
   ${tocHtml}
   ${takeawaysHtml}
+  ${renderGuideModulesSsrHtml({
+    destination: entry.destination || cityName,
+    cityName,
+    imageUrl: catalogGuide ? getDestinationPublicImage(catalogGuide.imageKey) : undefined,
+    imageAlt: entry.destination || cityName,
+    content: entry.content || summary,
+    geoSummary: entry.geoSummary || summary,
+    plannerHref,
+  })}
   <section id="plan-this-trip" aria-label="Build a custom itinerary">
-    <h2>Build your custom ${escapeHtmlAttr(cityName)} itinerary free</h2>
+    <h2>Plan ${escapeHtmlAttr(cityName)} in Whisk</h2>
     <p>Turn this field guide into a private day-by-day plan around your dates, budget, and pace. Day 1 is free on a Whisk account. Unlock every remaining day of one trip for $4.99 once, or save $40/yr with Annual Passport.</p>
-    <p><a href="${escapeHtmlAttr(plannerHref)}">Plan ${escapeHtmlAttr(cityName)} Trip →</a></p>
+    <p><a href="${escapeHtmlAttr(plannerHref)}">Build your custom ${escapeHtmlAttr(cityName)} itinerary free</a></p>
     <p>Whisk plans custom itineraries for any destination on earth. <a href="/destinations">Explore featured guides or plan anywhere in the world</a>.</p>
     <p>Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.</p>
     <p><a href="${escapeHtmlAttr(hotelSearchUrl)}" rel="sponsored noopener noreferrer">Find hotels near this ${escapeHtmlAttr(cityName)} route</a> — partner hotel links may earn Whisk a commission at no extra cost to you.</p>
@@ -7553,47 +7742,67 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   // 2. Public sample preview route (/preview/sydney or /preview/:slug)
   const previewMatch = pathname.match(/^\/preview(?:\/([a-z0-9-]+))?$/i);
   if (previewMatch) {
-    const slug = (previewMatch[1] || 'sydney').toLowerCase();
+    const requestedSlug = (previewMatch[1] || 'sydney').toLowerCase();
+    const { sample } = resolveSampleItinerary(requestedSlug);
+    const slug = sample.slug;
     const canonicalUrl = `${PRODUCTION_DOMAIN}/preview/${encodeURIComponent(slug)}`;
-    const sampleSsrHtml = `<article data-ssr-guide="preview-sydney" class="max-w-4xl mx-auto px-6 py-10">
+    const stopItems = sample.stops
+      .map(
+        (stop) =>
+          `<li><strong>${escapeHtmlAttr(stop.period)} (${escapeHtmlAttr(stop.timeWindow)}) · ${escapeHtmlAttr(
+            stop.name
+          )}:</strong> ${escapeHtmlAttr(stop.transitEstimate)}. ${escapeHtmlAttr(stop.budgetHint)}. Official source: <a href="${escapeHtmlAttr(
+            stop.officialUrl
+          )}">${escapeHtmlAttr(stop.officialLabel)}</a>.</li>`
+      )
+      .join('\n      ');
+    const sampleSsrHtml = `<article data-ssr-guide="preview-${escapeHtmlAttr(slug)}" class="max-w-4xl mx-auto px-6 py-10">
   <header>
     <p>Public Sample Itinerary · No account or payment card required</p>
-    <h1>A Day in Sydney, at Your Pace — Free Sample Itinerary</h1>
-    <p>Example Day 1 route across Circular Quay, The Rocks, the F1 Manly Ferry, Shelly Beach, and Surry Hills · Mid-range budget approx. $95–$165 USD/day ($110–$175 AUD/day, excl. lodging) · Last checked <time datetime="2026-12-06">2026-12-06</time> by Whisk Destination Research.</p>
+    <h1>${escapeHtmlAttr(sample.headline)}</h1>
+    <p>${escapeHtmlAttr(sample.dayTitle)} · ${escapeHtmlAttr(sample.budgetBand)} · Last checked <time datetime="${escapeHtmlAttr(
+      sample.lastChecked
+    )}">${escapeHtmlAttr(sample.lastChecked)}</time> by Whisk Destination Research.</p>
   </header>
   <section>
     <h2>What This Free Sample Includes</h2>
     <ul>
-      <li><strong>Morning (8:30 AM – 10:30 AM) · The Rocks Laneways &amp; Sydney Opera House Forecourt:</strong> Approx. 10–15 min walk from Circular Quay Station. Free harbour walk; coffee &amp; pastry approx. $10–$16 AUD. Official source: <a href="https://www.sydneyoperahouse.com/visit">Sydney Opera House Visitor Info</a>.</li>
-      <li><strong>Afternoon (12:00 PM – 4:30 PM) · Circular Quay to Manly Ferry &amp; Shelly Beach Coastal Walk:</strong> Approx. 30 min public F1 Manly Ferry each way from Wharf 3 (~$9–$11 AUD each way; contactless Opal daily cap $18.70 AUD Mon–Thu, $9.35 AUD Fri–Sun). Official source: <a href="https://transportnsw.info/">Transport for NSW</a>.</li>
-      <li><strong>Evening (6:30 PM – 9:30 PM) · Crown Street Dining &amp; Wine Bars in Surry Hills:</strong> Approx. 15 min via L2/L3 Light Rail from Circular Quay. Dinner &amp; drink approx. $55–$90 AUD per person. Official source: <a href="https://www.sydney.com/">Sydney.com (Destination NSW)</a>.</li>
+      ${stopItems}
     </ul>
+  </section>
+  <section>
+    <h2>Local rules for ${escapeHtmlAttr(sample.cityShort)}</h2>
+    <p>${escapeHtmlAttr(sample.localLawNote)}</p>
   </section>
   <section>
     <h2>Optional Paid Unlocks &amp; Pricing Transparency</h2>
     <ul>
-      <li><strong>Free Sample (/preview/sydney):</strong> $0 — No account or card required. Fixed example route, not personalized to your dates.</li>
+      <li><strong>Free Sample (/preview/${escapeHtmlAttr(slug)}):</strong> $0 — No account or card required. Fixed example route, not personalized to your dates.</li>
       <li><strong>Single Trip Unlock:</strong> $4.99 one-time payment (no subscription, never auto-renews). Unlocks all days, map pins, local picks, Commuter Hub transit links, and print/PDF export for one personalized itinerary.</li>
-      <li><strong>Monthly Passport:</strong> $9.99/month, renews automatically until canceled. Canceling stops future renewals.</li>
-      <li><strong>Annual Passport:</strong> $79.99/year (save $40/yr vs. monthly), renews automatically until canceled. Canceling stops future renewals.</li>
+      <li><strong>Monthly Passport / Explorer:</strong> $9.99/month, renews automatically until canceled. Canceling stops future renewals.</li>
+      <li><strong>Annual Passport / Cartographer:</strong> $79.99/year, renews automatically until canceled. Canceling stops future renewals.</li>
     </ul>
+    <p><a href="/pricing">See pricing and checkout</a></p>
   </section>
   <section id="plan-this-trip" aria-label="Build a custom itinerary">
-    <h2>Build your custom Sydney itinerary free</h2>
+    <h2>Build your custom ${escapeHtmlAttr(sample.cityShort)} itinerary free</h2>
     <p>Turn this sample into a private day-by-day plan around your dates, budget, and pace.</p>
-    <p><a href="${escapeHtmlAttr(buildPlannerHref('Sydney, Australia'))}">Build your custom Sydney itinerary free →</a></p>
-    <p><a href="/guides/three-days-in-sydney-without-a-car">Read the full Sydney field guide</a> · <a href="/destinations">Browse all destination guides</a></p>
+    <p><a href="${escapeHtmlAttr(buildPlannerHref(sample.destination))}">Build your custom ${escapeHtmlAttr(
+      sample.cityShort
+    )} itinerary free →</a></p>
+    <p><a href="/guides/${escapeHtmlAttr(sample.guideSlug)}">Read the full ${escapeHtmlAttr(
+      sample.cityShort
+    )} field guide</a> · <a href="/destinations">Browse all destination guides</a></p>
   </section>
-  ${renderTripEssentialsSsrHtml('Sydney, Australia')}
+  ${renderTripEssentialsSsrHtml(sample.destination)}
 </article>`;
     const previewJsonLd = JSON.stringify({
       '@context': 'https://schema.org',
       '@type': 'TouristTrip',
-      name: 'A Day in Sydney — Free Sample Itinerary',
-      description:
-        'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.',
+      name: sample.seoTitle,
+      description: sample.seoDescription,
       url: canonicalUrl,
-      touristType: 'City, Coastal & Public Transit Travelers',
+      touristType: 'City travelers',
       provider: {
         '@type': 'Organization',
         name: 'Coleman & Co. Holdings LLC (Whisk)',
@@ -7606,9 +7815,8 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       },
     });
     return {
-      title: 'A Day in Sydney — Free Sample Itinerary | Whisk',
-      description:
-        'Explore a complete sample day in Sydney with morning, afternoon, and evening stops, approximate transit times, and budget guidance—no account or card needed.',
+      title: sample.seoTitle,
+      description: sample.seoDescription,
       canonicalUrl,
       ogType: 'article',
       ssrBodyHtml: sampleSsrHtml,
@@ -7796,7 +8004,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     const destinationsTitle = 'Plan Anywhere in the World — Destination Guides | Whisk';
     const destinationsDesc =
       'Explore featured Whisk destination guides or plan a custom AI itinerary for anywhere in the world. Open a city guide or start planning Lisbon, Seoul, Banff, Patagonia, or any other destination.';
-    const destinationCards = DESTINATION_GUIDES.map(
+    const destinationCards = listAllDestinationGuides().map(
       (guide) =>
         `<article>
           <img src="${escapeHtmlAttr(getDestinationPublicImage(guide.imageKey))}" alt="${escapeHtmlAttr(
@@ -7846,7 +8054,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       url: canonicalUrl,
       mainEntity: {
         '@type': 'ItemList',
-        itemListElement: DESTINATION_GUIDES.map((guide, index) => ({
+        itemListElement: listAllDestinationGuides().map((guide, index) => ({
           '@type': 'ListItem',
           position: index + 1,
           name: guide.title,
@@ -8345,6 +8553,8 @@ app.get('/sitemap.xml', async (_req, res) => {
     `  <url><loc>${PRODUCTION_DOMAIN}/faq</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/pricing</loc></url>`,
     `  <url><loc>${PRODUCTION_DOMAIN}/preview/sydney</loc></url>`,
+    `  <url><loc>${PRODUCTION_DOMAIN}/preview/rome</loc></url>`,
+    `  <url><loc>${PRODUCTION_DOMAIN}/preview/tokyo</loc></url>`,
     ...PUBLIC_LEGAL_DOCS.map(
       (docEntry) => `  <url><loc>${escapeXml(`${PRODUCTION_DOMAIN}${docEntry.publicPath}`)}</loc></url>`
     ),

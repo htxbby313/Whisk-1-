@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { LANDMARK_POLAROIDS, getDestinationSrcSet } from '../data/destinationMedia';
+import { getHomepageDestinationLink } from '../data/homepageDestinations';
 
 const LOCAL_NOTES = [
   {
@@ -54,6 +55,7 @@ export const DestinationSlideshow: React.FC<{ embedded?: boolean }> = ({ embedde
   }, [totalSlides]);
 
   const activeSlide = LANDMARK_POLAROIDS[slideIndex] || LANDMARK_POLAROIDS[0];
+  const activeHref = getHomepageDestinationLink(activeSlide.name)?.href || '/destinations';
   const hasImageFailed = Boolean(failedIndices[slideIndex]);
   const formattedIndex = String(slideIndex + 1).padStart(2, '0');
   const formattedTotal = String(totalSlides).padStart(2, '0');
@@ -86,20 +88,22 @@ export const DestinationSlideshow: React.FC<{ embedded?: boolean }> = ({ embedde
           <p className="text-sm text-white/85 mt-1">{activeSlide.region}</p>
         </div>
       ) : (
-        <img
-          key={activeSlide.url}
-          src={activeSlide.url}
-          srcSet={getDestinationSrcSet(activeSlide.url)}
-          sizes="(max-width: 1280px) 100vw, 1200px"
-          width={1200}
-          height={896}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setFailedIndices((prev) => ({ ...prev, [slideIndex]: true }))}
-          className="w-full h-full object-cover animate-in fade-in duration-300"
-          alt={`${activeSlide.name} — ${activeSlide.region}`}
-        />
+        <a href={activeHref} className="block w-full h-full" aria-label={`Open the ${activeSlide.name} field guide`}>
+          <img
+            key={activeSlide.url}
+            src={activeSlide.url}
+            srcSet={getDestinationSrcSet(activeSlide.url)}
+            sizes="(max-width: 1280px) 100vw, 1200px"
+            width={1200}
+            height={896}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setFailedIndices((prev) => ({ ...prev, [slideIndex]: true }))}
+            className="w-full h-full object-cover animate-in fade-in duration-300"
+            alt={`${activeSlide.name} — ${activeSlide.region}`}
+          />
+        </a>
       )}
 
       {/* Measured contrast scrim for caption & navigation legibility */}

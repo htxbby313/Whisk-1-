@@ -156,6 +156,45 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
             </div>
           </div>
 
+          <section aria-label={`${sample.cityShort} planning snapshot`} className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+              <h2 className="text-sm font-black text-[var(--whisk-navy)]">Local laws and rules</h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{sample.localLawNote}</p>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+              <h2 className="text-sm font-black text-[var(--whisk-navy)]">Booking traps to avoid</h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                {sample.slug === 'rome'
+                  ? 'Buy Colosseum tickets on ticketing.colosseo.it. Street sellers around Piazza del Colosseo are not the official channel.'
+                  : sample.slug === 'tokyo'
+                  ? 'Check Senso-ji hall hours on senso-ji.jp the same morning. Small Kiyosumi roasters often close one weekday.'
+                  : 'Buy the F1 Manly ferry with a contactless tap at Circular Quay Wharf 3. Confirm the live Transport for NSW timetable before you go.'}
+              </p>
+            </article>
+            <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+              <h2 className="text-sm font-black text-[var(--whisk-navy)]">Budget snapshot</h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{sample.budgetBand}</p>
+            </article>
+          </section>
+
+          <div className="rounded-2xl bg-[var(--whisk-navy)] text-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-amber-300">Plan this day in Whisk</p>
+              <p className="text-sm font-semibold mt-1">Keep {sample.cityShort} to these three stops, then add your dates.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                isAuthenticated
+                  ? onStartPersonalizedPlanner(targetDestination)
+                  : onCreateFreeAccount(targetDestination)
+              }
+              className="vibrant-gradient text-white px-5 py-3 rounded-2xl text-xs font-bold cursor-pointer"
+            >
+              Plan this {sample.cityShort} trip
+            </button>
+          </div>
+
           {/* Complete Visible Day 1 (No Blur) */}
           <section aria-labelledby="sample-day-heading" className="space-y-5">
             <div>
@@ -285,7 +324,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
             roamCampaign={['whisk', 'sample_preview_cta', sanitizeStay22Campaign(sample.slug)]}
             focusOptions={sample.stops.map((stop) => ({
               id: stop.id,
-              label: stop.neighborhood,
+              label: `${stop.neighborhood} · ${stop.period}`,
               locationName: stop.name,
               lat: stop.latitude,
               lng: stop.longitude,
@@ -295,7 +334,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
 
           <TripEssentials destination={sample.destination} />
 
-          <RelatedGuides currentSlug="three-days-in-sydney-without-a-car" />
+          <RelatedGuides currentSlug={sample.guideSlug} />
 
           {/* Remaining Days + First Auth Boundary */}
           <section
@@ -313,7 +352,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                 Want the full trip built around you? Choose your dates, budget, and pace.
               </h2>
               <p className="text-sm sm:text-base text-slate-600 font-medium max-w-3xl leading-relaxed">
-                This sample shows one day in Sydney—we haven’t generated your personal multi-day schedule yet. When you’re ready, enter your travel dates, budget, and pace to generate a custom itinerary for{' '}
+                This sample shows one day in {sample.cityShort}. We have not generated your personal multi-day schedule yet. When you are ready, enter your travel dates, budget, and pace to generate a custom itinerary for{' '}
                 <strong>{targetDestination}</strong> or any destination worldwide.
               </p>
             </div>
@@ -342,7 +381,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                       Ready to personalize {targetDestination}?
                     </h3>
                     <p className="text-sm text-slate-600 font-medium">
-                      Your destination is prefilled. Choose your dates, budget, and pace next—no automatic charge.
+                      Your destination is prefilled. Choose your dates, budget, and pace next. No automatic charge.
                     </p>
                   </div>
                   <button
@@ -396,47 +435,54 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
                 <div className="text-sm font-black text-[var(--whisk-navy)]">
-                  Unlock this trip — $4.99 once
+                  Single Trip Unlock · $4.99 once
                 </div>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   Unlock every day of one itinerary. No subscription.
                 </p>
-                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  One-time payment. No subscription.
-                </div>
+                <a
+                  href="/pricing"
+                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-[var(--whisk-navy)] text-white text-xs font-bold no-underline"
+                >
+                  Start a trip, then unlock for $4.99
+                </a>
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
                 <div className="text-sm font-black text-[var(--whisk-navy)]">
-                  Monthly Passport — $9.99/month
+                  Monthly Passport / Explorer · $9.99/month
                 </div>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Monthly Passport — $9.99/month, renews automatically until canceled.
+                  Unlimited itineraries. Renews automatically until canceled.
                 </p>
-                <p className="text-xs text-slate-500">
-                  Canceling stops future renewals.
-                </p>
+                <a
+                  href="/pricing"
+                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-slate-200 text-[var(--whisk-navy)] text-xs font-bold no-underline"
+                >
+                  See Monthly Passport
+                </a>
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
                 <div className="text-sm font-black text-[var(--whisk-navy)]">
-                  Annual Passport — $79.99/year
+                  Annual Passport / Cartographer · $79.99/year
                 </div>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                  Annual Passport — $79.99/year, renews automatically until canceled.
+                  A full year of unlimited itineraries. Renews automatically until canceled.
                 </p>
-                <p className="text-xs font-semibold text-emerald-700">
-                  Save $40/yr vs. monthly ($119.88/yr).
-                </p>
-                <p className="text-xs text-slate-500">
-                  Canceling stops future renewals.
-                </p>
+                <a
+                  href="/pricing"
+                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-slate-200 text-[var(--whisk-navy)] text-xs font-bold no-underline"
+                >
+                  See Annual Passport
+                </a>
               </div>
             </div>
 
+            <p className="text-xs sm:text-sm text-slate-600 font-medium">{sample.localLawNote}</p>
+
             <p className="text-xs text-slate-500 leading-relaxed">
-              <strong className="text-slate-700">Scope &amp; Affiliate Disclosure:</strong> This free sample displays a fixed Day 1 Sydney route and Days 2–3 outline (last checked December 6, 2026); it is not personalized to your travel dates until you generate a trip. Whisk is not a licensed travel agent. Outbound Stay22 hotel map and partner links may earn an affiliate commission at no extra cost to you without affecting which neighborhoods or public transit routes are recommended. Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
+              <strong className="text-slate-700">Scope &amp; Affiliate Disclosure:</strong> This free sample displays a fixed Day 1 {sample.cityShort} route and Days 2–3 outline (last checked {sample.lastChecked}); it is not personalized to your travel dates until you generate a trip. Whisk is not a licensed travel agent. Outbound Stay22 hotel map and partner links may earn an affiliate commission at no extra cost to you without affecting which neighborhoods or public transit routes are recommended. Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
             </p>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500">

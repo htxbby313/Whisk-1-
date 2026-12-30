@@ -3,8 +3,8 @@ import { ArrowRight, MapPin } from 'lucide-react';
 import {
   getDestinationPublicImage,
   getDestinationPublicImageSrcSet,
-  getRelatedDestinationGuides,
 } from '../data/destinationCatalog';
+import { listAllDestinationGuides } from '../data/homepageDestinations';
 import { buildGuidePath } from '../utils/guideUrls';
 
 interface RelatedGuidesProps {
@@ -18,7 +18,9 @@ export const RelatedGuides: React.FC<RelatedGuidesProps> = ({
   heading = 'More Destination Guides',
   onOpenGuide,
 }) => {
-  const related = getRelatedDestinationGuides(currentSlug, 6);
+  const related = listAllDestinationGuides()
+    .filter((entry) => entry.slug !== currentSlug)
+    .slice(0, 6);
   if (related.length === 0) return null;
 
   return (

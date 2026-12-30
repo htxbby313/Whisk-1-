@@ -40,6 +40,8 @@ import sydneyImg from '../assets/images/sydney_harbour_opera_1794882880146_1200.
 import sydneyImg640 from '../assets/images/sydney_harbour_opera_1794882880146_640.webp';
 
 export { sydneyImg as SYDNEY_HERO_IMAGE };
+export { romeImg as ROME_HERO_IMAGE };
+export { tokyoImg as TOKYO_HERO_IMAGE };
 import cappadociaImg from '../assets/images/cappadocia_turkey_balloons_1795582004308_1200.webp';
 import cappadociaImg640 from '../assets/images/cappadocia_turkey_balloons_1795582004308_640.webp';
 import banffImg from '../assets/images/banff_moraine_lake_1795582005514_1200.webp';
@@ -119,7 +121,7 @@ export const LANDMARK_POLAROIDS: PolaroidLandmark[] = [
   },
   {
     name: 'Tokyo, Japan',
-    region: 'Asakusa · Skytree',
+    region: 'Asakusa · Senso-ji',
     url: tokyoImg,
     accentColor: '#FF1CF7',
     fallbackGradient: 'from-[#FF1CF7] to-[#00B4FF]',
@@ -392,6 +394,7 @@ export const DESTINATION_IMAGE_BY_KEY: Record<string, string[]> = {
   tajmahal: [tajMahalImg],
   agra: [tajMahalImg],
   petra: [petraImg],
+  rio: [rioImg],
   riodejaneiro: [rioImg],
   sugarloaf: [rioImg],
   giza: [gizaImg],

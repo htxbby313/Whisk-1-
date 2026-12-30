@@ -99,13 +99,13 @@ Most rushed Sydney itineraries fail for one reason: travelers treat a sprawling 
 At Whisk, our rule is **travel better, not busier**. In Sydney, that means ditching the rental car, tapping your phone or contactless card at Circular Quay's ferry turnstiles, and anchoring each day around a single geographic cluster. You can inspect how we structure every stop in our [free Day 1 Sydney Sample Itinerary](/preview/sydney), or use the complete three-day car-free blueprint below.
 
 ### Transport Assumptions & Official Verification Links (Last Checked: December 6, 2026)
-* **Contactless Opal Tap-On Fares:** You do not need to buy a paper ticket. Tap the same Visa, Mastercard, Amex, or mobile wallet on the Opal reader when boarding and alighting ferries, trains, light rail, and buses. Adult daily fares cap at **$18.70 AUD** (Monday–Thursday) and **$9.35 AUD** (Friday–Sunday), with a **$50 AUD** weekly cap. Verify current fare tables and service alerts at [Transport for NSW (transportnsw.info)](https://transportnsw.info/tickets-opal/opal/fares-payments/adult-fares).
+* **Contactless Opal Tap-On Fares:** You do not need to buy a paper ticket. Tap the same Visa, Mastercard, Amex, or mobile wallet on the Opal reader when boarding and alighting ferries, trains, light rail, and buses. Adult daily fares cap at **$19.30 AUD** (Monday–Thursday) and **$9.65 AUD** (Friday–Sunday and public holidays), with a **$50 AUD** weekly cap. Verify current fare tables and service alerts at [Transport for NSW (transportnsw.info)](https://transportnsw.info/tickets-fares/fares/adult-opal-fares).
 * **Airport Link Note:** The T8 Airport & South Line train from Sydney Airport (SYD) to Circular Quay takes ~13 minutes and includes an airport station access fee (~$17.34 AUD adult gate fee, separate from the daily Opal cap).
 * **Official Visitor & Venue Sources:** Always confirm live ferry timetables, special-event forecourt closures, and coastal track advisories via [Sydney.com (Destination NSW)](https://www.sydney.com/), [Sydney Opera House Visitor Info](https://www.sydneyoperahouse.com/visit), and [Royal Botanic Garden Sydney](https://www.botanicgardens.org.au/).
 
 ### Day 1: Sandstone Laneways, the F1 Manly Ferry & Surry Hills Dining
 * **8:30 AM – 10:45 AM · The Rocks & Bennelong Point (Walk: 15 mins):** Exit Circular Quay Station (T2/T3 train or L2 Light Rail) and start along **Nurses Walk** and Cadmans Cottage before tour groups arrive. Pick up a flat white ($5.50–$6.50 AUD) and pastry near George Street, then walk the waterfront promenade to the **Sydney Opera House Forecourt** and the harbour edge of the **Royal Botanic Garden** toward Mrs Macquarie's Chair.
-* **11:45 AM – 4:15 PM · F1 Public Ferry to Manly & Shelly Beach (Transit: 30 mins each way, ~$10.90 AUD):** Skip $55 tourist harbour cruises and board the green-and-gold **F1 Manly Ferry** at Circular Quay Wharf 3. Grab an outside deck rail as you pass Fort Denison and Sydney Heads. In Manly, walk down The Corso to the oceanfront and follow the flat 20-minute coastal path south to **Cabbage Tree Bay and Shelly Beach** for a swim and casual coastal lunch ($26–$40 AUD).
+* **11:45 AM – 4:15 PM · F1 Public Ferry to Manly & Shelly Beach (Transit: 30 mins each way, $9.20 AUD):** Skip $55 tourist harbour cruises and board the green-and-gold **F1 Manly Ferry** at Circular Quay Wharf 3. Grab an outside deck rail as you pass Fort Denison and Sydney Heads. In Manly, walk down The Corso to the oceanfront and follow the flat 20-minute coastal path south to **Cabbage Tree Bay and Shelly Beach** for a swim and casual coastal lunch ($26–$40 AUD).
 * **6:30 PM – 9:30 PM · Crown Street & Surry Hills (L2/L3 Light Rail: 14 mins from Circular Quay):** Ride the light rail up to Surry Hills. Start with an Australian wine or local craft beer along **Crown Street**, followed by wood-fired plates or modern Southeast Asian dining ($55–$90 AUD per person).
 
 > The public F1 Manly Ferry from Circular Quay Wharf 3 follows the exact same harbour centerline past the Opera House and Harbour Bridge as private sightseeing cruises—for a fraction of the price.
@@ -132,7 +132,7 @@ export const PRIORITY_GEO_GUIDES: BlogPost[] = [
     metaDescription:
       'Explore Sydney for 3 days without a rental car using Opal public ferries, light rail, and neighborhood clusters across The Rocks, Manly, Surry Hills, and Bondi.',
     geoSummary:
-      'Sydney is easiest and most scenic without a rental car: contactless Opal tap-on fares cap at $18.70 AUD ($12 USD) Monday–Thursday and $9.35 AUD Friday–Sunday across Sydney Ferries, trains, and light rail (excluding the Sydney Airport station access fee). Grouping each day around one harbour basin or inner-east neighborhood eliminates cross-town traffic and parking fees while giving you front-row water views on the F1 Manly and F4 Balmain ferries. Expect to spend roughly $110–$175 AUD ($72–$115 USD) per day on transit, specialty coffee, casual coastal lunches, and neighborhood dining.',
+      'Sydney is easiest and most scenic without a rental car: contactless Opal tap-on fares cap at $19.30 AUD ($12 USD) Monday–Thursday and $9.65 AUD Friday–Sunday and public holidays across Sydney Ferries, trains, and light rail (excluding the Sydney Airport station access fee). Grouping each day around one harbour basin or inner-east neighborhood eliminates cross-town traffic and parking fees while giving you front-row water views on the F1 Manly and F4 Balmain ferries. Expect to spend roughly $110–$175 AUD ($72–$115 USD) per day on transit, specialty coffee, casual coastal lunches, and neighborhood dining.',
     neighborhoods: [
       'Circular Quay & The Rocks',
       'Manly & Shelly Beach',
@@ -165,12 +165,12 @@ export const PRIORITY_GEO_GUIDES: BlogPost[] = [
       {
         question: 'How does paying for Sydney ferries, trains, and buses work?',
         answer:
-          'You do not need to buy a physical Opal ticket. Tap the same Visa, Mastercard, Amex, or Apple/Google Pay wallet at the reader when boarding and alighting. Adult daily fares cap at $18.70 AUD Monday–Thursday and $9.35 AUD Friday–Sunday (airport station gate access fee excluded). Confirm latest rates at [Transport for NSW](https://transportnsw.info/).',
+          'You do not need to buy a physical Opal ticket. Tap the same Visa, Mastercard, Amex, or Apple/Google Pay wallet at the reader when boarding and alighting. Adult daily fares cap at $19.30 AUD Monday–Thursday and $9.65 AUD Friday–Sunday and public holidays (airport station gate access fee excluded). Confirm latest rates at [Transport for NSW](https://transportnsw.info/).',
       },
       {
         question: 'What is a realistic daily budget for Sydney without lodging?',
         answer:
-          'A comfortable mid-range pace runs $110–$175 AUD ($72–$115 USD) per person per day: $9.35–$18.70 AUD for capped public transit, $14–$22 AUD for morning flat whites and bakery stops, $26–$40 AUD for lunch, and $55–$90 AUD for an evening bistro or wine bar in Surry Hills or Potts Point.',
+          'A comfortable mid-range pace runs $110–$175 AUD ($72–$115 USD) per person per day: $9.65–$19.30 AUD for capped public transit, $14–$22 AUD for morning flat whites and bakery stops, $26–$40 AUD for lunch, and $55–$90 AUD for an evening bistro or wine bar in Surry Hills or Potts Point.',
       },
       {
         question: 'Can I preview this Sydney route as a time-blocked itinerary before signing up?',

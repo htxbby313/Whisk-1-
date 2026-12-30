@@ -1,7 +1,6 @@
 import * as React from 'react';
 import { ArrowRight, Compass, MapPin, Search, Shuffle } from 'lucide-react';
 import {
-  DESTINATION_GUIDES,
   buildPlannerHref,
   destinationSearchHaystack,
   getDestinationPublicImage,
@@ -12,6 +11,9 @@ import {
   type DestinationRegion,
   type DestinationVibe,
 } from '../data/destinationCatalog';
+import { listAllDestinationGuides } from '../data/homepageDestinations';
+
+const DESTINATION_GUIDES = listAllDestinationGuides();
 import { buildGuidePath } from '../utils/guideUrls';
 import { WorldwidePlannerBar } from './WorldwidePlannerBar';
 
@@ -48,7 +50,7 @@ export const DestinationsHubPage: React.FC<DestinationsHubPageProps> = ({
   onOpenSamplePreview,
   onStartPlanning,
 }) => {
-  const regions = listDestinationRegions();
+  const regions = listDestinationRegions(DESTINATION_GUIDES);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [regionFilter, setRegionFilter] = React.useState<'all' | DestinationRegion>('all');
   const [styleFilter, setStyleFilter] = React.useState<StyleFilter>('all');
