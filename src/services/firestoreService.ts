@@ -31,6 +31,7 @@ import {
   resolvePostImage,
   resolveVerifiedPostImage,
 } from '../data/destinationMedia';
+import { buildGuideEditorialFields } from '../lib/guideEditorialFields';
 
 // --- Defensive Payload Helpers ---
 const safeStr = (val: unknown, maxLen: number, fallback = ''): string => {
@@ -1106,6 +1107,9 @@ export interface AdminGuideDraftInput {
   keywords: string[];
   neighborhoods?: string[];
   isPublished: boolean;
+  author?: string;
+  authorRole?: string;
+  publishedAt?: string;
 }
 
 export async function adminSaveCommunityGuide(
@@ -1152,6 +1156,7 @@ export async function adminSaveCommunityGuide(
         keywords: cleanKeywords,
         neighborhoods: cleanNeighborhoods.length > 0 ? cleanNeighborhoods : undefined,
         isPublished: Boolean(input.isPublished),
+        ...buildGuideEditorialFields(input),
         updatedAt: serverTimestamp(),
       });
       await updateDoc(ref, updatePayload);
@@ -1170,6 +1175,9 @@ export async function adminSaveCommunityGuide(
         keywords: cleanKeywords,
         neighborhoods: cleanNeighborhoods,
         isPublished: Boolean(input.isPublished),
+        author: updatePayload.author || (typeof existingData.author === 'string' ? existingData.author : undefined),
+        authorRole: updatePayload.authorRole || (typeof existingData.authorRole === 'string' ? existingData.authorRole : undefined),
+        publishedAt: updatePayload.publishedAt || (typeof existingData.publishedAt === 'string' ? existingData.publishedAt : undefined),
         createdAt: toIsoString(existingData.createdAt),
         updatedAt: new Date().toISOString(),
       };
@@ -1190,6 +1198,7 @@ export async function adminSaveCommunityGuide(
       keywords: cleanKeywords,
       neighborhoods: cleanNeighborhoods.length > 0 ? cleanNeighborhoods : undefined,
       isPublished: Boolean(input.isPublished),
+      ...buildGuideEditorialFields(input),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -1210,6 +1219,9 @@ export async function adminSaveCommunityGuide(
       keywords: cleanKeywords,
       neighborhoods: cleanNeighborhoods,
       isPublished: Boolean(input.isPublished),
+      author: createPayload.author,
+      authorRole: createPayload.authorRole,
+      publishedAt: createPayload.publishedAt,
       createdAt: nowIso,
       updatedAt: nowIso,
     };

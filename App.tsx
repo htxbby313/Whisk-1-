@@ -177,6 +177,8 @@ import {
 } from './src/data/destinationMedia';
 import { PRIORITY_GEO_GUIDES } from './src/data/priorityGeoArticles';
 import { HOMEPAGE_MISSING_GUIDES, getHomepageDestinationLink } from './src/data/homepageDestinations';
+import { FEATURED_DESTINATION_GUIDES } from './src/data/featuredDestinationGuides';
+import { guidePublicationDate } from './src/lib/guideEditorialFields';
 
 const MapsQuotaBanner = () => (
   <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
@@ -304,6 +306,7 @@ function buildEditorialGuideFromItinerary(trip: TripItinerary): BlogPost {
 
 const INITIAL_ARTICLES: BlogPost[] = [
   ...PRIORITY_GEO_GUIDES,
+  ...FEATURED_DESTINATION_GUIDES,
   ...HOMEPAGE_MISSING_GUIDES,
   {
     id: 'static-1',
@@ -2654,6 +2657,19 @@ const BlogPostDisplay = ({
 
     const loadVerifiedPhotos = async () => {
       let resolvedCover = initialCover;
+      if (post.photoCredits && post.photoCredits.length > 0) {
+        const credited = post.photoCredits;
+        if (!cancelled) {
+          setDetailImg(credited[0].url);
+          setGalleryPhotos(
+            credited.slice(1).map((photo) => ({
+              url: photo.url,
+              caption: `${photo.caption}. Photo: ${photo.attribution}, ${photo.license}`,
+            }))
+          );
+        }
+        return;
+      }
       if (!resolvedCover) {
         resolvedCover = await fetchVerifiedDestinationPhoto(post.destination, {
           neighborhoods: post.neighborhoods,
@@ -2861,7 +2877,11 @@ const BlogPostDisplay = ({
                   setDetailImg(fallbackGalleryUrl);
                 }}
                 className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700"
-                alt={`Verified photograph of ${post.destination}`}
+                alt={post.photoCredits?.[0]?.caption || `Verified photograph of ${post.destination}`}
+                width={1200}
+                height={800}
+                fetchPriority="high"
+                decoding="async"
               />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent pointer-events-none" />
@@ -2888,27 +2908,25 @@ const BlogPostDisplay = ({
           <div className="p-5 sm:p-8 lg:p-12 space-y-8">
             {/* Headline + Subtle Metadata */}
             <div>
-              <div className="flex flex-wrap items-center gap-2 text-slate-500 font-semibold text-xs uppercase tracking-[0.14em] mb-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-500 font-semibold text-xs uppercase tracking-[0.14em] mb-3">
                 <span>{readMinutes} min read</span>
-                <span>·</span>
                 <span>
                   By {post.author && post.author.trim() ? post.author : 'Coleman & Co. Editorial · Whisk Destination Research'}
                 </span>
-                <span>·</span>
+                {post.authorRole && post.authorRole.trim() && <span>{post.authorRole}</span>}
                 <span>
                   Reviewed by {post.reviewedBy && post.reviewedBy.trim() ? post.reviewedBy : 'Whisk Editorial Review'}
                 </span>
-                <span>·</span>
+                <span className="text-emerald-700">
+                  {guidePublicationDate(post) ? `Published ${guidePublicationDate(post)}` : 'Published'}
+                </span>
                 <span className="text-emerald-700">
                   Last checked: {post.verifiedAt && post.verifiedAt.trim() ? post.verifiedAt : '2026-12-06'}
                 </span>
                 {post.neighborhoods && post.neighborhoods.length > 0 && (
-                  <>
-                    <span>·</span>
-                    <span className="text-[var(--whisk-terracotta)]">
-                      {post.neighborhoods.slice(0, 3).join(' · ')}
-                    </span>
-                  </>
+                  <span className="text-[var(--whisk-terracotta)]">
+                    {post.neighborhoods.slice(0, 3).join(' · ')}
+                  </span>
                 )}
               </div>
               <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-[var(--whisk-navy)] tracking-tight leading-snug">
@@ -2976,11 +2994,43 @@ const BlogPostDisplay = ({
               </section>
             )}
 
+            {post.photoCredits && post.photoCredits.length > 0 && (
+              <section aria-labelledby="guide-photo-credits" className="space-y-3">
+                <h2 id="guide-photo-credits" className="text-lg font-black text-[var(--whisk-navy)]">
+                  Photos of {destinationCity}
+                </h2>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                  {post.photoCredits.map((photo, index) => (
+                    <figure key={photo.url} className="overflow-hidden rounded-2xl bg-slate-100">
+                      <img
+                        src={photo.url}
+                        alt={photo.caption}
+                        width={640}
+                        height={426}
+                        loading={index === 0 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        className="h-32 sm:h-40 w-full object-cover"
+                      />
+                      <figcaption className="px-3 py-2 text-[11px] font-semibold text-slate-600">
+                        {photo.caption}
+                        <span className="block font-medium text-slate-500">
+                          Photo: {photo.attribution}, {photo.license}.{' '}
+                          <a href={photo.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline">
+                            Source
+                          </a>
+                        </span>
+                      </figcaption>
+                    </figure>
+                  ))}
+                </div>
+              </section>
+            )}
+
             <GuideUtilityModules
               destination={post.destination}
               content={post.content}
               geoSummary={post.geoSummary}
-              photos={allVisualPhotos}
+              photos={post.photoCredits && post.photoCredits.length > 0 ? [] : allVisualPhotos}
               onPlanTrip={() => onPlanDestination(post.destination)}
             />
 
@@ -5342,7 +5392,7 @@ export default function App() {
   const baseArticles = React.useMemo(() => {
     const seenKeys = new Set<string>();
     const combined: BlogPost[] = [];
-    for (const item of [...PRIORITY_GEO_GUIDES, ...publicGuides, ...tripDerivedGuides, ...INITIAL_ARTICLES]) {
+    for (const item of [...PRIORITY_GEO_GUIDES, ...publicGuides, ...FEATURED_DESTINATION_GUIDES, ...tripDerivedGuides, ...INITIAL_ARTICLES]) {
       const dedupeKey = item.slug || item.id;
       const itineraryKey = item.itineraryId ? `itin:${item.itineraryId}` : null;
       const titleKey = `title:${(item.title || '').trim().toLowerCase()}`;

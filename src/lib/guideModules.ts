@@ -5,6 +5,7 @@ export interface GuideTimedBlock {
   timeWindow: string;
   title: string;
   detail: string;
+  dayLabel?: string;
   transit?: string;
   cost?: string;
 }
@@ -32,6 +33,17 @@ function periodFromClock(raw: string): GuidePeriod {
   return 'Evening';
 }
 
+function findTitleDetailBoundary(text: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length - 1; i += 1) {
+    const char = text[i];
+    if (char === '(') depth += 1;
+    else if (char === ')' && depth > 0) depth -= 1;
+    else if (char === ':' && depth === 0 && /\s/.test(text[i + 1] || '')) return i;
+  }
+  return -1;
+}
+
 function firstMatch(text: string, pattern: RegExp): string | undefined {
   const match = text.match(pattern);
   return match?.[0]?.trim();
@@ -40,20 +52,35 @@ function firstMatch(text: string, pattern: RegExp): string | undefined {
 export function parseGuideTimedBlocks(content: string): GuideTimedBlock[] {
   const lines = (content || '').split('\n');
   const blocks: GuideTimedBlock[] = [];
+  let dayLabel: string | undefined;
 
   for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i].replace(/^\*\s*/, '').replace(/^#+\s*/, '').trim();
+    const rawLine = lines[i].trim();
+    const dayMatch = rawLine.match(/^###\s+(Day\s+\d+[^]*)$/i);
+    if (dayMatch) {
+      dayLabel = dayMatch[1].replace(/\*\*/g, '').trim();
+      continue;
+    }
+
+    const line = rawLine.replace(/^\*\s*/, '').replace(/^#+\s*/, '').replace(/\*\*/g, '').trim();
     const timeMatch = line.match(TIME_RANGE);
     if (!timeMatch) continue;
 
-    const title = line
+    const periodLabel = line.match(/^(Morning|Lunch|Afternoon|Dinner|Evening)\b/i)?.[1];
+    const withoutTime = line
       .replace(TIME_RANGE, '')
+      .replace(/^(Morning|Lunch|Afternoon|Dinner|Evening)\b/i, '')
       .replace(/^[·:\-–\s]+/, '')
-      .replace(/\*\*/g, '')
       .trim();
+    const boundary = findTitleDetailBoundary(withoutTime);
+    const title = (boundary >= 0 ? withoutTime.slice(0, boundary) : withoutTime)
+      .replace(/[·:\-–\s]+$/, '')
+      .trim();
+    const inlineDetail = boundary >= 0 ? withoutTime.slice(boundary + 1).trim() : '';
     if (!title) continue;
 
     const detailParts: string[] = [];
+    if (inlineDetail) detailParts.push(inlineDetail);
     for (let j = i + 1; j < Math.min(lines.length, i + 6); j += 1) {
       const next = lines[j].trim();
       if (!next) continue;
@@ -62,22 +89,25 @@ export function parseGuideTimedBlocks(content: string): GuideTimedBlock[] {
     }
     const detail = detailParts.join(' ').slice(0, 280);
     blocks.push({
-      period: periodFromClock(timeMatch[1]),
+      period: periodLabel
+        ? ((periodLabel[0].toUpperCase() + periodLabel.slice(1).toLowerCase()) as GuidePeriod)
+        : periodFromClock(timeMatch[1]),
       timeWindow: `${timeMatch[1]} – ${timeMatch[2]}`,
       title,
-      detail: detail || title,
-      transit: firstMatch(detail, /(Walk|Transit|Metro|Ferry|Train|Bus|Tram)[^.]{0,80}/i),
-      cost: firstMatch(detail, /(?:approx\.?\s*)?(?:\$|€|¥|£)[\d.,]+(?:\s*[–-]\s*(?:\$|€|¥|£)?[\d.,]+)?(?:\s*[A-Z]{3})?/i),
+      detail: detail && detail !== title ? detail : title,
+      dayLabel,
+      transit: firstMatch(detail, /\b(Walk|Transit|Metro|Ferry|Train|Bus|Tram)\b[^.]{0,80}/i),
+      cost: firstMatch(`${title} ${detail}`, /(?:€|R)\s?\d[\d.,]*|\$\d[\d.,]*/i),
     });
   }
 
   const seen = new Set<string>();
   return blocks.filter((block) => {
-    const key = `${block.timeWindow}|${block.title}`;
+    const key = `${block.dayLabel || ''}|${block.timeWindow}|${block.title}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
-  }).slice(0, 9);
+  }).slice(0, 40);
 }
 
 export function buildGuideCallouts(options: {
@@ -87,24 +117,39 @@ export function buildGuideCallouts(options: {
 }): GuideCallouts {
   const content = options.content || '';
   const localSection = content.match(/### Local rules\n([\s\S]*?)(?:\n### |\n## |$)/i)?.[1]?.trim();
+  const bookingSection = content.match(/### Booking traps\n([\s\S]*?)(?:\n### |\n## |$)/i)?.[1]?.trim();
+  const budgetSection = content.match(/### Budget snapshot\n([\s\S]*?)(?:\n### |\n## |$)/i)?.[1]?.trim();
   const bookingLine =
     content.match(/\*\*Booking:\*\*\s*([^\n]+)/i)?.[1] ||
     content.match(/Reserve[^\n.]{0,140}/i)?.[0] ||
     content.match(/official[^\n.]{0,140}ticket[^\n.]{0,80}/i)?.[0];
   const budgetLine =
-    firstMatch(content, /(?:daily|spend|budget)[^\n]{0,80}(?:\$|€|¥|£)[^\n]{0,40}/i) ||
-    firstMatch(options.geoSummary || '', /(?:\$|€|¥|£)[^\n]{0,40}/i);
+    budgetSection ||
+    firstMatch(options.geoSummary || '', /(?:€|£|¥|\$|R\s?)\d[^\n]{0,80}/);
+
+  const cleanCallout = (value: string) =>
+    value
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/g, '$1')
+      .replace(/^\*\s*/gm, '')
+      .replace(/\*\*/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 360);
 
   return {
-    localRules:
+    localRules: cleanCallout(
       localSection ||
-      `Bookings, permits, and travel activities in ${options.destination} follow local laws and official operator rules. Confirm requirements before you go.`,
-    bookingTraps:
-      bookingLine ||
-      `Skip street resellers and unverified ticket sellers in ${options.destination}. Use official ticket portals and confirm hours the same day.`,
-    budgetSnapshot:
+        `Bookings, permits, and travel activities in ${options.destination} follow local laws and official operator rules. Confirm requirements before you go.`
+    ),
+    bookingTraps: cleanCallout(
+      bookingSection ||
+        bookingLine ||
+        `Skip street resellers and unverified ticket sellers in ${options.destination}. Use official ticket portals and confirm hours the same day.`
+    ),
+    budgetSnapshot: cleanCallout(
       budgetLine ||
-      `Use the timed blocks below for transit and meal ranges, then confirm live prices with the venue or operator.`,
+        `Use the timed blocks below for transit and ticket ranges, then confirm live prices with the venue or operator.`
+    ),
   };
 }
 
@@ -135,7 +180,9 @@ export function renderGuideModulesSsrHtml(options: {
       ? `<ol>${blocks
           .map(
             (block) =>
-              `<li><strong>${escapeHtml(block.period)} · ${escapeHtml(block.timeWindow)} · ${escapeHtml(block.title)}</strong><p>${escapeHtml(block.detail)}</p>${
+              `<li>${block.dayLabel ? `<p>${escapeHtml(block.dayLabel)}</p>` : ''}<strong>${escapeHtml(block.period)} · ${escapeHtml(block.timeWindow)} · ${escapeHtml(block.title)}</strong>${
+                block.detail !== block.title ? `<p>${escapeHtml(block.detail)}</p>` : ''
+              }${
                 block.transit && !/^transit:/i.test(block.detail)
                   ? `<p>Transit: ${escapeHtml(block.transit)}</p>`
                   : ''
@@ -145,7 +192,7 @@ export function renderGuideModulesSsrHtml(options: {
       : `<p>Open this guide for neighborhood clusters, then build a timed Whisk plan for ${escapeHtml(options.cityName)}.</p>`;
 
   return `<section id="trip-modules" aria-label="${escapeHtml(options.cityName)} trip modules">
-  <h2>${escapeHtml(options.cityName)} in morning, afternoon, and evening blocks</h2>
+  <h2>${escapeHtml(options.cityName)} in morning, lunch, afternoon, dinner, and evening blocks</h2>
   <p>Place names, walking times, and the booking rules that usually sit in separate tabs.</p>
   ${photo}
   ${blockHtml}

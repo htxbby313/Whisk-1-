@@ -30,7 +30,7 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
           Timed plan
         </p>
         <h2 id="guide-modules-heading" className="text-2xl sm:text-3xl font-black text-[var(--whisk-navy)] tracking-tight">
-          {city} in morning, afternoon, and evening blocks
+          {city} in morning, lunch, afternoon, dinner, and evening blocks
         </h2>
         <p className="text-sm text-slate-600 font-medium">
           Place names, walking times, and the booking rules that usually sit in separate tabs.
@@ -61,8 +61,13 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
 
       {blocks.length > 0 ? (
         <ol className="space-y-3">
-          {blocks.map((block) => (
+          {blocks.map((block, index) => (
             <li key={`${block.timeWindow}-${block.title}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+              {block.dayLabel && block.dayLabel !== blocks[index - 1]?.dayLabel && (
+                <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--whisk-terracotta)]">
+                  {block.dayLabel}
+                </p>
+              )}
               <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
                 <span className="px-2.5 py-1 rounded-lg bg-[var(--whisk-navy)] text-white">{block.period}</span>
                 <span className="text-slate-500 tabular-nums inline-flex items-center gap-1">
@@ -71,10 +76,14 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
                 </span>
               </div>
               <h3 className="text-base font-black text-[var(--whisk-navy)]">{block.title}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{block.detail}</p>
+              {block.detail !== block.title && (
+                <p className="text-sm text-slate-600 leading-relaxed">{block.detail}</p>
+              )}
               <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-600">
-                {block.transit && <span>{block.transit}</span>}
-                {block.cost && (
+                {block.transit && !block.detail.toLowerCase().includes(block.transit.toLowerCase()) && (
+                  <span>{block.transit}</span>
+                )}
+                {block.cost && !block.detail.includes(block.cost.replace(/[.,]$/, '')) && (
                   <span className="inline-flex items-center gap-1">
                     <Wallet className="w-3.5 h-3.5" />
                     {block.cost}

@@ -197,7 +197,7 @@ service cloud.firestore {
 
     function isValidPublishedGuide(data) {
       return data.keys().hasAll(['ownerId', 'itineraryId', 'title', 'metaDescription', 'content', 'destination', 'imageUrl', 'keywords', 'isPublished', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'itineraryId', 'slug', 'title', 'seoTitle', 'metaDescription', 'geoSummary', 'content', 'destination', 'imageUrl', 'keywords', 'neighborhoods', 'faqs', 'geoCoordinates', 'isPublished', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'itineraryId', 'slug', 'title', 'seoTitle', 'metaDescription', 'geoSummary', 'content', 'destination', 'imageUrl', 'keywords', 'neighborhoods', 'faqs', 'geoCoordinates', 'isPublished', 'author', 'authorRole', 'publishedAt', 'createdAt', 'updatedAt'])
         && data.ownerId is string && isValidId(data.ownerId)
         && data.itineraryId is string && isValidId(data.itineraryId)
         && isValidOptionalString(data, 'slug', 180)
@@ -205,6 +205,9 @@ service cloud.firestore {
         && isValidOptionalString(data, 'seoTitle', 120)
         && data.metaDescription is string && data.metaDescription.size() >= 1 && data.metaDescription.size() <= 320
         && isValidOptionalString(data, 'geoSummary', 1200)
+        && isValidOptionalString(data, 'author', 120)
+        && isValidOptionalString(data, 'authorRole', 80)
+        && isValidOptionalString(data, 'publishedAt', 40)
         && data.content is string && data.content.size() >= 1 && data.content.size() <= 20000
         && data.destination is string && data.destination.size() >= 1 && data.destination.size() <= 150
         && data.imageUrl is string && data.imageUrl.size() >= 1 && data.imageUrl.size() <= 500
@@ -413,7 +416,7 @@ service cloud.firestore {
           )
           || (
             isAdmin()
-            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'seoTitle', 'slug', 'metaDescription', 'geoSummary', 'content', 'destination', 'imageUrl', 'keywords', 'neighborhoods', 'faqs', 'geoCoordinates', 'isPublished', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'seoTitle', 'slug', 'metaDescription', 'geoSummary', 'content', 'destination', 'imageUrl', 'keywords', 'neighborhoods', 'faqs', 'geoCoordinates', 'isPublished', 'author', 'authorRole', 'publishedAt', 'updatedAt'])
           )
         );
       allow delete: if isValidId(guideId) && isVerifiedUser() && (existing().ownerId == request.auth.uid || isAdmin());

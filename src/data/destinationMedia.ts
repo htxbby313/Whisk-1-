@@ -428,6 +428,11 @@ export const DESTINATION_IMAGE_BY_KEY: Record<string, string[]> = {
   goa: [goaImg],
   fontainhas: [goaImg],
   mandrem: [goaImg],
+  athens: ['/img/destinations/athens.webp'],
+  acropolis: ['/img/destinations/athens.webp'],
+  johannesburg: ['/img/destinations/johannesburg.webp'],
+  sandton: ['/img/destinations/johannesburg.webp'],
+  rosebank: ['/img/destinations/johannesburg.webp'],
 };
 
 export const LOCAL_TRAVEL_IMAGE_POOL = [
