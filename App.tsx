@@ -111,7 +111,13 @@ import {
   writePlannerDraft,
   type PlannerDraft,
 } from './src/lib/plannerDraft';
-import { trackFunnelEvent } from './src/lib/funnelClient';
+import { trackAffiliateClick, trackFunnelEvent } from './src/lib/funnelClient';
+import { getClientAffiliateConfig, loadClientAffiliateConfig } from './src/lib/affiliateClient';
+import {
+  buildGetYourGuideSearchUrl,
+  resolveAiraloAffiliateUrl,
+  buildSafetyWingUrl,
+} from './src/utils/affiliates';
 import {
   cleanGuideSummaryText,
   getVerificationDisplay,
@@ -2123,16 +2129,24 @@ const ActionSidebar = ({
     campaign: ['whisk', 'trip_sidebar_cars', cityCampaign],
   });
 
-  const activitiesUrl = buildStay22AllezUrl({
-    category: 'activity',
-    lat: experienceRecommendation?.latitude ?? primaryCoords?.latitude,
-    lng: experienceRecommendation?.longitude ?? primaryCoords?.longitude,
-    address: destination,
-    search: experienceRecommendation?.name,
-    checkin: startDate,
-    checkout: endDate,
-    campaign: ['whisk', 'trip_sidebar_activities', cityCampaign],
-  });
+  const [affiliateConfig, setAffiliateConfig] = React.useState(getClientAffiliateConfig);
+  React.useEffect(() => {
+    let cancelled = false;
+    void loadClientAffiliateConfig().then((next) => {
+      if (!cancelled) setAffiliateConfig(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const activitiesUrl = buildGetYourGuideSearchUrl(
+    experienceRecommendation?.name
+      ? `${experienceRecommendation.name} ${cityLabel}`
+      : `${cityLabel} tours`,
+    affiliateConfig.getYourGuidePartnerId
+  );
+  const airaloLink = resolveAiraloAffiliateUrl(affiliateConfig.airaloAffiliateUrl);
+  const insuranceUrl = buildSafetyWingUrl(affiliateConfig.safetyWingAmbassadorId);
 
   const packageBundleUrl = buildStay22AllezUrl({
     category: 'package',
@@ -2247,6 +2261,7 @@ const ActionSidebar = ({
             href={activitiesUrl}
             target="_blank"
             rel="sponsored noopener noreferrer"
+            onClick={() => trackAffiliateClick('getyourguide', destination)}
             className="w-full px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors"
           >
             <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)] min-w-0">
@@ -2289,9 +2304,10 @@ const ActionSidebar = ({
             </span>
           </a>
           <a
-            href="https://airalo.tp.st/kU2qA8i9"
+            href={airaloLink.href}
             target="_blank"
-            rel="sponsored noopener noreferrer"
+            rel={airaloLink.affiliated ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
+            onClick={() => trackAffiliateClick('airalo', destination)}
             className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
           >
             <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
@@ -2301,9 +2317,23 @@ const ActionSidebar = ({
             <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           </a>
           <a
+            href={insuranceUrl}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            onClick={() => trackAffiliateClick('safetywing', destination)}
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
+          >
+            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
+              <Shield className="w-4 h-4 text-emerald-600 shrink-0" />
+              Travel medical insurance
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+          </a>
+          <a
             href="https://prioritypass.tp.st/u5mG3P8m"
             target="_blank"
             rel="sponsored noopener noreferrer"
+            onClick={() => trackAffiliateClick('prioritypass', destination)}
             className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
           >
             <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
@@ -3360,7 +3390,7 @@ const BlogPostDisplay = ({
                 <span className="font-semibold">whisk.travel</span>). Whisk is an AI-assisted itinerary planning and local-guide service, not a licensed travel agent or booking merchant of record. AI-generated route ideas are separated from editor-checked facts; always confirm live opening hours, ticket availability, transit disruptions, and accessibility directly with official operators before departure.
               </p>
               <p>
-                <strong className="text-slate-800">Affiliate &amp; Commercial Independence Disclosure:</strong> Outbound accommodation, eSIM, lounge, and activity links (such as Stay22, Airalo, and Priority Pass) may earn an affiliate commission at no extra cost to you. Commercial relationships never determine which neighborhoods, walking loops, or public transit routes our editorial guides recommend.
+                <strong className="text-slate-800">Affiliate &amp; Commercial Independence Disclosure:</strong> Outbound accommodation, tour, insurance, eSIM, and lounge links (such as Stay22, GetYourGuide, Viator, SafetyWing, Airalo, and Priority Pass) may earn an affiliate commission at no extra cost to you. Commercial relationships never determine which neighborhoods, walking loops, or public transit routes our editorial guides recommend.
               </p>
               <p>
                 <strong className="text-slate-800">Local laws and booking rules:</strong> Bookings, permits, and travel activities are subject to the local laws and regulations of {post.destination}. Verify official local requirements before booking.

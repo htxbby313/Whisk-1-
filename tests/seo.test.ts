@@ -208,6 +208,11 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(previewHtml, /\$9\.20/);
     assert.match(previewHtml, /\$19\.30/);
     assert.match(previewHtml, /Trip Essentials for Sydney/i);
+    assert.match(previewHtml, /partner_id=0QQALRV/);
+    assert.match(previewHtml, /pid=P00341775/);
+    assert.match(previewHtml, /referenceID=26670879/);
+    assert.doesNotMatch(previewHtml, /809946/);
+    assert.doesNotMatch(previewHtml, /kU2qA8i9/);
     assert.match(previewHtml, /\/destinations/);
     assert.match(previewHtml, /property="og:image"[^>]+content="https:\/\/whisk\.travel\/img\/destinations\/sydney\.webp"/i);
     assert.match(previewHtml, /Planned with whisk\.travel/i);

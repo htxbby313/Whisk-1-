@@ -1,6 +1,8 @@
 import * as React from 'react';
 import { AlertTriangle, Camera, Clock, Scale, Wallet } from 'lucide-react';
 import { buildGuideCallouts, parseGuideTimedBlocks } from '../lib/guideModules';
+import { ActivityBookingLinks } from './ActivityBookingLinks';
+import { isTicketedActivityQuery } from '../utils/affiliates';
 
 interface GuideUtilityModulesProps {
   destination: string;
@@ -79,6 +81,9 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
                   </span>
                 )}
               </div>
+              {(block.period === 'Morning' || isTicketedActivityQuery(`${block.title} ${block.detail}`)) && (
+                <ActivityBookingLinks query={block.title} destination={destination} compact />
+              )}
             </li>
           ))}
         </ol>

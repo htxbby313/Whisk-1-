@@ -1,12 +1,27 @@
 /**
- * Env-gated Trip Essentials partner links.
+ * Trip Essentials partner links for previews, guides, and trip views.
  *
- * Existing Airalo and Priority Pass URLs stay live so current monetization
- * does not regress. Optional partners render only when their env var is set.
+ * GetYourGuide, Viator, and SafetyWing use founder defaults when env vars are
+ * blank. Airalo renders a clean official URL unless AIRALO_AFFILIATE_URL is set.
  */
 
-export const DEFAULT_AIRALO_AFFILIATE_URL = 'https://airalo.tp.st/kU2qA8i9';
-export const DEFAULT_PRIORITY_PASS_AFFILIATE_URL = 'https://prioritypass.tp.st/u5mG3P8m';
+import {
+  DEFAULT_PRIORITY_PASS_AFFILIATE_URL,
+  buildGetYourGuideSearchUrl,
+  buildSafetyWingUrl,
+  buildViatorSearchUrl,
+  cityLabelFromDestination,
+  defaultAffiliateConfig,
+  readAffiliateConfigFromEnv,
+  resolveAiraloAffiliateUrl,
+  type AffiliateConfig,
+  type AffiliateProviderId,
+} from './affiliates.ts';
+
+export {
+  cityLabelFromDestination,
+  readAffiliateConfigFromEnv as readTripEssentialsConfigFromEnv,
+};
 
 export const TRIP_ESSENTIALS_ENV_VARS = [
   'GETYOURGUIDE_PARTNER_ID',
@@ -15,12 +30,7 @@ export const TRIP_ESSENTIALS_ENV_VARS = [
   'SAFETYWING_AMBASSADOR_ID',
 ] as const;
 
-export type TripEssentialPartnerId =
-  | 'getyourguide'
-  | 'viator'
-  | 'airalo'
-  | 'safetywing'
-  | 'prioritypass';
+export type TripEssentialPartnerId = AffiliateProviderId;
 
 export interface TripEssentialPartner {
   id: TripEssentialPartnerId;
@@ -30,135 +40,71 @@ export interface TripEssentialPartner {
   envGated: boolean;
 }
 
-export interface TripEssentialsConfig {
-  getYourGuidePartnerId?: string;
-  viatorPid?: string;
-  airaloAffiliateUrl?: string;
-  safetyWingAmbassadorId?: string;
-}
+export type TripEssentialsConfig = Partial<AffiliateConfig>;
 
-const PARTNER_ID_RE = /^[A-Za-z0-9._-]{1,80}$/;
-
-function readEnv(name: string): string {
-  try {
-    if (typeof process !== 'undefined' && process?.env) {
-      return (process.env[name] || '').trim();
-    }
-  } catch {
-    // Browser bundles may not expose process.env.
-  }
-  return '';
-}
-
-function sanitizePartnerId(raw?: string): string {
-  const value = (raw || '').trim();
-  return PARTNER_ID_RE.test(value) ? value : '';
-}
-
-function isHttpsUrl(raw: string): boolean {
-  try {
-    const parsed = new URL(raw);
-    return parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
-export function resolveAiraloAffiliateUrl(raw?: string): string {
-  const value = (raw || '').trim();
-  if (!value) return DEFAULT_AIRALO_AFFILIATE_URL;
-  if (isHttpsUrl(value)) return value;
-  if (PARTNER_ID_RE.test(value)) {
-    return `https://www.airalo.com/?ref=${encodeURIComponent(value)}`;
-  }
-  return DEFAULT_AIRALO_AFFILIATE_URL;
-}
-
-export function readTripEssentialsConfigFromEnv(): TripEssentialsConfig {
+function resolveConfig(config: TripEssentialsConfig = {}): AffiliateConfig {
+  const defaults = defaultAffiliateConfig();
   return {
-    getYourGuidePartnerId: sanitizePartnerId(readEnv('GETYOURGUIDE_PARTNER_ID')),
-    viatorPid: sanitizePartnerId(readEnv('VIATOR_PID')),
-    airaloAffiliateUrl: readEnv('AIRALO_AFFILIATE_URL'),
-    safetyWingAmbassadorId: sanitizePartnerId(readEnv('SAFETYWING_AMBASSADOR_ID')),
+    getYourGuidePartnerId: config.getYourGuidePartnerId || defaults.getYourGuidePartnerId,
+    viatorPid: config.viatorPid || defaults.viatorPid,
+    airaloAffiliateUrl: config.airaloAffiliateUrl ?? defaults.airaloAffiliateUrl,
+    safetyWingAmbassadorId: config.safetyWingAmbassadorId || defaults.safetyWingAmbassadorId,
   };
-}
-
-export function cityLabelFromDestination(destination: string): string {
-  return (destination || '').split(',')[0]?.trim() || 'your destination';
 }
 
 export function buildTripEssentialsPartners(
   destination: string,
-  config: TripEssentialsConfig = {}
+  config: TripEssentialsConfig = defaultAffiliateConfig()
 ): TripEssentialPartner[] {
   const city = cityLabelFromDestination(destination);
-  const partners: TripEssentialPartner[] = [];
-
-  const gygId = sanitizePartnerId(config.getYourGuidePartnerId);
-  if (gygId) {
-    const url = new URL('https://www.getyourguide.com/s/');
-    url.searchParams.set('q', city);
-    url.searchParams.set('partner_id', gygId);
-    partners.push({
+  const resolved = resolveConfig(config);
+  const airalo = resolveAiraloAffiliateUrl(resolved.airaloAffiliateUrl);
+  const partners: TripEssentialPartner[] = [
+    {
       id: 'getyourguide',
       label: `${city} tours & tickets`,
       description: 'Skip-the-line tickets, walking tours, and neighborhood experiences.',
-      href: url.toString(),
-      envGated: true,
-    });
-  }
-
-  const viatorPid = sanitizePartnerId(config.viatorPid);
-  if (viatorPid) {
-    const url = new URL('https://www.viator.com/searchResults/all');
-    url.searchParams.set('text', city);
-    url.searchParams.set('pid', viatorPid);
-    partners.push({
+      href: buildGetYourGuideSearchUrl(city, resolved.getYourGuidePartnerId),
+      envGated: false,
+    },
+    {
       id: 'viator',
       label: `${city} activities`,
       description: 'Day tours, food walks, and timed-entry experiences from local operators.',
-      href: url.toString(),
-      envGated: true,
-    });
-  }
-
-  partners.push({
-    id: 'airalo',
-    label: `${city} eSIM data`,
-    description: 'Instant 4G/5G mobile data without expensive international roaming fees.',
-    href: resolveAiraloAffiliateUrl(config.airaloAffiliateUrl),
-    envGated: false,
-  });
-
-  const safetyWingId = sanitizePartnerId(config.safetyWingAmbassadorId);
-  if (safetyWingId) {
-    const url = new URL('https://safetywing.com/nomad-insurance/');
-    url.searchParams.set('referenceID', safetyWingId);
-    url.searchParams.set('utm_source', safetyWingId);
-    url.searchParams.set('utm_medium', 'ambassador');
-    partners.push({
+      href: buildViatorSearchUrl(city, resolved.viatorPid),
+      envGated: false,
+    },
+    {
       id: 'safetywing',
-      label: 'Travel insurance',
-      description: 'Nomad-friendly travel medical coverage you can start before departure.',
-      href: url.toString(),
-      envGated: true,
-    });
-  }
-
-  partners.push({
-    id: 'prioritypass',
-    label: 'Airport lounges',
-    description: 'Quiet departure lounges with refreshments and Wi-Fi before your flight.',
-    href: DEFAULT_PRIORITY_PASS_AFFILIATE_URL,
-    envGated: false,
-  });
+      label: 'Travel medical insurance',
+      description: 'Optional travel medical coverage you can start before departure.',
+      href: buildSafetyWingUrl(resolved.safetyWingAmbassadorId),
+      envGated: false,
+    },
+    {
+      id: 'airalo',
+      label: `${city} eSIM data`,
+      description: airalo.affiliated
+        ? 'Instant mobile data without expensive international roaming fees.'
+        : 'Compare official Airalo eSIM plans for this trip. No Whisk affiliate tag is attached.',
+      href: airalo.href,
+      envGated: !airalo.affiliated,
+    },
+    {
+      id: 'prioritypass',
+      label: 'Airport lounges',
+      description: 'Quiet departure lounges with refreshments and Wi-Fi before your flight.',
+      href: DEFAULT_PRIORITY_PASS_AFFILIATE_URL,
+      envGated: false,
+    },
+  ];
 
   return partners;
 }
 
 export function renderTripEssentialsSsrHtml(
   destination: string,
-  config: TripEssentialsConfig = readTripEssentialsConfigFromEnv()
+  config: TripEssentialsConfig = readAffiliateConfigFromEnv()
 ): string {
   const partners = buildTripEssentialsPartners(destination, config);
   if (partners.length === 0) return '';
@@ -166,14 +112,30 @@ export function renderTripEssentialsSsrHtml(
   const items = partners
     .map(
       (partner) =>
-        `<li><a href="${escapeHtml(partner.href)}" rel="sponsored noopener noreferrer">${escapeHtml(
-          partner.label
-        )}</a> — ${escapeHtml(partner.description)}</li>`
+        `<li><a href="${escapeHtml(partner.href)}" rel="${
+          partner.id === 'airalo' && partner.envGated
+            ? 'noopener noreferrer'
+            : 'sponsored noopener noreferrer'
+        }">${escapeHtml(partner.label)}</a> — ${escapeHtml(partner.description)}</li>`
     )
     .join('');
   return `<section id="trip-essentials" aria-label="Trip Essentials partner links"><h2>Trip Essentials for ${escapeHtml(
     city
-  )}</h2><p>Optional partner links for tours, mobile data, insurance, and airport lounges. Whisk may earn a commission if you book, at no extra cost to you.</p><p>Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.</p><ul>${items}</ul></section>`;
+  )}</h2><p>Optional partner links for tours, tickets, travel medical insurance, mobile data, and airport lounges. Whisk may earn a commission if you book, at no extra cost to you.</p><p>Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.</p><ul>${items}</ul></section>`;
+}
+
+export function renderActivityBookingSsrHtml(
+  query: string,
+  destination: string,
+  config: TripEssentialsConfig = readAffiliateConfigFromEnv()
+): string {
+  const resolved = resolveConfig(config);
+  const search = `${query} ${cityLabelFromDestination(destination)}`.trim();
+  const gyg = buildGetYourGuideSearchUrl(search, resolved.getYourGuidePartnerId);
+  const viator = buildViatorSearchUrl(search, resolved.viatorPid);
+  return `<p>Tickets and tours: <a href="${escapeHtml(gyg)}" rel="sponsored noopener noreferrer">GetYourGuide</a> · <a href="${escapeHtml(
+    viator
+  )}" rel="sponsored noopener noreferrer">Viator</a>. Official venue sites remain the source of truth for hours and entry rules.</p>`;
 }
 
 function escapeHtml(value: string): string {

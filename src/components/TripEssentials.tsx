@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { ExternalLink, Shield, Ticket, Wifi, Crown } from 'lucide-react';
+import { trackAffiliateClick, type AffiliateClickProvider } from '../lib/funnelClient';
 import {
   buildTripEssentialsPartners,
   type TripEssentialPartner,
@@ -17,6 +18,7 @@ const ICONS: Record<TripEssentialPartnerId, React.ReactNode> = {
   airalo: <Wifi className="w-4 h-4" />,
   safetywing: <Shield className="w-4 h-4" />,
   prioritypass: <Crown className="w-4 h-4" />,
+  stay22: <Ticket className="w-4 h-4" />,
 };
 
 export const TripEssentials: React.FC<TripEssentialsProps> = ({
@@ -43,7 +45,7 @@ export const TripEssentials: React.FC<TripEssentialsProps> = ({
         if (next.length > 0) setPartners(next);
       })
       .catch(() => {
-        // Keep the always-on Airalo and Priority Pass links if the public API is unavailable.
+        // Keep founder-default partner links if the public API is unavailable.
       });
     return () => {
       cancelled = true;
@@ -74,7 +76,8 @@ export const TripEssentials: React.FC<TripEssentialsProps> = ({
             key={partner.id}
             href={partner.href}
             target="_blank"
-            rel="sponsored noopener noreferrer"
+            rel={partner.id === 'airalo' && partner.envGated ? 'noopener noreferrer' : 'sponsored noopener noreferrer'}
+            onClick={() => trackAffiliateClick(partner.id as AffiliateClickProvider, destination)}
             className="group block p-3.5 rounded-2xl bg-slate-50 hover:bg-sky-50 border border-slate-100 hover:border-sky-200 transition-all no-underline"
           >
             <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[var(--whisk-navy)] mb-1">

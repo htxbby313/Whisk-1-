@@ -22,6 +22,8 @@ import { buildStay22AllezUrl, sanitizeStay22Campaign } from '../utils/stay22';
 import { getVerificationDisplay } from '../utils/verificationLabels';
 import { Stay22HotelMap } from './Stay22HotelMap';
 import { TripEssentials } from './TripEssentials';
+import { ActivityBookingLinks } from './ActivityBookingLinks';
+import { isTicketedActivityQuery } from '../utils/affiliates';
 import { RelatedGuides } from './RelatedGuides';
 import { SavePlanEmailCapture } from './SavePlanEmailCapture';
 import { GroupChatShareButton } from './GroupChatShareButton';
@@ -282,6 +284,14 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                       <strong className="text-slate-700">Before you go:</strong> {stop.tip}
                     </p>
 
+                    {(stop.period === 'Morning' || isTicketedActivityQuery(`${stop.name} ${stop.tip}`)) && (
+                      <ActivityBookingLinks
+                        query={stop.name}
+                        destination={sample.destination}
+                        compact
+                      />
+                    )}
+
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1">
                       <a
                         href={stop.officialUrl}
@@ -509,7 +519,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
             <p className="text-xs sm:text-sm text-slate-600 font-medium">{sample.localLawNote}</p>
 
             <p className="text-xs text-slate-500 leading-relaxed">
-              <strong className="text-slate-700">Scope &amp; Affiliate Disclosure:</strong> This free sample displays a fixed Day 1 {sample.cityShort} route and Days 2–3 outline (last checked {sample.lastChecked}); it is not personalized to your travel dates until you generate a trip. Whisk is not a licensed travel agent. Outbound Stay22 hotel map and partner links may earn an affiliate commission at no extra cost to you without affecting which neighborhoods or public transit routes are recommended. Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
+              <strong className="text-slate-700">Scope &amp; Affiliate Disclosure:</strong> This free sample displays a fixed Day 1 {sample.cityShort} route and Days 2–3 outline (last checked {sample.lastChecked}); it is not personalized to your travel dates until you generate a trip. Whisk is not a licensed travel agent. Outbound Stay22 hotel map, GetYourGuide, Viator, and SafetyWing partner links may earn an affiliate commission at no extra cost to you without affecting which neighborhoods or public transit routes are recommended. Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
             </p>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 text-xs text-slate-500">

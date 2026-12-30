@@ -6,7 +6,16 @@ export type FunnelEventName =
   | 'trip_start'
   | 'signup'
   | 'checkout_started'
-  | 'purchase';
+  | 'purchase'
+  | 'affiliate_click';
+
+export type AffiliateClickProvider =
+  | 'getyourguide'
+  | 'viator'
+  | 'airalo'
+  | 'safetywing'
+  | 'prioritypass'
+  | 'stay22';
 
 const SESSION_KEY = 'whisk.funnel.sid';
 
@@ -35,16 +44,12 @@ function getFunnelSessionId(): string {
   }
 }
 
-export function trackFunnelEvent(event: FunnelEventName): void {
+function postFunnelPayload(payload: Record<string, string>): void {
   if (typeof window === 'undefined') return;
-  const payload = JSON.stringify({
-    event,
-    sessionId: getFunnelSessionId(),
-    path: window.location.pathname.slice(0, 120),
-  });
+  const body = JSON.stringify(payload);
   try {
     if (navigator.sendBeacon) {
-      const blob = new Blob([payload], { type: 'application/json' });
+      const blob = new Blob([body], { type: 'application/json' });
       navigator.sendBeacon('/api/funnel/event', blob);
       return;
     }
@@ -54,9 +59,27 @@ export function trackFunnelEvent(event: FunnelEventName): void {
   void fetch('/api/funnel/event', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: payload,
+    body,
     keepalive: true,
   }).catch(() => {
     // Funnel counts are best-effort and must never block planning or checkout.
+  });
+}
+
+export function trackFunnelEvent(event: FunnelEventName): void {
+  postFunnelPayload({
+    event,
+    sessionId: getFunnelSessionId(),
+    path: typeof window === 'undefined' ? '/' : window.location.pathname.slice(0, 120),
+  });
+}
+
+export function trackAffiliateClick(provider: AffiliateClickProvider, destination: string): void {
+  postFunnelPayload({
+    event: 'affiliate_click',
+    sessionId: getFunnelSessionId(),
+    path: typeof window === 'undefined' ? '/' : window.location.pathname.slice(0, 120),
+    provider,
+    destination: (destination || '').replace(/[<>]/g, '').trim().slice(0, 120) || 'unknown',
   });
 }

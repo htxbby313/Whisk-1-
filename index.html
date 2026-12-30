@@ -283,7 +283,10 @@
       window.addEventListener('load', function () {
         var s = window;
         s.Stay22 = s.Stay22 || {};
-        s.Stay22.params = { lmaID: '6b0febed66dc99b36d4b199e' };
+        s.Stay22.params = {
+          lmaID: '6b0febed66dc99b36d4b199e',
+          excludes: ['getyourguide', 'viator']
+        };
         var script = document.createElement('script');
         script.async = true;
         script.defer = true;
