@@ -6,6 +6,7 @@ import {
   GroundingSource,
   VerifiedSpotResult,
 } from './types';
+import { getClientAuthHeaders } from './src/lib/clientAuthHeaders';
 
 /**
  * Client service that proxies all Gemini requests through the application's
@@ -15,9 +16,7 @@ import {
 export const generateItinerary = async (params: SearchParams): Promise<TripItinerary> => {
   const response = await fetch('/api/gemini/itinerary', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: await getClientAuthHeaders(),
     body: JSON.stringify(params),
   });
 
@@ -42,9 +41,7 @@ export const searchMapsPlaces = async (params: {
 }> => {
   const response = await fetch('/api/gemini/places', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: await getClientAuthHeaders(),
     body: JSON.stringify(params),
   });
 
@@ -107,9 +104,7 @@ export const generateBlogPost = async (
 
   const response = await fetch('/api/gemini/blog-post', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: await getClientAuthHeaders(),
     body: JSON.stringify({
       destination: itinerary.destination,
       duration: itinerary.duration,
@@ -137,9 +132,7 @@ export const sendChatMessage = async (
 ): Promise<{ text?: string; sources?: GroundingSource[]; model?: string }> => {
   const response = await fetch('/api/gemini/chat', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: await getClientAuthHeaders(),
     body: JSON.stringify({
       message,
       history,
@@ -169,9 +162,7 @@ export const sendChatMessageStream = async (
 ): Promise<{ text: string; sources: GroundingSource[]; model?: string }> => {
   const response = await fetch('/api/gemini/chat/stream', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    headers: await getClientAuthHeaders(),
     body: JSON.stringify({
       message,
       history,
@@ -290,7 +281,7 @@ export const suggestPackingItems = async (params: {
 }): Promise<Array<{ item: string; category: string }>> => {
   const response = await fetch('/api/gemini/suggest-packing', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: await getClientAuthHeaders(),
     body: JSON.stringify(params),
   });
 

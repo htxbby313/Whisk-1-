@@ -519,11 +519,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     failedPayments: number;
     funnel: {
       homepageVisits: number;
+      previewViews: number;
+      savePlanEmails: number;
+      groupChatShares: number;
       tripStarts: number;
       signups: number;
       checkoutsStarted: number;
       purchases: number;
     };
+    ai?: {
+      counts: Record<string, number>;
+      estimatedCostCents: number;
+      revenueCents: number;
+      marginHealth: 'healthy' | 'watch' | 'tight';
+      marginLabel: string;
+      leadsStored: number;
+    };
+    searchConsoleUrl?: string;
     stripeDashboardUrl: string;
   } | null>(null);
 
@@ -1148,6 +1160,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           ['Cancellations', String(revenue.cancellations)],
                           ['Failed payments', String(revenue.failedPayments)],
                           ['Homepage visits', String(revenue.funnel.homepageVisits)],
+                          ['Preview views', String(revenue.funnel.previewViews || 0)],
+                          ['Save-plan emails', String(revenue.funnel.savePlanEmails || 0)],
+                          ['Group chat shares', String(revenue.funnel.groupChatShares || 0)],
+                          ['Sign-ups', String(revenue.funnel.signups || 0)],
                         ].map(([label, value]) => (
                           <div key={label} className="bg-white border border-slate-200 rounded-2xl p-4">
                             <div className="text-xs font-medium text-slate-500">{label}</div>
@@ -1156,7 +1172,58 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                         ))}
                       </div>
                       <div className="bg-white border border-slate-200 rounded-2xl p-4 text-sm text-slate-600">
-                        Funnel: {revenue.funnel.homepageVisits} homepage visits → {revenue.funnel.tripStarts} trip starts → {revenue.funnel.signups} sign-ups → {revenue.funnel.checkoutsStarted} checkouts → {revenue.funnel.purchases} purchases
+                        Funnel: {revenue.funnel.previewViews || 0} preview views → {revenue.funnel.savePlanEmails || 0} save-plan emails → {revenue.funnel.groupChatShares || 0} group-chat shares → {revenue.funnel.signups} sign-ups → {revenue.funnel.checkoutsStarted} checkouts → {revenue.funnel.purchases} paid unlocks
+                      </div>
+                      {revenue.ai && (
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h3 className="text-sm font-black text-[var(--whisk-navy)]">Gemini cost vs paid revenue</h3>
+                            <span
+                              className={`text-[11px] font-bold uppercase tracking-wider px-2 py-1 rounded-lg ${
+                                revenue.ai.marginHealth === 'healthy'
+                                  ? 'bg-emerald-50 text-emerald-800'
+                                  : revenue.ai.marginHealth === 'watch'
+                                  ? 'bg-amber-50 text-amber-900'
+                                  : 'bg-rose-50 text-rose-800'
+                              }`}
+                            >
+                              {revenue.ai.marginHealth}
+                            </span>
+                          </div>
+                          <p className="text-sm text-slate-600">{revenue.ai.marginLabel}</p>
+                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+                            <div>
+                              <div className="text-xs text-slate-500">Itinerary generations</div>
+                              <div className="font-extrabold tabular-nums">{revenue.ai.counts.itinerary || 0}</div>
+                            </div>
+                            <div>
+                              <div className="text-xs text-slate-500">Chat / places / packing</div>
+                              <div className="font-extrabold tabular-nums">
+                                {(revenue.ai.counts.chat || 0) + (revenue.ai.counts.places || 0) + (revenue.ai.counts.packing || 0)}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-xs text-slate-500">Estimated Gemini cost</div>
+                              <div className="font-extrabold tabular-nums">${(revenue.ai.estimatedCostCents / 100).toFixed(2)}</div>
+                            </div>
+                            <div>
+                              <div className="text-xs text-slate-500">Save-plan leads stored</div>
+                              <div className="font-extrabold tabular-nums">{revenue.ai.leadsStored}</div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                      <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm text-slate-600">
+                        Search Console indexing:{' '}
+                        <a
+                          href={revenue.searchConsoleUrl || 'https://search.google.com/search-console?resource_id=https://whisk.travel/'}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-bold text-[var(--whisk-navy)] underline"
+                        >
+                          Open whisk.travel in Google Search Console
+                        </a>
+                        . Check coverage for /preview/sydney, /preview/rome, /preview/tokyo, and destination guides after each publish.
                       </div>
                       <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1">
                         <h3 className="text-sm font-black text-amber-950">Needs attention</h3>

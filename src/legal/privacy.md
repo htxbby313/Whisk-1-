@@ -15,7 +15,8 @@ This Privacy Policy explains how Coleman & Co. Holdings LLC, operator of Whisk, 
 | **Travel & Location Hints** | Destinations, trip durations, interests, accessibility needs, saved places, edited itinerary text | Your itinerary prompts & edits |
 | **Transaction & Billing Metadata** | Subscription tier ("Passport"), billing status, receipt records (card numbers are processed solely by our payment processor) | Third-party payment processor |
 | **Usage & Analytics Data** | Page views, feature interactions, device/browser type, approximate IP-derived region, session duration | Google Analytics & Firebase Hosting logs |
-| **Communications** | Profile verification confirmations, booking verification emails, payment receipts, support emails | Transactional email service & your messages |
+| **Communications** | Profile verification confirmations, booking verification emails, payment receipts, support emails, optional Day 1 plan emails | Transactional email service, Loops.so, and your messages |
+| **Lead Capture Data** | Email address, destination, preview URL, and trip length when you ask Whisk to email a Day 1 plan | Directly from you |
 
 ## 2. How We Use Your Data & Legal Bases (GDPR)
 For users in the European Economic Area (EEA), the United Kingdom, and Switzerland, we rely on the following legal bases under the GDPR / UK GDPR:
@@ -31,6 +32,7 @@ We do **not** sell your personal data for monetary consideration. We share data 
 - **Google Analytics:** Measures aggregated app usage, performance, and feature adoption.
 - **Third-Party Payment Processor:** Handles Passport subscription checkout, recurring billing, fraud screening, and payment receipt generation. We never store raw full credit card numbers on Whisk servers.
 - **Transactional Email Provider:** Delivers profile verification messages, booking confirmations, and receipts.
+- **Loops.so:** Stores save-plan contacts and sends Day 1 plan emails or product updates when you ask Whisk to email a plan or opt in to marketing.
 
 ## 4. Admin Demo Access & Safeguards
 - Whisk provides strict isolation between any stakeholder demonstration mode and live production user data. Demo views do **not** confer unrestricted production administrative access over live customer records or infrastructure keys. All live production data remains governed by Firebase Security Rules, IAM least-privilege roles, and multi-factor authentication.

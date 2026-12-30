@@ -11,7 +11,7 @@ import dotenv from 'dotenv';
 import { FieldValue } from 'firebase-admin/firestore';
 import { GoogleGenAI, Type, ThinkingLevel, Modality, type LiveServerMessage } from '@google/genai';
 import Stripe from 'stripe';
-import { requireAuth, type AuthRequest } from './src/middleware/auth.ts';
+import { optionalAuth, requireAuth, type AuthRequest } from './src/middleware/auth.ts';
 import { adminAuth, adminDb } from './src/lib/firebase-admin.ts';
 import { buildStay22AllezUrl, sanitizeStay22Campaign } from './src/utils/stay22.ts';
 import {
@@ -56,9 +56,30 @@ import {
   getConfiguredMailingLists,
   isDeliverableEmail,
   sendLoopsEvent,
+  sendLoopsTransactional,
   splitDisplayName,
   upsertLoopsContact,
 } from './src/lib/loops.ts';
+import {
+  SAVE_PLAN_EVENT,
+  validateSavePlanLead,
+} from './src/lib/savePlanLead.ts';
+import {
+  estimateGeminiCostCents,
+  geminiActionRequiresAdmin,
+  geminiActionRequiresAuth,
+  geminiIpCap,
+  geminiLimitMessage,
+  geminiUserCap,
+  GEMINI_WINDOW_MS,
+  marginHealthLabel,
+  type GeminiAction,
+  type WhiskTier,
+} from './src/lib/aiGuardrails.ts';
+import {
+  resolveDestinationOgAlt,
+  resolveDestinationOgImageUrl,
+} from './src/lib/ogImages.ts';
 import {
   createPackingItem,
   createTripNote,
@@ -319,9 +340,14 @@ interface BillingRecord {
 const DATA_DIR = path.resolve(__dirname, 'data');
 const BILLING_STORE_FILE = path.resolve(DATA_DIR, 'whisk-billing-store.json');
 const FUNNEL_STORE_FILE = path.resolve(DATA_DIR, 'whisk-funnel-store.json');
+const LEADS_STORE_FILE = path.resolve(DATA_DIR, 'whisk-leads-store.json');
+const AI_USAGE_STORE_FILE = path.resolve(DATA_DIR, 'whisk-ai-usage-store.json');
 
 type FunnelEventName =
   | 'homepage_visit'
+  | 'preview_view'
+  | 'save_plan_email'
+  | 'group_chat_share'
   | 'trip_start'
   | 'signup'
   | 'checkout_started'
@@ -377,6 +403,169 @@ function recordFunnelEvent(event: FunnelEventName, revenueCents = 0, paymentId?:
   if (revenueCents > 0) store.revenueCents += revenueCents;
   store.updatedAt = new Date().toISOString();
   saveFunnelStore(store);
+}
+
+interface SavePlanLeadRecord {
+  email: string;
+  destination: string;
+  previewUrl: string;
+  tripLength: string;
+  source: string;
+  createdAt: string;
+  loopsSynced: boolean;
+}
+
+interface LeadsStore {
+  leads: SavePlanLeadRecord[];
+  updatedAt: string;
+}
+
+function loadLeadsStore(): LeadsStore {
+  try {
+    if (!fs.existsSync(LEADS_STORE_FILE)) {
+      return { leads: [], updatedAt: new Date().toISOString() };
+    }
+    const parsed = JSON.parse(fs.readFileSync(LEADS_STORE_FILE, 'utf-8'));
+    return {
+      leads: Array.isArray(parsed?.leads) ? parsed.leads.slice(-2000) : [],
+      updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return { leads: [], updatedAt: new Date().toISOString() };
+  }
+}
+
+function saveLeadsStore(store: LeadsStore): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmpPath = `${LEADS_STORE_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, LEADS_STORE_FILE);
+  } catch (err) {
+    console.warn('Non-fatal leads store write warning:', (err as Error)?.message || err);
+  }
+}
+
+function persistSavePlanLead(record: SavePlanLeadRecord): void {
+  const store = loadLeadsStore();
+  store.leads = [...store.leads, record].slice(-2000);
+  store.updatedAt = new Date().toISOString();
+  saveLeadsStore(store);
+}
+
+interface UsageWindow {
+  windowStart: number;
+  count: number;
+}
+
+interface AiUsageStore {
+  totals: Record<string, number>;
+  estimatedCostCents: number;
+  updatedAt: string;
+}
+
+const aiUserWindows = new Map<string, UsageWindow>();
+const aiIpWindows = new Map<string, UsageWindow>();
+
+function loadAiUsageStore(): AiUsageStore {
+  try {
+    if (!fs.existsSync(AI_USAGE_STORE_FILE)) {
+      return { totals: {}, estimatedCostCents: 0, updatedAt: new Date().toISOString() };
+    }
+    const parsed = JSON.parse(fs.readFileSync(AI_USAGE_STORE_FILE, 'utf-8'));
+    return {
+      totals: parsed?.totals && typeof parsed.totals === 'object' ? parsed.totals : {},
+      estimatedCostCents: typeof parsed?.estimatedCostCents === 'number' ? parsed.estimatedCostCents : 0,
+      updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return { totals: {}, estimatedCostCents: 0, updatedAt: new Date().toISOString() };
+  }
+}
+
+function saveAiUsageStore(store: AiUsageStore): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmpPath = `${AI_USAGE_STORE_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, AI_USAGE_STORE_FILE);
+  } catch (err) {
+    console.warn('Non-fatal AI usage store write warning:', (err as Error)?.message || err);
+  }
+}
+
+function bumpUsageWindow(
+  map: Map<string, UsageWindow>,
+  key: string,
+  windowMs: number,
+  cap: number
+): boolean {
+  const now = Date.now();
+  const current = map.get(key);
+  if (!current || now - current.windowStart >= windowMs) {
+    map.set(key, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (current.count >= cap) return false;
+  current.count += 1;
+  return true;
+}
+
+function recordGeminiUsage(action: GeminiAction): void {
+  const store = loadAiUsageStore();
+  store.totals[action] = (store.totals[action] || 0) + 1;
+  store.estimatedCostCents = estimateGeminiCostCents(store.totals as Partial<Record<GeminiAction, number>>);
+  store.updatedAt = new Date().toISOString();
+  saveAiUsageStore(store);
+}
+
+function resolveRequestTier(req: AuthRequest): WhiskTier {
+  if (!req.user?.uid) return 'anonymous';
+  const billing = loadBillingStore()[req.user.uid];
+  if (billing?.tier === 'Explorer' || billing?.tier === 'Cartographer') {
+    if (billing.status === 'active' || billing.status === 'trialing') return billing.tier;
+  }
+  return 'Wanderer';
+}
+
+function clientIp(req: express.Request): string {
+  const forwarded = typeof req.headers['x-forwarded-for'] === 'string' ? req.headers['x-forwarded-for'] : '';
+  return (req.ip || forwarded.split(',')[0] || 'unknown').trim().slice(0, 80);
+}
+
+async function enforceGeminiAccess(
+  req: AuthRequest,
+  res: express.Response,
+  action: GeminiAction
+): Promise<boolean> {
+  if (geminiActionRequiresAuth(action) && !req.user) {
+    res.status(401).json({ error: 'Sign in to generate a Day 1 preview.' });
+    return false;
+  }
+  if (geminiActionRequiresAdmin(action)) {
+    const email = typeof req.user?.email === 'string' ? req.user.email.trim().toLowerCase() : '';
+    const isAdmin =
+      email === 'colemanantheus@gmail.com' ||
+      (req.user as Record<string, any> | undefined)?.role === 'admin' ||
+      (req.user as Record<string, any> | undefined)?.admin === true;
+    if (!isAdmin) {
+      res.status(403).json({ error: 'Administrator access required.' });
+      return false;
+    }
+  }
+
+  const tier = resolveRequestTier(req);
+  const windowMs = GEMINI_WINDOW_MS[action];
+  const userKey = `${action}:${req.user?.uid || `ip:${clientIp(req)}`}`;
+  const ipKey = `${action}:${clientIp(req)}`;
+  const userOk = bumpUsageWindow(aiUserWindows, userKey, windowMs, geminiUserCap(action, tier));
+  const ipOk = bumpUsageWindow(aiIpWindows, ipKey, windowMs, geminiIpCap(action));
+  if (!userOk || !ipOk) {
+    res.status(429).json({ error: geminiLimitMessage(action, tier) });
+    return false;
+  }
+  recordGeminiUsage(action);
+  return true;
 }
 
 function stripeObjectId(value: unknown): string | undefined {
@@ -2671,8 +2860,9 @@ Every latitude and longitude MUST be the real Google Maps coordinate strictly wi
 });
 
 // Generate Travel Itinerary with fast low-latency Google Search Grounding, nearest airport routing, & day-attached bookings
-app.post(['/api/gemini/itinerary', '/api/itinerary'], async (req, res) => {
+app.post(['/api/gemini/itinerary', '/api/itinerary'], requireAuth, async (req: AuthRequest, res) => {
   try {
+    if (!(await enforceGeminiAccess(req, res, 'itinerary'))) return;
     const params = req.body;
     if (!params || !params.destination) {
       return res.status(400).json({ error: 'Destination is required' });
@@ -3988,8 +4178,9 @@ app.get('/api/photo-proxy', async (req, res) => {
 });
 
 // Curated Top-5 Google Maps Spot Discovery Endpoint (feeds Whisk's collective niche memory)
-app.post('/api/gemini/places', async (req, res) => {
+app.post('/api/gemini/places', optionalAuth, async (req: AuthRequest, res) => {
   try {
+    if (!(await enforceGeminiAccess(req, res, 'places'))) return;
     const { query, destination, latitude, longitude } = req.body;
     if (!query && !destination) {
       return res.status(400).json({ error: 'Query or destination is required' });
@@ -4585,7 +4776,8 @@ app.get('/api/media/destination-gallery', async (req, res) => {
 });
 
 // Generate Public Editorial Destination Guide (edited search intel + 1-3 suggested spots, keeping all itinerary data & methodology private)
-app.post(['/api/gemini/blog-post', '/api/blog-post'], async (req, res) => {
+app.post(['/api/gemini/blog-post', '/api/blog-post'], requireAuth, async (req: AuthRequest, res) => {
+  if (!(await enforceGeminiAccess(req, res, 'blog'))) return;
   const payload = req.body || {};
   if (!payload.destination) {
     return res.status(400).json({ error: 'Destination is required' });
@@ -4843,8 +5035,9 @@ function buildChatConfig(mode: string, latitude?: number, longitude?: number) {
 }
 
 // Multi-turn Travel Chat with role-based modes & grounding
-app.post(['/api/gemini/chat', '/api/chat'], async (req, res) => {
+app.post(['/api/gemini/chat', '/api/chat'], optionalAuth, async (req: AuthRequest, res) => {
   try {
+    if (!(await enforceGeminiAccess(req, res, 'chat'))) return;
     const { message, history = [], mode = 'standard', latitude, longitude } = req.body;
     if (!message) {
       return res.status(400).json({ error: 'Message is required' });
@@ -4872,9 +5065,10 @@ app.post(['/api/gemini/chat', '/api/chat'], async (req, res) => {
 });
 
 // Streaming Multi-turn Chat (Server-Sent Events)
-app.post(['/api/gemini/chat/stream', '/api/chat/stream'], async (req, res) => {
+app.post(['/api/gemini/chat/stream', '/api/chat/stream'], optionalAuth, async (req: AuthRequest, res) => {
   let headersSent = false;
   try {
+    if (!(await enforceGeminiAccess(req, res, 'chat'))) return;
     const { message, history = [], mode = 'standard', latitude, longitude } = req.body;
     if (!message) {
       return res.status(400).json({ error: 'Message is required' });
@@ -4947,8 +5141,9 @@ app.post(['/api/gemini/chat/stream', '/api/chat/stream'], async (req, res) => {
 });
 
 // Smart Destination Packing Suggestions via gemini-4-hydrogen
-app.post('/api/gemini/suggest-packing', async (req, res) => {
+app.post('/api/gemini/suggest-packing', requireAuth, async (req: AuthRequest, res) => {
   try {
+    if (!(await enforceGeminiAccess(req, res, 'packing'))) return;
     const { destination, duration, interests = [] } = req.body || {};
     if (!destination) {
       return res.status(400).json({ error: 'Destination is required' });
@@ -4995,8 +5190,9 @@ app.post('/api/gemini/suggest-packing', async (req, res) => {
 });
 
 // General Gemini Generate Content proxy endpoint
-app.post(['/api/gemini/generate', '/api/generate'], async (req, res) => {
+app.post(['/api/gemini/generate', '/api/generate'], requireAuth, async (req: AuthRequest, res) => {
   try {
+    if (!(await enforceGeminiAccess(req, res, 'generate'))) return;
     const { prompt, contents, model = 'gemini-4-hydrogen', config } = req.body;
     const { response } = await generateContentWithResilience({
       model,
@@ -5526,9 +5722,104 @@ const requireAdmin = async (
 // --- Admin Beta Tester & Promo Code Management Routes ---
 const VALID_PROMO_GRANTS: PromoGrantType[] = ['single_trip', 'explorer', 'cartographer', 'lifetime'];
 
+const savePlanLeadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many plan emails from this device. Try again in a few minutes.' },
+});
+
+app.post('/api/leads/save-plan', savePlanLeadLimiter, async (req, res) => {
+  const parsed = validateSavePlanLead(req.body);
+  if (!parsed.ok || !parsed.value) {
+    return res.status(400).json({ error: parsed.error || 'Enter a real email address so we can send the Day 1 plan.' });
+  }
+
+  const lead = parsed.value;
+  let loopsSynced = false;
+  const loopsConfigured = Boolean(process.env.LOOPS_API_KEY?.trim());
+
+  if (loopsConfigured) {
+    const contact = await upsertLoopsContact({
+      email: lead.email,
+      source: lead.source,
+      subscribed: true,
+      userGroup: 'save_plan',
+      properties: {
+        destination: lead.destination,
+        previewUrl: lead.previewUrl,
+        tripLength: lead.tripLength,
+        source: lead.source,
+      },
+    });
+    const eventName = (process.env.LOOPS_SAVE_PLAN_EVENT_NAME || SAVE_PLAN_EVENT).trim() || SAVE_PLAN_EVENT;
+    const eventResult = await sendLoopsEvent({
+      email: lead.email,
+      eventName,
+      eventProperties: {
+        destination: lead.destination,
+        previewUrl: lead.previewUrl,
+        tripLength: lead.tripLength,
+        source: lead.source,
+      },
+      contactProperties: {
+        destination: lead.destination,
+        previewUrl: lead.previewUrl,
+        tripLength: lead.tripLength,
+        source: lead.source,
+      },
+      mailingLists: getConfiguredMailingLists(true),
+      idempotencyKey: `save-plan-${lead.email}-${lead.destination}`.slice(0, 100),
+    });
+    const transactionalId = process.env.LOOPS_SAVE_PLAN_TRANSACTIONAL_ID?.trim();
+    if (transactionalId) {
+      await sendLoopsTransactional({
+        email: lead.email,
+        transactionalId,
+        dataVariables: {
+          destination: lead.destination,
+          previewUrl: lead.previewUrl,
+          tripLength: lead.tripLength,
+        },
+        addToAudience: true,
+        idempotencyKey: `save-plan-tx-${lead.email}`.slice(0, 100),
+      });
+    }
+    loopsSynced = Boolean(contact.ok || eventResult.ok);
+  } else {
+    console.info('Save-plan lead stored locally because LOOPS_API_KEY is not configured.');
+  }
+
+  persistSavePlanLead({
+    ...lead,
+    createdAt: new Date().toISOString(),
+    loopsSynced,
+  });
+  recordFunnelEvent('save_plan_email');
+
+  return res.json({
+    ok: true,
+    stored: true,
+    loopsSynced,
+    message: loopsConfigured
+      ? `Saved. Check ${lead.email} for this Day 1 plan.`
+      : `Saved. We will email this Day 1 plan to ${lead.email} as soon as delivery is connected.`,
+  });
+});
+
 app.post('/api/funnel/event', apiLimiter, (req, res) => {
   const event = typeof req.body?.event === 'string' ? req.body.event.trim() : '';
-  const allowed: FunnelEventName[] = ['homepage_visit', 'trip_start', 'signup', 'checkout_started', 'purchase'];
+  const allowed: FunnelEventName[] = [
+    'homepage_visit',
+    'preview_view',
+    'save_plan_email',
+    'group_chat_share',
+    'trip_start',
+    'signup',
+    'checkout_started',
+    'purchase',
+  ];
   if (!allowed.includes(event as FunnelEventName)) {
     return res.status(400).json({ error: 'Unknown funnel event.' });
   }
@@ -5558,11 +5849,28 @@ app.get('/api/admin/revenue', apiLimiter, requireAuth, requireAdmin, (_req: Auth
     failedPayments: funnel.counts.payment_failed || pastDue,
     funnel: {
       homepageVisits: funnel.counts.homepage_visit || 0,
+      previewViews: funnel.counts.preview_view || 0,
+      savePlanEmails: funnel.counts.save_plan_email || 0,
+      groupChatShares: funnel.counts.group_chat_share || 0,
       tripStarts: funnel.counts.trip_start || 0,
       signups: funnel.counts.signup || 0,
       checkoutsStarted: funnel.counts.checkout_started || 0,
       purchases: funnel.counts.purchase || 0,
     },
+    ai: (() => {
+      const usage = loadAiUsageStore();
+      const estimatedCostCents = usage.estimatedCostCents || estimateGeminiCostCents(usage.totals as any);
+      const health = marginHealthLabel(funnel.revenueCents, estimatedCostCents);
+      return {
+        counts: usage.totals,
+        estimatedCostCents,
+        revenueCents: funnel.revenueCents,
+        marginHealth: health.status,
+        marginLabel: health.label,
+        leadsStored: loadLeadsStore().leads.length,
+      };
+    })(),
+    searchConsoleUrl: 'https://search.google.com/search-console?resource_id=https://whisk.travel/',
     stripeDashboardUrl: 'https://dashboard.stripe.com/',
     updatedAt: funnel.updatedAt,
   });
@@ -7743,6 +8051,8 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   description: string;
   canonicalUrl: string;
   ogType: 'website' | 'article';
+  ogImage?: string;
+  ogImageAlt?: string;
   ssrBodyHtml?: string;
   jsonLdScript?: string;
 }> {
@@ -7833,6 +8143,9 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       sample.cityShort
     )} field guide</a> · <a href="/destinations">Browse all destination guides</a></p>
   </section>
+  <p>Planned with whisk.travel. <a href="${escapeHtmlAttr(buildPlannerHref(sample.destination))}">Build your own ${escapeHtmlAttr(
+    sample.cityShort
+  )} Day 1</a>.</p>
   ${renderTripEssentialsSsrHtml(sample.destination)}
 </article>`;
     const previewJsonLd = JSON.stringify({
@@ -7858,6 +8171,8 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       description: sample.seoDescription,
       canonicalUrl,
       ogType: 'article',
+      ogImage: resolveDestinationOgImageUrl(sample.destination),
+      ogImageAlt: resolveDestinationOgAlt(sample.destination),
       ssrBodyHtml: sampleSsrHtml,
       jsonLdScript: previewJsonLd,
     };
@@ -8277,6 +8592,8 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
         description: entry.description,
         canonicalUrl,
         ogType: 'article',
+        ogImage: resolveDestinationOgImageUrl(entry.destination),
+        ogImageAlt: resolveDestinationOgAlt(entry.destination),
         ssrBodyHtml,
         jsonLdScript,
       };
@@ -8292,6 +8609,8 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       description: `Explore neighborhoods, dining ideas, and local walks with Whisk.`,
       canonicalUrl,
       ogType: 'article',
+      ogImage: resolveDestinationOgImageUrl(readable),
+      ogImageAlt: resolveDestinationOgAlt(readable),
     };
   }
 
@@ -8365,6 +8684,23 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   </footer>
 </main>`;
 
+  const destinationQuery =
+    typeof req.query.destination === 'string' ? req.query.destination.trim().slice(0, 120) : '';
+  if (destinationQuery) {
+    const city = destinationQuery.split(',')[0]?.trim() || destinationQuery;
+    return {
+      title: `${city} Day 1 plan | Whisk`,
+      description: `A timed Day 1 plan for ${destinationQuery}. Open Whisk to build your own trip or unlock the remaining days.`,
+      canonicalUrl: `${PRODUCTION_DOMAIN}/?destination=${encodeURIComponent(destinationQuery)}`,
+      ogType: 'website',
+      ogImage: resolveDestinationOgImageUrl(destinationQuery),
+      ogImageAlt: resolveDestinationOgAlt(destinationQuery),
+      ssrBodyHtml: `${homeSsrHtml}<p>Planned with whisk.travel. <a href="/?destination=${encodeURIComponent(
+        destinationQuery
+      )}">Build your own ${escapeHtmlAttr(city)} Day 1</a>.</p>`,
+    };
+  }
+
   return {
     title: 'Whisk (whisk.travel) — Dedicated AI Travel Planner & Trip Logistics',
     description:
@@ -8382,6 +8718,8 @@ function injectRouteMetadataHtml(
     description: string;
     canonicalUrl: string;
     ogType: 'website' | 'article';
+    ogImage?: string;
+    ogImageAlt?: string;
     ssrBodyHtml?: string;
     jsonLdScript?: string;
   }
@@ -8390,6 +8728,8 @@ function injectRouteMetadataHtml(
   const safeDesc = escapeHtmlAttr(meta.description);
   const safeCanonical = escapeHtmlAttr(meta.canonicalUrl);
   const safeOgType = escapeHtmlAttr(meta.ogType);
+  const safeOgImage = escapeHtmlAttr(meta.ogImage || `${PRODUCTION_DOMAIN}/img/whisk-travel-logo.png`);
+  const safeOgImageAlt = escapeHtmlAttr(meta.ogImageAlt || 'Whisk personalized travel itinerary planner');
 
   let updated = html
     .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
@@ -8420,6 +8760,18 @@ function injectRouteMetadataHtml(
     .replace(
       /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
       `<meta name="twitter:description" content="${safeDesc}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:image" content="${safeOgImage}" />`
+    )
+    .replace(
+      /<meta\s+property="og:image:alt"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:image:alt" content="${safeOgImageAlt}" />`
+    )
+    .replace(
+      /<meta\s+name="twitter:image"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="twitter:image" content="${safeOgImage}" />`
     )
     .replace(
       /<link\s+id="whisk-canonical"\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,

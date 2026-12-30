@@ -92,6 +92,11 @@ import { ChatBot } from './src/components/ChatBot';
 import { SamplePreviewPage } from './src/components/SamplePreviewPage';
 import { isSamplePreviewSlug, resolveSampleItinerary } from './src/data/sampleItineraries';
 import { GuideUtilityModules } from './src/components/GuideUtilityModules';
+import { SavePlanEmailCapture } from './src/components/SavePlanEmailCapture';
+import { GroupChatShareButton } from './src/components/GroupChatShareButton';
+import { PlannedWithWhiskStamp } from './src/components/PlannedWithWhiskStamp';
+import { buildGuideShareUrl, buildTripShareUrl } from './src/lib/shareLinks';
+import { resolveDestinationOgImageUrl } from './src/lib/ogImages';
 import { HomepageTripIntake } from './src/components/HomepageTripIntake';
 import { HomepageDayOnePreview } from './src/components/HomepageDayOnePreview';
 import { MobileNavDrawer } from './src/components/MobileNavDrawer';
@@ -2921,6 +2926,11 @@ const BlogPostDisplay = ({
                 {guideCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                 {guideCopied ? 'Copied' : 'Copy Link'}
               </button>
+              <GroupChatShareButton
+                url={buildGuideShareUrl(canonicalGuideSlug)}
+                title={post.title}
+                destination={post.destination}
+              />
             </div>
 
             {/* Concise 2-3 Sentence Local Snapshot (Culture, People & Place Facts) */}
@@ -2941,6 +2951,16 @@ const BlogPostDisplay = ({
               geoSummary={post.geoSummary}
               photos={allVisualPhotos}
               onPlanTrip={() => onPlanDestination(post.destination)}
+            />
+
+            <SavePlanEmailCapture
+              destination={post.destination}
+              previewUrl={shareUrl}
+              tripLength="Day 1"
+            />
+            <PlannedWithWhiskStamp
+              destination={post.destination}
+              ctaHref={`/?destination=${encodeURIComponent(post.destination)}`}
             />
 
             <details className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
@@ -4179,6 +4199,13 @@ const ItineraryDisplay = ({
               Boarding Pass
             </button>
 
+            <GroupChatShareButton
+              url={buildTripShareUrl(itinerary.destination)}
+              title={itinerary.title}
+              destination={itinerary.destination}
+              tone="dark"
+            />
+
             <button
               type="button"
               onClick={handleCopyRoute}
@@ -4322,6 +4349,21 @@ const ItineraryDisplay = ({
               );
             })}
           </div>
+
+          {!isUnlocked && (
+            <SavePlanEmailCapture
+              destination={itinerary.destination}
+              previewUrl={buildTripShareUrl(itinerary.destination)}
+              tripLength={itinerary.duration || 'Day 1'}
+              heading="Email me this Day 1 plan"
+            />
+          )}
+
+          <PlannedWithWhiskStamp
+            destination={itinerary.destination}
+            ctaHref={`/?destination=${encodeURIComponent(itinerary.destination)}`}
+            ctaLabel={`Build your own ${itinerary.destination.split(',')[0]?.trim() || 'trip'} Day 1`}
+          />
 
           {/* Widescale Stay22 Interactive Hotel Map centered on itinerary stop coordinates & dates */}
           {(() => {
@@ -5352,6 +5394,8 @@ export default function App() {
       setMetaTag('meta[property="og:url"]', previewUrl);
       setMetaTag('meta[name="twitter:title"]', previewTitle);
       setMetaTag('meta[name="twitter:description"]', previewDesc);
+      setMetaTag('meta[property="og:image"]', resolveDestinationOgImageUrl(sample.destination));
+      setMetaTag('meta[name="twitter:image"]', resolveDestinationOgImageUrl(sample.destination));
       if (canonicalEl) canonicalEl.setAttribute('href', previewUrl);
       return;
     }
@@ -5371,6 +5415,8 @@ export default function App() {
       setMetaTag('meta[property="og:url"]', guideUrl);
       setMetaTag('meta[name="twitter:title"]', guideTitle);
       setMetaTag('meta[name="twitter:description"]', guideDesc);
+      setMetaTag('meta[property="og:image"]', resolveDestinationOgImageUrl(p.destination));
+      setMetaTag('meta[name="twitter:image"]', resolveDestinationOgImageUrl(p.destination));
       if (canonicalEl) canonicalEl.setAttribute('href', guideUrl);
 
       if (jsonLdEl) {

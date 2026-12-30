@@ -18,6 +18,10 @@ dist-ssr
 functions/.env
 functions/.env.*
 !functions/.env.example
+data/whisk-funnel-store.json
+data/whisk-leads-store.json
+data/whisk-ai-usage-store.json
+data/whisk-billing-store.json
 
 # Editor directories and files
 .vscode/*
