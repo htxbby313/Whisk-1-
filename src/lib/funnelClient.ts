@@ -7,12 +7,24 @@ export type FunnelEventName =
 
 const SESSION_KEY = 'whisk.funnel.sid';
 
+function createFunnelSessionId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return `s_${crypto.randomUUID().replace(/-/g, '')}`.slice(0, 32);
+  }
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    return `s_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`.slice(0, 32);
+  }
+  return `s_${Date.now().toString(36)}anon`.slice(0, 32);
+}
+
 function getFunnelSessionId(): string {
   if (typeof window === 'undefined') return 'server';
   try {
     const existing = window.sessionStorage.getItem(SESSION_KEY);
     if (existing && /^[a-zA-Z0-9_-]{8,64}$/.test(existing)) return existing;
-    const created = `s_${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`.slice(0, 32);
+    const created = createFunnelSessionId();
     window.sessionStorage.setItem(SESSION_KEY, created);
     return created;
   } catch {

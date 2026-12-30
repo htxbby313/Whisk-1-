@@ -201,11 +201,22 @@ app.use(
 // resolves real client IPs accurately without allowing header spoofing.
 app.set('trust proxy', 1);
 
+function safeCanonicalRedirectPath(originalUrl: string | undefined): string {
+  const raw = originalUrl || '/';
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/';
+  try {
+    const parsed = new URL(raw, 'https://whisk.travel');
+    if (parsed.origin !== 'https://whisk.travel') return '/';
+    return `${parsed.pathname}${parsed.search}${parsed.hash}` || '/';
+  } catch {
+    return '/';
+  }
+}
+
 app.use((req, res, next) => {
   const host = String(req.headers.host || '').split(':')[0].toLowerCase();
   if (host === 'www.whisk.travel') {
-    const target = `https://whisk.travel${req.originalUrl || '/'}`;
-    return res.redirect(301, target);
+    return res.redirect(301, `https://whisk.travel${safeCanonicalRedirectPath(req.originalUrl)}`);
   }
   return next();
 });
