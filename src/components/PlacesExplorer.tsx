@@ -206,20 +206,32 @@ export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
       </div>
 
       <form onSubmit={handleSearch} className="grid grid-cols-1 md:grid-cols-5 gap-2.5">
-        <input
-          type="text"
-          placeholder="Destination (e.g., Queenstown, Kyoto, Amalfi)"
-          value={destination}
-          onChange={(e) => setDestination(e.target.value)}
-          className="md:col-span-2 bg-slate-50/90 border border-slate-200 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold text-[var(--whisk-navy)] placeholder:text-slate-400 outline-none focus:border-[var(--whisk-navy)] focus:bg-white transition-colors"
-        />
-        <input
-          type="text"
-          placeholder="What are you looking for? (e.g., private guides, bistros)"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="md:col-span-2 bg-slate-50/90 border border-slate-200 rounded-xl px-3.5 py-2.5 text-[13px] font-medium text-[var(--whisk-navy)] placeholder:text-slate-400 outline-none focus:border-[var(--whisk-navy)] focus:bg-white transition-colors"
-        />
+        <div className="md:col-span-2 space-y-1">
+          <label htmlFor="places-explorer-destination" className="block text-[11px] font-bold text-slate-500">
+            Destination
+          </label>
+          <input
+            id="places-explorer-destination"
+            type="text"
+            placeholder="Queenstown, Kyoto, Amalfi"
+            value={destination}
+            onChange={(e) => setDestination(e.target.value)}
+            className="w-full bg-slate-50/90 border border-slate-200 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold text-[var(--whisk-navy)] placeholder:text-slate-400 outline-none focus:border-[var(--whisk-navy)] focus:bg-white transition-colors"
+          />
+        </div>
+        <div className="md:col-span-2 space-y-1">
+          <label htmlFor="places-explorer-query" className="block text-[11px] font-bold text-slate-500">
+            What are you looking for?
+          </label>
+          <input
+            id="places-explorer-query"
+            type="text"
+            placeholder="Private guides, bistros"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="w-full bg-slate-50/90 border border-slate-200 rounded-xl px-3.5 py-2.5 text-[13px] font-medium text-[var(--whisk-navy)] placeholder:text-slate-400 outline-none focus:border-[var(--whisk-navy)] focus:bg-white transition-colors"
+          />
+        </div>
         <button
           type="submit"
           disabled={loading || (!query.trim() && !destination.trim())}

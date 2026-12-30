@@ -243,7 +243,7 @@ export const DESTINATION_GUIDES: DestinationGuideEntry[] = [
     region: 'Asia',
     carFree: true,
     imageKey: 'tokyo',
-    imageAlt: 'Shibuya crossing and Tokyo skyline at dusk',
+    imageAlt: 'Senso-ji temple hall in Asakusa, Tokyo',
     daysLabel: '3 days',
     transitStyle: 'Rail & walking',
     vibe: 'city',
@@ -438,10 +438,10 @@ export function getDestinationGuideBySlug(slug: string): DestinationGuideEntry |
   return DESTINATION_GUIDES.find((entry) => entry.slug === normalized);
 }
 
-export function listDestinationRegions(): DestinationRegion[] {
+export function listDestinationRegions(guides: DestinationGuideEntry[] = DESTINATION_GUIDES): DestinationRegion[] {
   const seen = new Set<DestinationRegion>();
   const regions: DestinationRegion[] = [];
-  for (const entry of DESTINATION_GUIDES) {
+  for (const entry of guides) {
     if (!seen.has(entry.region)) {
       seen.add(entry.region);
       regions.push(entry.region);

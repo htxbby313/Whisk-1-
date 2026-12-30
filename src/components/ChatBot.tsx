@@ -216,7 +216,13 @@ export const ChatBot: React.FC = () => {
   const activeMeta = MODE_META[mode];
 
   return (
-    <div className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-[200]">
+    <div
+      className={`fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-[200] ${
+        typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '')
+          ? 'hidden sm:block'
+          : ''
+      }`}
+    >
       {!isOpen ? (
         <button
           onClick={() => setIsOpen(true)}

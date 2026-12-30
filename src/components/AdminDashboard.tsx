@@ -509,6 +509,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   const [users, setUsers] = React.useState<AdminUserRecord[]>([]);
   const [itineraries, setItineraries] = React.useState<TripItinerary[]>([]);
   const [guides, setGuides] = React.useState<BlogPost[]>([]);
+  const [revenue, setRevenue] = React.useState<{
+    revenueCents: number;
+    checkoutStarted: number;
+    purchases: number;
+    singleUnlocks: number;
+    activeSubscriptions: number;
+    cancellations: number;
+    failedPayments: number;
+    funnel: {
+      homepageVisits: number;
+      tripStarts: number;
+      signups: number;
+      checkoutsStarted: number;
+      purchases: number;
+    };
+    stripeDashboardUrl: string;
+  } | null>(null);
 
   // User filters & inline edit state
   const [userSearch, setUserSearch] = React.useState('');
@@ -568,13 +585,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       setUsers(userRows);
       setItineraries(itineraryRows);
       setGuides(guideRows);
+      try {
+        const token = user ? await user.getIdToken() : '';
+        const revenueRes = await fetch('/api/admin/revenue', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (revenueRes.ok) {
+          setRevenue(await revenueRes.json());
+        }
+      } catch {
+        // Revenue telemetry is additive; usage metrics still load if billing is unavailable.
+      }
     } catch (err: any) {
       setError(err?.message || 'Failed to load administrator telemetry from Firestore.');
     } finally {
       setLoadingData(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [user]);
 
   React.useEffect(() => {
     loadAllAdminData(false);
@@ -1097,6 +1125,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               {/* SECTION 1: USAGE METRICS */}
               {activeSection === 'overview' && (
                 <div className="space-y-6">
+                  {revenue && (
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="text-lg font-black text-[var(--whisk-navy)]">Revenue and funnel</h2>
+                        <a
+                          href={revenue.stripeDashboardUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-[var(--whisk-navy)] underline"
+                        >
+                          Open Stripe Dashboard for refunds
+                        </a>
+                      </div>
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        {[
+                          ['Revenue', `$${(revenue.revenueCents / 100).toFixed(2)}`],
+                          ['Active subscriptions', String(revenue.activeSubscriptions)],
+                          ['Checkouts started', String(revenue.checkoutStarted)],
+                          ['Purchases', String(revenue.purchases)],
+                          ['$4.99 unlocks', String(revenue.singleUnlocks)],
+                          ['Cancellations', String(revenue.cancellations)],
+                          ['Failed payments', String(revenue.failedPayments)],
+                          ['Homepage visits', String(revenue.funnel.homepageVisits)],
+                        ].map(([label, value]) => (
+                          <div key={label} className="bg-white border border-slate-200 rounded-2xl p-4">
+                            <div className="text-xs font-medium text-slate-500">{label}</div>
+                            <div className="text-2xl font-extrabold tabular-nums mt-1">{value}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded-2xl p-4 text-sm text-slate-600">
+                        Funnel: {revenue.funnel.homepageVisits} homepage visits → {revenue.funnel.tripStarts} trip starts → {revenue.funnel.signups} sign-ups → {revenue.funnel.checkoutsStarted} checkouts → {revenue.funnel.purchases} purchases
+                      </div>
+                      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-1">
+                        <h3 className="text-sm font-black text-amber-950">Needs attention</h3>
+                        <ul className="text-xs text-amber-950 space-y-1">
+                          <li>{revenue.failedPayments} failed payment{revenue.failedPayments === 1 ? '' : 's'}</li>
+                          <li>{metrics.draftGuidesCount} guide{metrics.draftGuidesCount === 1 ? '' : 's'} still in draft</li>
+                          <li>Email delivery issues appear in the Email tab after a failed send.</li>
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+
                   {/* KPI Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                     <div className="bg-white border border-slate-200 rounded-2xl p-5">
