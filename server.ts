@@ -334,21 +334,25 @@ interface FunnelStore {
   counts: Record<string, number>;
   revenueCents: number;
   updatedAt: string;
+  recordedPaymentIds: string[];
 }
 
 function loadFunnelStore(): FunnelStore {
   try {
     if (!fs.existsSync(FUNNEL_STORE_FILE)) {
-      return { counts: {}, revenueCents: 0, updatedAt: new Date().toISOString() };
+      return { counts: {}, revenueCents: 0, updatedAt: new Date().toISOString(), recordedPaymentIds: [] };
     }
     const parsed = JSON.parse(fs.readFileSync(FUNNEL_STORE_FILE, 'utf-8'));
     return {
       counts: parsed?.counts && typeof parsed.counts === 'object' ? parsed.counts : {},
       revenueCents: typeof parsed?.revenueCents === 'number' ? parsed.revenueCents : 0,
       updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+      recordedPaymentIds: Array.isArray(parsed?.recordedPaymentIds)
+        ? parsed.recordedPaymentIds.filter((id: unknown) => typeof id === 'string')
+        : [],
     };
   } catch {
-    return { counts: {}, revenueCents: 0, updatedAt: new Date().toISOString() };
+    return { counts: {}, revenueCents: 0, updatedAt: new Date().toISOString(), recordedPaymentIds: [] };
   }
 }
 
@@ -363,12 +367,24 @@ function saveFunnelStore(store: FunnelStore): void {
   }
 }
 
-function recordFunnelEvent(event: FunnelEventName, revenueCents = 0): void {
+function recordFunnelEvent(event: FunnelEventName, revenueCents = 0, paymentId?: string): void {
   const store = loadFunnelStore();
+  if (paymentId) {
+    if (store.recordedPaymentIds.includes(paymentId)) return;
+    store.recordedPaymentIds = [...store.recordedPaymentIds, paymentId].slice(-500);
+  }
   store.counts[event] = (store.counts[event] || 0) + 1;
   if (revenueCents > 0) store.revenueCents += revenueCents;
   store.updatedAt = new Date().toISOString();
   saveFunnelStore(store);
+}
+
+function stripeObjectId(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (value && typeof value === 'object' && 'id' in value && typeof (value as { id?: unknown }).id === 'string') {
+    return (value as { id: string }).id;
+  }
+  return undefined;
 }
 
 const PASSPORT_PLANS: Record<
@@ -679,7 +695,11 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
           status: 'active',
           itineraryId,
         });
-        recordFunnelEvent('purchase', typeof session.amount_total === 'number' ? session.amount_total : 0);
+        recordFunnelEvent(
+          'purchase',
+          typeof session.amount_total === 'number' ? session.amount_total : 0,
+          stripeObjectId(session.payment_intent) || session.id
+        );
         if (resolvedPlan === 'Single') recordFunnelEvent('checkout_completed_single');
         if (receiptRecipient && isValidRecipientEmail(receiptRecipient)) {
           const planInfo = resolvedPlan ? PASSPORT_PLANS[resolvedPlan] : PASSPORT_PLANS.Single;
@@ -728,8 +748,16 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
               : matched.currentPeriodEnd || null,
         });
         if (event.type === 'invoice.payment_failed') recordFunnelEvent('payment_failed');
-        if (event.type === 'invoice.paid' && typeof invoice.amount_paid === 'number') {
-          recordFunnelEvent('purchase', invoice.amount_paid);
+        if (
+          event.type === 'invoice.paid' &&
+          invoice.billing_reason !== 'subscription_create' &&
+          typeof invoice.amount_paid === 'number'
+        ) {
+          recordFunnelEvent(
+            'purchase',
+            invoice.amount_paid,
+            stripeObjectId((invoice as { payment_intent?: unknown }).payment_intent) || invoice.id
+          );
         }
       }
     } else if (event.type === 'customer.subscription.updated' || event.type === 'customer.subscription.deleted') {

@@ -4,6 +4,7 @@ import {
   onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
+  getAdditionalUserInfo,
   signInWithPopup,
   signOut,
   updateProfile,
@@ -24,6 +25,7 @@ import {
 import { recordLegalConsentBackend, syncAuthenticatedAccount } from '../../geminiService';
 import { CURRENT_LEGAL_VERSION } from '../legal/catalog';
 import { MembershipTier, UserRole } from '../../types';
+import { trackFunnelEvent } from '../lib/funnelClient';
 
 export interface SignUpWithEmailParams {
   email: string;
@@ -245,7 +247,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
       : null;
     try {
-      await signInWithPopup(auth, googleProvider);
+      const cred = await signInWithPopup(auth, googleProvider);
+      if (getAdditionalUserInfo(cred)?.isNewUser) trackFunnelEvent('signup');
       return true;
     } catch (err: any) {
       pendingOAuthConsentRef.current = null;
@@ -266,7 +269,8 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         }
       : null;
     try {
-      await signInWithPopup(auth, appleProvider);
+      const cred = await signInWithPopup(auth, appleProvider);
+      if (getAdditionalUserInfo(cred)?.isNewUser) trackFunnelEvent('signup');
       return true;
     } catch (err: any) {
       pendingOAuthConsentRef.current = null;
@@ -369,6 +373,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       setUser(cred.user);
       setAuthReady(true);
+      trackFunnelEvent('signup');
       return true;
     } catch (err: any) {
       if (createdUser && !err?.code?.startsWith?.('auth/')) {
@@ -493,6 +498,7 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
       setUser(cred.user);
       setAuthReady(true);
+      trackFunnelEvent('signup');
       return true;
     } catch (err: any) {
       if (createdUser && !err?.code?.startsWith?.('auth/')) {

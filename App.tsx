@@ -5645,7 +5645,12 @@ export default function App() {
       duration: params.duration,
       budget: params.budget,
       pace: params.pace,
-      readyToGenerate: true,
+      interests: params.interests,
+      accessibility: params.accessibility,
+      publishPublicGuide: params.publishPublicGuide,
+      departureLocation: params.departureLocation,
+      departureAirport: params.departureAirport,
+      readyToGenerate: !user,
     });
     if (!user) {
       setPendingPlannerAfterAuth(true);
@@ -5664,6 +5669,7 @@ export default function App() {
       return;
     }
 
+    writePlannerDraft({ readyToGenerate: false });
     setLoading(true);
     setBannerError(null);
     setLoadingStatus('Planning your route, verified stops, and partner bookings...');
@@ -5856,6 +5862,7 @@ export default function App() {
       isBlogRoute ||
       isDestinationsRoute ||
       isFaqRoute ||
+      isPricingRoute ||
       (typeof window !== 'undefined' &&
         (window.location.search.includes('guide=') ||
           Boolean(parseGuideSlugFromLocation(window.location.pathname, window.location.search))))
@@ -5863,6 +5870,9 @@ export default function App() {
       navigateTo('/');
     }
     setActiveTab('home');
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const handleLogOut = async () => {

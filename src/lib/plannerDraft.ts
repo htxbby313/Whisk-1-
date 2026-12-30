@@ -9,6 +9,11 @@ export interface PlannerDraft {
   duration: string;
   budget: SearchParams['budget'];
   pace: SearchParams['pace'];
+  interests?: string[];
+  accessibility?: string[];
+  publishPublicGuide?: boolean;
+  departureLocation?: string;
+  departureAirport?: string;
   readyToGenerate?: boolean;
 }
 
@@ -17,6 +22,9 @@ const DEFAULT_DRAFT: PlannerDraft = {
   duration: '3 days',
   budget: 'Mid-range',
   pace: 'Moderate',
+  interests: [],
+  accessibility: [],
+  publishPublicGuide: true,
 };
 
 function isBudget(value: unknown): value is SearchParams['budget'] {
@@ -25,6 +33,14 @@ function isBudget(value: unknown): value is SearchParams['budget'] {
 
 function isPace(value: unknown): value is SearchParams['pace'] {
   return value === 'Relaxed' || value === 'Moderate' || value === 'Fast-paced';
+}
+
+function asStringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+}
+
+function optionalText(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
 export function readPlannerDraft(): PlannerDraft | null {
@@ -37,14 +53,19 @@ export function readPlannerDraft(): PlannerDraft | null {
     if (!destination && !parsed.readyToGenerate) return null;
     return {
       destination,
-      startDate: typeof parsed.startDate === 'string' ? parsed.startDate : undefined,
-      endDate: typeof parsed.endDate === 'string' ? parsed.endDate : undefined,
+      startDate: optionalText(parsed.startDate),
+      endDate: optionalText(parsed.endDate),
       duration:
         typeof parsed.duration === 'string' && parsed.duration.trim()
           ? parsed.duration.trim()
           : DEFAULT_DRAFT.duration,
       budget: isBudget(parsed.budget) ? parsed.budget : DEFAULT_DRAFT.budget,
       pace: isPace(parsed.pace) ? parsed.pace : DEFAULT_DRAFT.pace,
+      interests: asStringList(parsed.interests),
+      accessibility: asStringList(parsed.accessibility),
+      publishPublicGuide: parsed.publishPublicGuide !== false,
+      departureLocation: optionalText(parsed.departureLocation),
+      departureAirport: optionalText(parsed.departureAirport),
       readyToGenerate: Boolean(parsed.readyToGenerate),
     };
   } catch {
@@ -57,11 +78,23 @@ export function writePlannerDraft(draft: Partial<PlannerDraft>): PlannerDraft {
   const next: PlannerDraft = {
     destination:
       typeof draft.destination === 'string' ? draft.destination.trim() : current.destination,
-    startDate: draft.startDate ?? current.startDate,
-    endDate: draft.endDate ?? current.endDate,
+    startDate: 'startDate' in draft ? optionalText(draft.startDate) : current.startDate,
+    endDate: 'endDate' in draft ? optionalText(draft.endDate) : current.endDate,
     duration: draft.duration?.trim() || current.duration,
     budget: isBudget(draft.budget) ? draft.budget : current.budget,
     pace: isPace(draft.pace) ? draft.pace : current.pace,
+    interests: Array.isArray(draft.interests) ? asStringList(draft.interests) : current.interests,
+    accessibility: Array.isArray(draft.accessibility)
+      ? asStringList(draft.accessibility)
+      : current.accessibility,
+    publishPublicGuide:
+      typeof draft.publishPublicGuide === 'boolean'
+        ? draft.publishPublicGuide
+        : current.publishPublicGuide,
+    departureLocation:
+      'departureLocation' in draft ? optionalText(draft.departureLocation) : current.departureLocation,
+    departureAirport:
+      'departureAirport' in draft ? optionalText(draft.departureAirport) : current.departureAirport,
     readyToGenerate:
       typeof draft.readyToGenerate === 'boolean' ? draft.readyToGenerate : current.readyToGenerate,
   };
@@ -90,10 +123,12 @@ export function draftToSearchParams(draft: PlannerDraft): SearchParams {
     startDate: draft.startDate,
     endDate: draft.endDate,
     duration: draft.duration || '3 days',
-    interests: [],
+    interests: draft.interests || [],
     budget: draft.budget,
     pace: draft.pace,
-    accessibility: [],
-    publishPublicGuide: true,
+    accessibility: draft.accessibility || [],
+    departureLocation: draft.departureLocation,
+    departureAirport: draft.departureAirport,
+    publishPublicGuide: draft.publishPublicGuide !== false,
   };
 }
