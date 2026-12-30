@@ -21,6 +21,9 @@ import {
   isValidStay22Coords,
   sanitizeStay22Campaign,
 } from '../utils/stay22';
+import { buildGetYourGuideSearchUrl } from '../utils/affiliates';
+import { trackAffiliateClick } from '../lib/funnelClient';
+import { getClientAffiliateConfig } from '../lib/affiliateClient';
 
 export interface ChronologicalBookingItem {
   id: string;
@@ -211,7 +214,13 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
         ctaLabel: getStay22CtaLabel(isDining ? 'restaurant' : 'tour', `${rec.name} ${rec.description}`),
         timeLabel: matched?.activity.time || (isDining ? 'Dining' : 'Reserve'),
         price: rec.price,
-        affiliateUrl: rec.affiliateUrl,
+        affiliateUrl: isDining
+          ? rec.affiliateUrl
+          : rec.affiliateUrl ||
+            buildGetYourGuideSearchUrl(
+              `${rec.name} ${destination}`,
+              getClientAffiliateConfig().getYourGuidePartnerId
+            ),
         description: rec.description,
         sortOrder,
       });
@@ -236,17 +245,33 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
           ctaLabel: getStay22CtaLabel('timed_entry', contextText),
           timeLabel: act.time || act.ticketSlots[0],
           price: act.ticketPrice,
-          affiliateUrl: buildStay22AllezUrl({
-            category: inferred === 'hotel' ? 'accommodation' : 'activity',
-            lat: act.latitude,
-            lng: act.longitude,
-            address: act.formattedAddress || `${act.location}, ${destination}`,
-            hotelname: inferred === 'hotel' ? act.location : undefined,
-            search: inferred === 'hotel' ? undefined : act.location,
-            checkin: dayCheckin,
-            checkout: dayCheckout,
-            campaign: ['whisk', 'itinerary_day_activity', `day_${day.dayNumber}`],
-          }),
+          affiliateUrl:
+            inferred === 'hotel'
+              ? buildStay22AllezUrl({
+                  category: 'accommodation',
+                  lat: act.latitude,
+                  lng: act.longitude,
+                  address: act.formattedAddress || `${act.location}, ${destination}`,
+                  hotelname: act.location,
+                  checkin: dayCheckin,
+                  checkout: dayCheckout,
+                  campaign: ['whisk', 'itinerary_day_activity', `day_${day.dayNumber}`],
+                })
+              : inferred === 'restaurant'
+              ? buildStay22AllezUrl({
+                  category: 'activity',
+                  lat: act.latitude,
+                  lng: act.longitude,
+                  address: act.formattedAddress || `${act.location}, ${destination}`,
+                  search: act.location,
+                  checkin: dayCheckin,
+                  checkout: dayCheckout,
+                  campaign: ['whisk', 'itinerary_day_activity', `day_${day.dayNumber}`],
+                })
+              : buildGetYourGuideSearchUrl(
+                  `${act.location} ${destination}`,
+                  getClientAffiliateConfig().getYourGuidePartnerId
+                ),
           description: act.description,
           sortOrder: mins !== 9999 ? mins : aIdx * 60 + 500,
         });
@@ -270,17 +295,23 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
               : 'Experience',
           ctaLabel: getStay22CtaLabel(inferred, contextText),
           timeLabel: act.time,
-          affiliateUrl: buildStay22AllezUrl({
-            category: inferred === 'hotel' ? 'accommodation' : 'activity',
-            lat: act.latitude,
-            lng: act.longitude,
-            address: act.formattedAddress || `${act.location}, ${destination}`,
-            hotelname: inferred === 'hotel' ? act.location : undefined,
-            search: inferred === 'hotel' ? undefined : act.location,
-            checkin: dayCheckin,
-            checkout: dayCheckout,
-            campaign: ['whisk', 'itinerary_day_activity', `day_${day.dayNumber}`],
-          }),
+          affiliateUrl:
+            inferred === 'experience'
+              ? buildGetYourGuideSearchUrl(
+                  `${act.location} ${destination}`,
+                  getClientAffiliateConfig().getYourGuidePartnerId
+                )
+              : buildStay22AllezUrl({
+                  category: inferred === 'hotel' ? 'accommodation' : 'activity',
+                  lat: act.latitude,
+                  lng: act.longitude,
+                  address: act.formattedAddress || `${act.location}, ${destination}`,
+                  hotelname: inferred === 'hotel' ? act.location : undefined,
+                  search: inferred === 'hotel' ? undefined : act.location,
+                  checkin: dayCheckin,
+                  checkout: dayCheckout,
+                  campaign: ['whisk', 'itinerary_day_activity', `day_${day.dayNumber}`],
+                }),
           description: act.description,
           sortOrder: mins !== 9999 ? mins : aIdx * 60 + 500,
         });
@@ -590,7 +621,7 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                {isUnlocked ? (
+                {!isDayLocked ? (
                   <>
                     {activeBooking.isFlight && (
                       <button
@@ -607,6 +638,15 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
                       href={activeBooking.affiliateUrl}
                       target="_blank"
                       rel="sponsored noopener noreferrer"
+                      onClick={() => {
+                        const provider =
+                          activeBooking.affiliateUrl.includes('viator.com')
+                            ? 'viator'
+                            : activeBooking.affiliateUrl.includes('getyourguide.com')
+                            ? 'getyourguide'
+                            : 'stay22';
+                        trackAffiliateClick(provider, destination);
+                      }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-xs font-bold transition-colors whitespace-nowrap"
                     >
                       {activeBooking.ctaLabel} <ExternalLink className="w-3.5 h-3.5" />

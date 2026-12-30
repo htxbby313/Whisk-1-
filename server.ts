@@ -37,8 +37,15 @@ import { renderGuideModulesSsrHtml } from './src/lib/guideModules.ts';
 import {
   buildTripEssentialsPartners,
   readTripEssentialsConfigFromEnv,
+  renderActivityBookingSsrHtml,
   renderTripEssentialsSsrHtml,
 } from './src/utils/tripEssentials.ts';
+import {
+  buildGetYourGuideSearchUrl,
+  buildViatorSearchUrl,
+  readAffiliateConfigFromEnv,
+  stampPartnerParamsOnUrl,
+} from './src/utils/affiliates.ts';
 import {
   checkWhiskTravelDns,
   getEmailProviderStatus,
@@ -360,21 +367,55 @@ type FunnelEventName =
   | 'purchase'
   | 'checkout_completed_single'
   | 'subscription_canceled'
-  | 'payment_failed';
+  | 'payment_failed'
+  | 'affiliate_click';
+
+interface AffiliateClickStats {
+  total: number;
+  byProvider: Record<string, number>;
+  byDestination: Record<string, number>;
+}
 
 interface FunnelStore {
   counts: Record<string, number>;
   revenueCents: number;
   updatedAt: string;
   recordedPaymentIds: string[];
+  affiliateClicks: AffiliateClickStats;
+}
+
+const AFFILIATE_CLICK_PROVIDERS = new Set([
+  'getyourguide',
+  'viator',
+  'airalo',
+  'safetywing',
+  'prioritypass',
+  'stay22',
+]);
+
+function emptyAffiliateClickStats(): AffiliateClickStats {
+  return { total: 0, byProvider: {}, byDestination: {} };
+}
+
+function sanitizeAffiliateClickLabel(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  return cleaned || fallback;
 }
 
 function loadFunnelStore(): FunnelStore {
   try {
     if (!fs.existsSync(FUNNEL_STORE_FILE)) {
-      return { counts: {}, revenueCents: 0, updatedAt: new Date().toISOString(), recordedPaymentIds: [] };
+      return {
+        counts: {},
+        revenueCents: 0,
+        updatedAt: new Date().toISOString(),
+        recordedPaymentIds: [],
+        affiliateClicks: emptyAffiliateClickStats(),
+      };
     }
     const parsed = JSON.parse(fs.readFileSync(FUNNEL_STORE_FILE, 'utf-8'));
+    const affiliate = parsed?.affiliateClicks && typeof parsed.affiliateClicks === 'object' ? parsed.affiliateClicks : {};
     return {
       counts: parsed?.counts && typeof parsed.counts === 'object' ? parsed.counts : {},
       revenueCents: typeof parsed?.revenueCents === 'number' ? parsed.revenueCents : 0,
@@ -382,9 +423,21 @@ function loadFunnelStore(): FunnelStore {
       recordedPaymentIds: Array.isArray(parsed?.recordedPaymentIds)
         ? parsed.recordedPaymentIds.filter((id: unknown) => typeof id === 'string')
         : [],
+      affiliateClicks: {
+        total: typeof affiliate.total === 'number' ? affiliate.total : 0,
+        byProvider: affiliate.byProvider && typeof affiliate.byProvider === 'object' ? affiliate.byProvider : {},
+        byDestination:
+          affiliate.byDestination && typeof affiliate.byDestination === 'object' ? affiliate.byDestination : {},
+      },
     };
   } catch {
-    return { counts: {}, revenueCents: 0, updatedAt: new Date().toISOString(), recordedPaymentIds: [] };
+    return {
+      counts: {},
+      revenueCents: 0,
+      updatedAt: new Date().toISOString(),
+      recordedPaymentIds: [],
+      affiliateClicks: emptyAffiliateClickStats(),
+    };
   }
 }
 
@@ -407,6 +460,17 @@ function recordFunnelEvent(event: FunnelEventName, revenueCents = 0, paymentId?:
   }
   store.counts[event] = (store.counts[event] || 0) + 1;
   if (revenueCents > 0) store.revenueCents += revenueCents;
+  store.updatedAt = new Date().toISOString();
+  saveFunnelStore(store);
+}
+
+function recordAffiliateClick(provider: string, destination: string): void {
+  const store = loadFunnelStore();
+  store.counts.affiliate_click = (store.counts.affiliate_click || 0) + 1;
+  store.affiliateClicks.total += 1;
+  store.affiliateClicks.byProvider[provider] = (store.affiliateClicks.byProvider[provider] || 0) + 1;
+  store.affiliateClicks.byDestination[destination] =
+    (store.affiliateClicks.byDestination[destination] || 0) + 1;
   store.updatedAt = new Date().toISOString();
   saveFunnelStore(store);
 }
@@ -1319,18 +1383,11 @@ const wrapAffiliateLink = (
     }
   }
 
-  // Route tour/activity recommendations through Stay22 Allez Roam when generic or OTA search link
+  // Route generic tour/activity recommendations through GetYourGuide with the live partner ID
   if (type === 'tour' && isGenericFallback) {
-    return buildStay22AllezUrl({
-      category: 'activity',
-      lat: options?.latitude,
-      lng: options?.longitude,
-      address: destination,
-      search: (options?.name || '').trim() || undefined,
-      checkin: validStart,
-      checkout: validEnd,
-      campaign: ['whisk', 'itinerary_rec_activity', cityCampaign],
-    });
+    const config = readAffiliateConfigFromEnv();
+    const query = `${(options?.name || '').trim()} ${destination}`.trim();
+    return buildGetYourGuideSearchUrl(query, config.getYourGuidePartnerId);
   }
 
   if (isGenericFallback) {
@@ -1342,6 +1399,13 @@ const wrapAffiliateLink = (
     const urlObj = new URL(targetUrl.startsWith('http') ? targetUrl : `https://${targetUrl}`);
     if (isMatchingHost(urlObj, 'stay22.com')) {
       return urlObj.toString();
+    }
+    if (
+      isMatchingHost(urlObj, 'getyourguide.com') ||
+      isMatchingHost(urlObj, 'viator.com') ||
+      isMatchingHost(urlObj, 'safetywing.com')
+    ) {
+      return stampPartnerParamsOnUrl(urlObj.toString(), readAffiliateConfigFromEnv());
     }
     if (ref && !urlObj.searchParams.has('ref')) {
       urlObj.searchParams.set('ref', ref);
@@ -1551,6 +1615,10 @@ app.get('/api/public/trip-essentials', (req, res) => {
   const destination = rawDestination.replace(/[<>]/g, '').trim().slice(0, 120) || 'your destination';
   const partners = buildTripEssentialsPartners(destination, readTripEssentialsConfigFromEnv());
   res.json({ destination, partners });
+});
+
+app.get('/api/public/affiliate-config', (_req, res) => {
+  res.json(readAffiliateConfigFromEnv());
 });
 
 // Nearest Major Airport lookup from browser geolocation coordinates
@@ -2016,7 +2084,13 @@ app.get('/api/flights/search', async (req, res) => {
                 cabinClass: cabinClass === 'business' ? 'Business' : cabinClass === 'premium' ? 'Premium Economy' : 'Economy',
                 price: `$${Math.round(Number(offer.total_amount || 650))}`,
                 seatsRemaining: Math.floor(Math.random() * 4) + 2,
-                bookingUrl: `https://tp.media/r?marker=809946&trs=290000&p=4114&u=https%3A%2F%2Faviasales.com%2Fsearch%2F${encodeURIComponent(origin)}${date.replace(/-/g, '')}${encodeURIComponent(destination)}1`,
+                bookingUrl: buildStay22AllezUrl({
+                  category: 'flight',
+                  fromiata: origin,
+                  address: destination,
+                  checkin: date,
+                  campaign: ['whisk', 'duffel_live_flight'],
+                }),
                 baggageIncluded: Boolean(offer.passenger_conditions?.baggage_included),
               };
             });
@@ -2096,7 +2170,13 @@ app.get('/api/flights/search', async (req, res) => {
         cabinClass: cabinClass === 'business' ? 'Business' : cabinClass === 'premium' ? 'Premium Economy' : 'Economy',
         price: `$${priceVal}`,
         seatsRemaining: Math.floor(Math.random() * 4) + 2,
-        bookingUrl: `https://tp.media/r?marker=809946&trs=290000&p=4114&u=https%3A%2F%2Faviasales.com%2Fsearch%2F${encodeURIComponent(resolvedOrigin)}${date.replace(/-/g, '')}${encodeURIComponent(resolvedDest)}1`,
+        bookingUrl: buildStay22AllezUrl({
+          category: 'flight',
+          fromiata: resolvedOrigin,
+          address: resolvedDest,
+          checkin: date,
+          campaign: ['whisk', 'duffel_fallback_flight'],
+        }),
         baggageIncluded: true,
         aircraft: i % 2 === 0 ? 'Boeing 787-9 Dreamliner' : 'Airbus A350-900',
       };
@@ -2135,7 +2215,10 @@ app.get('/api/partner/ticket-slots', async (req, res) => {
               ticketSlots: ['09:30 AM', '11:00 AM', '01:30 PM', '03:45 PM'],
               ticketPrice: `$${Math.round(firstProduct.pricing?.summary?.fromPrice || 32)}`,
               ticketStatus: 'instant_confirmation',
-              productUrl: firstProduct.productUrl || `https://www.viator.com/search/${encodeURIComponent(activity)}?pid=809946`,
+              productUrl: stampPartnerParamsOnUrl(
+                firstProduct.productUrl || buildViatorSearchUrl(activity, readAffiliateConfigFromEnv().viatorPid),
+                readAffiliateConfigFromEnv()
+              ),
             });
           }
         }
@@ -2152,7 +2235,10 @@ app.get('/api/partner/ticket-slots', async (req, res) => {
       ticketSlots: defaultSlots,
       ticketPrice: '$28',
       ticketStatus: 'instant_confirmation',
-      bookingUrl: `https://www.viator.com/search/${encodeURIComponent(activity || destination)}?pid=809946`,
+      bookingUrl: buildViatorSearchUrl(
+        activity || destination,
+        readAffiliateConfigFromEnv().viatorPid
+      ),
     });
   } catch (error: any) {
     console.error('Error fetching ticket slots:', error);
@@ -5913,9 +5999,19 @@ app.post('/api/funnel/event', apiLimiter, (req, res) => {
     'signup',
     'checkout_started',
     'purchase',
+    'affiliate_click',
   ];
   if (!allowed.includes(event as FunnelEventName)) {
     return res.status(400).json({ error: 'Unknown funnel event.' });
+  }
+  if (event === 'affiliate_click') {
+    const provider = sanitizeAffiliateClickLabel(req.body?.provider, '').toLowerCase();
+    if (!AFFILIATE_CLICK_PROVIDERS.has(provider)) {
+      return res.status(400).json({ error: 'Unknown affiliate provider.' });
+    }
+    const destination = sanitizeAffiliateClickLabel(req.body?.destination, 'unknown');
+    recordAffiliateClick(provider, destination);
+    return res.json({ ok: true });
   }
   recordFunnelEvent(event as FunnelEventName);
   return res.json({ ok: true });
@@ -5950,6 +6046,12 @@ app.get('/api/admin/revenue', apiLimiter, requireAuth, requireAdmin, (_req: Auth
       signups: funnel.counts.signup || 0,
       checkoutsStarted: funnel.counts.checkout_started || 0,
       purchases: funnel.counts.purchase || 0,
+      affiliateClicks: funnel.counts.affiliate_click || funnel.affiliateClicks.total || 0,
+    },
+    affiliateClicks: {
+      total: funnel.affiliateClicks.total || 0,
+      byProvider: funnel.affiliateClicks.byProvider || {},
+      byDestination: funnel.affiliateClicks.byDestination || {},
     },
     ai: (() => {
       const usage = loadAiUsageStore();
@@ -7184,7 +7286,7 @@ Most rushed Sydney itineraries fail for one reason: travelers treat a sprawling 
 * **6:00 PM – 9:30 PM · King Street in Newtown (T2 Train to Newtown Station: 10 mins from Central):** Cap your trip along King Street in the Inner West with independent theaters, vintage shops, and Thai street-food counters ($35–$65 AUD).
 
 ### Editorial Verification, Affiliate Disclosure & Correction Path
-Reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). AI and editorial routes are planning suggestions; always verify live opening hours, timetables, and fares directly with official operators. Accommodation maps and partner links include affiliate links (such as Stay22) that may earn Whisk a commission at no extra cost to you; compensation never affects which neighborhoods or public transit routes we recommend. Report any outdated detail to privacy@whisk.travel.`;
+Reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). AI and editorial routes are planning suggestions; always verify live opening hours, timetables, and fares directly with official operators. Accommodation maps and partner links include affiliate links (such as Stay22, GetYourGuide, Viator, and SafetyWing) that may earn Whisk a commission at no extra cost to you; compensation never affects which neighborhoods or public transit routes we recommend. Report any outdated detail to privacy@whisk.travel.`;
 
 const KNOWN_GUIDE_META: Record<string, GuideMetaEntry> = {
   'how-to-build-a-realistic-ai-travel-itinerary': {
@@ -8050,9 +8152,10 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
   ${officialLinksHtml}
   ${faqsHtml}
   ${relatedGuidesHtml}
+  ${renderActivityBookingSsrHtml(`${cityName} tours and tickets`, entry.destination || cityName)}
   ${tripEssentialsHtml}
   <footer>
-    <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Stops are grounded across Google Places, OpenStreetMap, and curated destination research; confirm final timed tickets and live schedules on linked official portals. Partner links (such as Stay22) may earn a commission at no cost to you. Report updates to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
+    <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Stops are grounded across Google Places, OpenStreetMap, and curated destination research; confirm final timed tickets and live schedules on linked official portals. Partner links (such as Stay22, GetYourGuide, Viator, and SafetyWing) may earn a commission at no cost to you. Report updates to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
     <nav aria-label="Whisk Resources and Legal Policies">
       <a href="/destinations">Destination Guides</a> ·
       <a href="/preview/sydney">Free Sydney Sample</a> ·
@@ -8221,6 +8324,8 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     </ul>
   </section>
   <p><a href="/?destination=${encodeURIComponent(destination)}">Build your own ${escapeHtmlAttr(city)} Day 1</a></p>
+  ${renderActivityBookingSsrHtml(`${city} Day 1`, destination)}
+  ${renderTripEssentialsSsrHtml(destination)}
 </article>`,
     };
   }
@@ -8239,7 +8344,10 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
             stop.name
           )}:</strong> ${escapeHtmlAttr(stop.transitEstimate)}. ${escapeHtmlAttr(stop.budgetHint)}. Official source: <a href="${escapeHtmlAttr(
             stop.officialUrl
-          )}">${escapeHtmlAttr(stop.officialLabel)}</a>.</li>`
+          )}">${escapeHtmlAttr(stop.officialLabel)}</a>. ${renderActivityBookingSsrHtml(
+            stop.name,
+            sample.destination
+          )}</li>`
       )
       .join('\n      ');
     const sampleSsrHtml = `<article data-ssr-guide="preview-${escapeHtmlAttr(slug)}" class="max-w-4xl mx-auto px-6 py-10">
@@ -8283,6 +8391,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   <p>Planned with whisk.travel. <a href="${escapeHtmlAttr(buildPlannerHref(sample.destination))}">Build your own ${escapeHtmlAttr(
     sample.cityShort
   )} Day 1</a>.</p>
+  ${renderActivityBookingSsrHtml(`${sample.cityShort} tours`, sample.destination)}
   ${renderTripEssentialsSsrHtml(sample.destination)}
 </article>`;
     const previewJsonLd = JSON.stringify({
@@ -8592,7 +8701,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       },
       {
         q: 'Is Whisk a travel agent, and how do affiliate links work?',
-        a: 'Whisk (operated by Coleman & Co. Holdings LLC) is an itinerary planning and local-guide service, not a licensed travel agent. Outbound partner links (Stay22, Airalo, Priority Pass) may earn an affiliate commission at no extra cost without influencing neighborhood or public transit recommendations.',
+        a: 'Whisk (operated by Coleman & Co. Holdings LLC) is an itinerary planning and local-guide service, not a licensed travel agent. Outbound partner links (Stay22, GetYourGuide, Viator, SafetyWing, Airalo, Priority Pass) may earn an affiliate commission at no extra cost without influencing neighborhood or public transit recommendations.',
       },
     ];
     const faqSsrHtml = `<main data-ssr-faq="whisk-faq" class="max-w-5xl mx-auto px-6 py-10">
@@ -9049,7 +9158,7 @@ Privacy & Billing Email: privacy@whisk.travel
 
 ## Product Summary & Capability Boundaries
 - Supported: Bespoke (non-template) date-, budget-, and pace-based AI itineraries; 3-source place grounding (Google Places + OpenStreetMap + Curated DB); free no-signup sample (/preview/sydney); interactive Google Maps pins; built-in travel logistics toolkit (Commuter Hub airport transfers & regional rail links, live destination weather context, persistent packing checklists, trip notes, browser print/PDF export); 25+ audited destination field guides.
-- Partner Links (Not a Travel Agent): Stay22 hotel maps and outbound booking/transit links (Whisk may earn affiliate commissions at no extra cost).
+- Partner Links (Not a Travel Agent): Stay22 hotel maps, GetYourGuide and Viator activity links, SafetyWing travel medical insurance, and other outbound booking links (Whisk may earn affiliate commissions at no extra cost).
 - Unsupported: Native iOS/Android offline apps; email-booking ingestion; bulk Google Maps/social imports; two-way calendar sync; multi-user live group voting/bill-splitting.
 - Pricing: $0 Free Sample (/preview/sydney) & Day 1 custom previews; $4.99 one-time Single Trip Unlock; $9.99/mo Monthly Passport; $79.99/yr Annual Passport (save $40/yr).
 

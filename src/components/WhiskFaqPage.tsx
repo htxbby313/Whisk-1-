@@ -79,7 +79,7 @@ export const WHISK_FAQ_ITEMS: FaqItem[] = [
     category: 'trust',
     question: 'How do affiliate links work on Whisk?',
     answer:
-      'Some outbound links to hotels, eSIMs, airport lounges, and activities (such as Stay22, Airalo, and Priority Pass) are affiliate links that may earn Whisk a commission at no extra cost to you. Commercial relationships never determine which neighborhoods, walking loops, or public transit routes we recommend.',
+      'Some outbound links to hotels, tours, travel medical insurance, eSIMs, and airport lounges (such as Stay22, GetYourGuide, Viator, SafetyWing, Airalo, and Priority Pass) are affiliate links that may earn Whisk a commission at no extra cost to you. Commercial relationships never determine which neighborhoods, walking loops, or public transit routes we recommend.',
   },
   {
     category: 'trust',

@@ -121,7 +121,7 @@ At Whisk, our rule is **travel better, not busier**. In Sydney, that means ditch
 * **6:00 PM – 9:30 PM · King Street in Newtown (T2 Train to Newtown Station: 10 mins from Central):** Cap your trip in the Inner West along **King Street**, known for vintage record shops, independent theaters, Thai street-food counters, and relaxed craft breweries ($35–$65 AUD).
 
 ### Editorial Verification & Affiliate Disclosure
-All transit estimates, Opal fare caps, and budget bands were reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). Schedules, fares, and venue hours can change without notice—always confirm directly with [Transport for NSW](https://transportnsw.info/) and individual venues before traveling. Accommodation maps and partner links on this page include affiliate links (such as Stay22); Whisk may earn a commission if you book through them, at no extra cost to you, and affiliate compensation never alters which neighborhoods or public transit routes we recommend. See [How to Build a Realistic AI Travel Itinerary](/guides/how-to-build-a-realistic-ai-travel-itinerary), [ChatGPT vs a Dedicated AI Travel Planner](/guides/chatgpt-vs-dedicated-ai-travel-planner), and [Which Travel Planning Apps Are Really Free?](/guides/which-travel-planning-apps-are-really-free).`;
+All transit estimates, Opal fare caps, and budget bands were reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). Schedules, fares, and venue hours can change without notice—always confirm directly with [Transport for NSW](https://transportnsw.info/) and individual venues before traveling. Accommodation maps and partner links on this page include affiliate links (such as Stay22, GetYourGuide, Viator, and SafetyWing); Whisk may earn a commission if you book through them, at no extra cost to you, and affiliate compensation never alters which neighborhoods or public transit routes we recommend. See [How to Build a Realistic AI Travel Itinerary](/guides/how-to-build-a-realistic-ai-travel-itinerary), [ChatGPT vs a Dedicated AI Travel Planner](/guides/chatgpt-vs-dedicated-ai-travel-planner), and [Which Travel Planning Apps Are Really Free?](/guides/which-travel-planning-apps-are-really-free).`;
 
 export const PRIORITY_GEO_GUIDES: BlogPost[] = [
   {
@@ -520,7 +520,7 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
       {
         question: 'How does Whisk earn revenue from affiliate links?',
         answer:
-          'Partner links like Stay22, Airalo, and Priority Pass may earn a small commission at zero extra cost to you. Commissions never affect our neighborhood or transit choices.',
+          'Partner links like Stay22, GetYourGuide, Viator, SafetyWing, Airalo, and Priority Pass may earn a small commission at zero extra cost to you. Commissions never affect our neighborhood or transit choices.',
       },
     ],
     content: `## Skipping the "Free Quiz" Subscription Trap

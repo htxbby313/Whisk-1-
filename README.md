@@ -95,11 +95,12 @@ Whisk generates organic, community-facing Field Guides featuring high-resolution
 ---
 
 ### 5. Integrated Partner Bookings
-Direct, transparent affiliate integrations with leading global travel providers—including **Viator**, **GetYourGuide**, and **Duffel**—tracked under partner affiliate credential `#809946`.
+Direct, transparent affiliate integrations with leading global travel providers. Tour and activity clicks use Whisk partner IDs for **GetYourGuide** (`0QQALRV`) and **Viator** (`P00341775`). Travel medical insurance uses the **SafetyWing** ambassador ID (`26670879`). Airalo stays configurable through `AIRALO_AFFILIATE_URL`; if that value is unset, Whisk links to the official Airalo site with no third-party affiliate tag.
 
 * **Curated Experiences:** Skip-the-line museum tickets, private boat tours, and culinary masterclasses.
 * **Boutique Accommodations:** Handpicked design stays matched to your itinerary's daily geographic center.
 * **Flight Tracking:** Live flight availability from your home hub to worldwide destinations.
+* **Brand voice for partner links:** Keep booking links quiet, labeled, and optional. Disclose the commission in plain language. Never use countdown timers, fake scarcity, or popups to push a partner click. Official venue sites stay the source of truth for hours and entry rules.
 
 ---
 

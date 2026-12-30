@@ -526,6 +526,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       signups: number;
       checkoutsStarted: number;
       purchases: number;
+      affiliateClicks: number;
+    };
+    affiliateClicks?: {
+      total: number;
+      byProvider: Record<string, number>;
+      byDestination: Record<string, number>;
     };
     ai?: {
       counts: Record<string, number>;
@@ -1164,6 +1170,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           ['Save-plan emails', String(revenue.funnel.savePlanEmails || 0)],
                           ['Group chat shares', String(revenue.funnel.groupChatShares || 0)],
                           ['Sign-ups', String(revenue.funnel.signups || 0)],
+                          ['Affiliate clicks', String(revenue.funnel.affiliateClicks || revenue.affiliateClicks?.total || 0)],
                         ].map(([label, value]) => (
                           <div key={label} className="bg-white border border-slate-200 rounded-2xl p-4">
                             <div className="text-xs font-medium text-slate-500">{label}</div>
@@ -1174,6 +1181,51 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       <div className="bg-white border border-slate-200 rounded-2xl p-4 text-sm text-slate-600">
                         Funnel: {revenue.funnel.previewViews || 0} preview views → {revenue.funnel.savePlanEmails || 0} save-plan emails → {revenue.funnel.groupChatShares || 0} group-chat shares → {revenue.funnel.signups} sign-ups → {revenue.funnel.checkoutsStarted} checkouts → {revenue.funnel.purchases} paid unlocks
                       </div>
+                      {revenue.affiliateClicks && (
+                        <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                          <h3 className="text-sm font-black text-[var(--whisk-navy)]">Outbound affiliate clicks</h3>
+                          <p className="text-xs text-slate-500">
+                            {revenue.affiliateClicks.total || 0} tracked partner clicks from free and paid trip surfaces.
+                          </p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                            <div>
+                              <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">By partner</div>
+                              {Object.entries(revenue.affiliateClicks.byProvider || {}).length === 0 ? (
+                                <p className="text-slate-500">No partner clicks recorded yet.</p>
+                              ) : (
+                                <ul className="space-y-1">
+                                  {Object.entries(revenue.affiliateClicks.byProvider)
+                                    .sort((a, b) => Number(b[1]) - Number(a[1]))
+                                    .map(([provider, count]) => (
+                                      <li key={provider} className="flex justify-between gap-3">
+                                        <span className="font-semibold text-[var(--whisk-navy)]">{provider}</span>
+                                        <span className="tabular-nums">{count}</span>
+                                      </li>
+                                    ))}
+                                </ul>
+                              )}
+                            </div>
+                            <div>
+                              <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">By destination</div>
+                              {Object.entries(revenue.affiliateClicks.byDestination || {}).length === 0 ? (
+                                <p className="text-slate-500">No destination clicks recorded yet.</p>
+                              ) : (
+                                <ul className="space-y-1">
+                                  {Object.entries(revenue.affiliateClicks.byDestination)
+                                    .sort((a, b) => Number(b[1]) - Number(a[1]))
+                                    .slice(0, 8)
+                                    .map(([destination, count]) => (
+                                      <li key={destination} className="flex justify-between gap-3">
+                                        <span className="font-semibold text-[var(--whisk-navy)] truncate">{destination}</span>
+                                        <span className="tabular-nums">{count}</span>
+                                      </li>
+                                    ))}
+                                </ul>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      )}
                       {revenue.ai && (
                         <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
