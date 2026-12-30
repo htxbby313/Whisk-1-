@@ -13,6 +13,8 @@ const EXTRA_IMAGE_KEYS = [
   'borabora',
   'serengeti',
   'lofoten',
+  'athens',
+  'johannesburg',
 ] as const;
 
 const IMAGE_KEY_ALIASES: Record<string, string> = {

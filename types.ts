@@ -116,6 +116,14 @@ export type VerificationStatus =
   | 'editor_reviewed'
   | 'recheck_needed';
 
+export interface GuidePhotoCredit {
+  url: string;
+  caption: string;
+  attribution: string;
+  license: string;
+  sourceUrl: string;
+}
+
 export interface BlogPost {
   id: string;
   ownerId?: string;
@@ -136,10 +144,12 @@ export interface BlogPost {
   updatedAt?: string;
   destination: string;
   author?: string;
+  authorRole?: string;
   isPublished?: boolean;
   verificationStatus?: VerificationStatus;
   verifiedAt?: string;
   reviewedBy?: string;
+  photoCredits?: GuidePhotoCredit[];
 }
 
 export interface TripItinerary {

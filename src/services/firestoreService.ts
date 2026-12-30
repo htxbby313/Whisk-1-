@@ -1106,6 +1106,9 @@ export interface AdminGuideDraftInput {
   keywords: string[];
   neighborhoods?: string[];
   isPublished: boolean;
+  author?: string;
+  authorRole?: string;
+  publishedAt?: string;
 }
 
 export async function adminSaveCommunityGuide(
@@ -1152,6 +1155,9 @@ export async function adminSaveCommunityGuide(
         keywords: cleanKeywords,
         neighborhoods: cleanNeighborhoods.length > 0 ? cleanNeighborhoods : undefined,
         isPublished: Boolean(input.isPublished),
+        author: input.author?.trim() ? safeStr(input.author, 120) : undefined,
+        authorRole: input.authorRole?.trim() ? safeStr(input.authorRole, 80) : undefined,
+        createdAt: input.publishedAt?.trim() ? safeStr(input.publishedAt, 40) : undefined,
         updatedAt: serverTimestamp(),
       });
       await updateDoc(ref, updatePayload);
@@ -1170,7 +1176,9 @@ export async function adminSaveCommunityGuide(
         keywords: cleanKeywords,
         neighborhoods: cleanNeighborhoods,
         isPublished: Boolean(input.isPublished),
-        createdAt: toIsoString(existingData.createdAt),
+        author: updatePayload.author || (typeof existingData.author === 'string' ? existingData.author : undefined),
+        authorRole: updatePayload.authorRole || (typeof existingData.authorRole === 'string' ? existingData.authorRole : undefined),
+        createdAt: input.publishedAt?.trim() || toIsoString(existingData.createdAt),
         updatedAt: new Date().toISOString(),
       };
     }
@@ -1190,7 +1198,9 @@ export async function adminSaveCommunityGuide(
       keywords: cleanKeywords,
       neighborhoods: cleanNeighborhoods.length > 0 ? cleanNeighborhoods : undefined,
       isPublished: Boolean(input.isPublished),
-      createdAt: serverTimestamp(),
+      author: input.author?.trim() ? safeStr(input.author, 120) : undefined,
+      authorRole: input.authorRole?.trim() ? safeStr(input.authorRole, 80) : undefined,
+      createdAt: input.publishedAt?.trim() ? safeStr(input.publishedAt, 40) : serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
     await setDoc(ref, createPayload);
@@ -1210,7 +1220,9 @@ export async function adminSaveCommunityGuide(
       keywords: cleanKeywords,
       neighborhoods: cleanNeighborhoods,
       isPublished: Boolean(input.isPublished),
-      createdAt: nowIso,
+      author: createPayload.author,
+      authorRole: createPayload.authorRole,
+      createdAt: input.publishedAt?.trim() || nowIso,
       updatedAt: nowIso,
     };
   } catch (error) {

@@ -183,6 +183,9 @@ const GuideEditorModal: React.FC<GuideEditorModalProps> = ({
     (guide?.neighborhoods || []).join(', ')
   );
   const [content, setContent] = React.useState(guide?.content || '');
+  const [author, setAuthor] = React.useState(guide?.author || '');
+  const [authorRole, setAuthorRole] = React.useState(guide?.authorRole || '');
+  const [publishedAt, setPublishedAt] = React.useState((guide?.createdAt || '').slice(0, 10));
   const [isPublished, setIsPublished] = React.useState(guide ? Boolean(guide.isPublished) : true);
   const [editorTab, setEditorTab] = React.useState<'write' | 'preview'>('write');
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -218,6 +221,9 @@ const GuideEditorModal: React.FC<GuideEditorModalProps> = ({
         neighborhoods,
         content: content.trim(),
         isPublished,
+        author: author.trim() || undefined,
+        authorRole: authorRole.trim() || undefined,
+        publishedAt: publishedAt.trim() || undefined,
       });
     } catch (err: any) {
       setFormError(err?.message || 'Unable to save community guide.');
@@ -376,6 +382,46 @@ const GuideEditorModal: React.FC<GuideEditorModalProps> = ({
               placeholder="Key neighborhood highlights, timing notes, and seasonal tips."
               className="w-full p-3 rounded-xl border border-slate-300 text-sm text-[var(--whisk-navy)] focus:outline-none focus:ring-2 focus:ring-slate-900/15"
             />
+          </div>
+
+          <div className="grid sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Author name
+              </label>
+              <input
+                type="text"
+                value={author}
+                onChange={(e) => setAuthor(e.target.value)}
+                placeholder="Contributor name"
+                maxLength={120}
+                className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm text-[var(--whisk-navy)] focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Author role
+              </label>
+              <input
+                type="text"
+                value={authorRole}
+                onChange={(e) => setAuthorRole(e.target.value)}
+                placeholder="Travel writer"
+                maxLength={80}
+                className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm text-[var(--whisk-navy)] focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Published date
+              </label>
+              <input
+                type="date"
+                value={publishedAt}
+                onChange={(e) => setPublishedAt(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm text-[var(--whisk-navy)] focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+              />
+            </div>
           </div>
 
           <div className="grid sm:grid-cols-2 gap-4">

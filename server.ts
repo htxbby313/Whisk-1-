@@ -28,6 +28,7 @@ import {
   listDestinationRegions,
 } from './src/data/destinationCatalog.ts';
 import { HOMEPAGE_MISSING_GUIDES, listAllDestinationGuides } from './src/data/homepageDestinations.ts';
+import { FEATURED_DESTINATION_GUIDES } from './src/data/featuredDestinationGuides.ts';
 import {
   SAMPLE_PREVIEW_SLUGS,
   isSamplePreviewSlug,
@@ -4999,6 +5000,7 @@ const generatedGuideSlugs = new Set<string>([
   'cape-town-bo-kaap-table-mountain-coastal-guide',
   'havana-vieja-malecon-classic-architecture-guide',
   ...HOMEPAGE_MISSING_GUIDES.map((guide) => guide.slug || guide.id),
+  ...FEATURED_DESTINATION_GUIDES.map((guide) => guide.slug || guide.id),
 ]);
 
 function extractCentroidCoordinates(itinerary: any): { latitude: number; longitude: number } | undefined {
@@ -7487,8 +7489,11 @@ interface GuideMetaEntry {
   description: string;
   destination: string;
   author?: string;
+  authorRole?: string;
   reviewedBy?: string;
   verifiedAt?: string;
+  publishedAt?: string;
+  photoCredits?: Array<{ url: string; caption: string; attribution: string; license: string; sourceUrl: string }>;
   geoSummary?: string;
   content?: string;
   faqs?: Array<{ question: string; answer: string }>;
@@ -8059,6 +8064,48 @@ Rome is easiest when you anchor the morning to a single timed ticket and spend t
     ],
   },
   ...Object.fromEntries(
+    FEATURED_DESTINATION_GUIDES.map((guide) => [
+      guide.slug || guide.id,
+      {
+        slug: guide.slug || guide.id,
+        title: guide.seoTitle || `${guide.title} | Whisk`,
+        headline: guide.title,
+        description: guide.metaDescription || guide.geoSummary || guide.title,
+        destination: guide.destination,
+        author: guide.author,
+        authorRole: guide.authorRole,
+        reviewedBy: guide.reviewedBy,
+        verifiedAt: guide.verifiedAt,
+        publishedAt: guide.createdAt,
+        geoSummary: guide.geoSummary,
+        content: guide.content,
+        faqs: guide.faqs,
+        photoCredits: guide.photoCredits,
+        officialLinks:
+          guide.slug === 'a-week-in-athens-greece'
+            ? [
+                { label: 'Hellenic Heritage: Acropolis of Athens', url: 'https://www.hh.gr/en/destinations/acropolis-of-athens/' },
+                { label: 'Hellenic Heritage Tickets', url: 'https://tickets.hh.gr/en/venues/acropolis-of-athens-tickets' },
+                { label: 'Acropolis Museum: Plan your visit', url: 'https://www.theacropolismuseum.gr/en/plan-your-visit' },
+                { label: 'Hellenic Heritage: Ancient Agora of Athens', url: 'https://www.hh.gr/en/destinations/ancient-agora-athens/' },
+                { label: 'Hellenic Heritage: Olympieion', url: 'https://www.hh.gr/en/destinations/olympieion/' },
+                { label: 'Hellenic Heritage: Sounion', url: 'https://www.hh.gr/en/destinations/sounion/' },
+                { label: 'OASA ticket prices', url: 'https://www.oasa.gr/en/tickets/prices-of-products/' },
+                { label: 'STASY Metro Line 3 timetable', url: 'https://www.stasy.gr/en/timetables/line-3/' },
+                { label: 'Ministry of Culture ticket pricing notice', url: 'https://www.culture.gov.gr/el/Information/SitePages/view.aspx?nID=4821' },
+              ]
+            : [
+                { label: 'Gautrain fares', url: 'https://www.gautrain.co.za/commuter/farecalc' },
+                { label: 'Gautrain general information', url: 'https://www.gautrain.co.za/commuter/generalinformation?tab=' },
+                { label: 'Gautrain O.R. Tambo station', url: 'https://www.gautrain.co.za/commuter/stationinfo?stationName=OR+Tambo' },
+                { label: 'Gautrain station hours', url: 'https://bombelacontent.s3.eu-west-1.amazonaws.com/schedule/schedules.html' },
+                { label: 'Apartheid Museum visitor information', url: 'https://www.apartheidmuseum.org/about-the-museum/visitor-information' },
+                { label: 'Constitution Hill hours and admission', url: 'https://www.constitutionhill.org.za/pages/opening-hours-and-admission' },
+              ],
+      },
+    ])
+  ),
+  ...Object.fromEntries(
     HOMEPAGE_MISSING_GUIDES.map((guide) => [
       guide.slug || guide.id,
       {
@@ -8118,7 +8165,10 @@ async function getPublishedGuidesMeta(): Promise<GuideMetaEntry[]> {
         description: rawDesc,
         destination: dest,
         author: typeof data.author === 'string' && data.author.trim() ? data.author.trim() : known?.author,
+        authorRole: typeof data.authorRole === 'string' && data.authorRole.trim() ? data.authorRole.trim() : known?.authorRole,
         reviewedBy: typeof data.reviewedBy === 'string' && data.reviewedBy.trim() ? data.reviewedBy.trim() : known?.reviewedBy,
+        publishedAt: typeof data.createdAt === 'string' && data.createdAt.trim() ? data.createdAt.trim() : known?.publishedAt,
+        photoCredits: Array.isArray(data.photoCredits) && data.photoCredits.length > 0 ? data.photoCredits : known?.photoCredits,
         verifiedAt: typeof data.verifiedAt === 'string' && data.verifiedAt.trim() ? data.verifiedAt.trim() : known?.verifiedAt,
         geoSummary: typeof data.geoSummary === 'string' && data.geoSummary.trim() ? data.geoSummary.trim() : known?.geoSummary,
         content: typeof data.content === 'string' && data.content.trim() ? data.content.trim() : known?.content,
@@ -8283,10 +8333,23 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     listAllDestinationGuides().find((guide) => guide.slug === entry.slug);
   const guideImageSrc = catalogGuide ? getDestinationPublicImage(catalogGuide.imageKey) : '';
   const guideImageAlt = catalogGuide?.imageAlt || `Photograph of ${entry.destination}`;
+  const creditedPhotosHtml =
+    entry.photoCredits && entry.photoCredits.length > 0
+      ? `<section id="photo-credits" aria-label="Photo credits"><h2>Photos and credits</h2><ul>${entry.photoCredits
+          .map(
+            (photo, index) =>
+              `<li><img src="${escapeHtmlAttr(photo.url)}" alt="${escapeHtmlAttr(photo.caption)}" width="640" height="426"${
+                index === 0 ? '' : ' loading="lazy"'
+              } /><p>${escapeHtmlAttr(photo.caption)}. Photo: ${escapeHtmlAttr(photo.attribution)}, ${escapeHtmlAttr(
+                photo.license
+              )}. <a href="${escapeHtmlAttr(photo.sourceUrl)}" rel="noopener noreferrer">Source</a></p></li>`
+          )
+          .join('')}</ul></section>`
+      : '';
   const guideHeroHtml = guideImageSrc
     ? `<figure><img src="${escapeHtmlAttr(guideImageSrc)}" alt="${escapeHtmlAttr(
         guideImageAlt
-      )}" width="1200" height="800" /><figcaption>${escapeHtmlAttr(guideImageAlt)}</figcaption></figure>
+      )}" width="1200" height="800" fetchpriority="high" /><figcaption>${escapeHtmlAttr(guideImageAlt)}</figcaption></figure>
     <p>${escapeHtmlAttr(catalogGuide?.region || '')} · ${escapeHtmlAttr(
         catalogGuide?.daysLabel || ''
       )} · ${escapeHtmlAttr(catalogGuide?.transitStyle || '')}</p>`
@@ -8360,10 +8423,11 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     <p>Whisk (whisk.travel) · Worldwide AI travel itinerary planner</p>
     ${guideHeroHtml}
     <h1>${escapeHtmlAttr(headline)}</h1>
-    <p>By <span>${escapeHtmlAttr(author)}</span> · Reviewed by <span>${escapeHtmlAttr(reviewedBy)}</span> · Last checked <time datetime="${escapeHtmlAttr(verifiedAt)}">${escapeHtmlAttr(verifiedAt)}</time></p>
+    <p>By <span>${escapeHtmlAttr(author)}</span>${entry.authorRole ? ` · <span>${escapeHtmlAttr(entry.authorRole)}</span>` : ''} · Reviewed by <span>${escapeHtmlAttr(reviewedBy)}</span>${entry.publishedAt ? ` · Published <time datetime="${escapeHtmlAttr(entry.publishedAt)}">${escapeHtmlAttr(entry.publishedAt.slice(0, 10))}</time>` : ''} · Last checked <time datetime="${escapeHtmlAttr(verifiedAt)}">${escapeHtmlAttr(verifiedAt)}</time></p>
   </header>
   ${tocHtml}
   ${takeawaysHtml}
+  ${creditedPhotosHtml}
   ${renderGuideModulesSsrHtml({
     destination: entry.destination || cityName,
     cityName,
@@ -9098,6 +9162,8 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     'best-ai-travel-planner-apps-2026',
     'best-apps-to-plan-a-trip-2026',
     'three-days-in-sydney-without-a-car',
+    'a-week-in-athens-greece',
+    'two-days-in-johannesburg-south-africa',
     'rome-trastevere-colosseum-golden-hour-guide',
     'how-to-build-a-realistic-ai-travel-itinerary',
     'best-ai-travel-planner-for-a-personalized-vacation',
@@ -9305,6 +9371,8 @@ app.get('/llms.txt', async (_req, res) => {
     'best-ai-travel-planner-apps-2026',
     'best-apps-to-plan-a-trip-2026',
     'three-days-in-sydney-without-a-car',
+    'a-week-in-athens-greece',
+    'two-days-in-johannesburg-south-africa',
     'rome-trastevere-colosseum-golden-hour-guide',
     'how-to-build-a-realistic-ai-travel-itinerary',
     'best-ai-travel-planner-for-a-personalized-vacation',
