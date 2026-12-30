@@ -26,6 +26,7 @@ import { recordLegalConsentBackend, syncAuthenticatedAccount } from '../../gemin
 import { CURRENT_LEGAL_VERSION } from '../legal/catalog';
 import { MembershipTier, UserRole } from '../../types';
 import { trackFunnelEvent } from '../lib/funnelClient';
+import { readPlannerDraft, signupTripContextFromDraft } from '../lib/plannerDraft';
 
 export interface SignUpWithEmailParams {
   email: string;
@@ -157,8 +158,11 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         legalConsent?: LegalConsentInput;
       }
     ) => {
+      const tripContext = overrides?.legalConsent
+        ? signupTripContextFromDraft(readPlannerDraft())
+        : undefined;
       const [profile, idToken] = await Promise.all([
-        ensureUserProfile(targetUser, overrides),
+        ensureUserProfile(targetUser, { ...overrides, tripContext }),
         targetUser.getIdToken(),
       ]);
       setMembershipTier(profile.membershipTier);
@@ -173,7 +177,10 @@ export const FirebaseProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       });
 
       if (overrides?.legalConsent) {
-        recordLegalConsentBackend(idToken, overrides.legalConsent).catch((consentErr) => {
+        recordLegalConsentBackend(idToken, {
+          ...overrides.legalConsent,
+          ...tripContext,
+        }).catch((consentErr) => {
           console.warn('Non-fatal backend consent audit log skipped:', consentErr);
         });
       }

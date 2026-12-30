@@ -117,6 +117,26 @@ export function clearPlannerDraft(): void {
   }
 }
 
+const SAMPLE_PREVIEW_CITIES = new Set(['sydney', 'rome', 'tokyo']);
+
+export function signupTripContextFromDraft(draft: PlannerDraft | null): {
+  destination?: string;
+  tripLength?: string;
+  previewUrl?: string;
+} {
+  const destination = typeof draft?.destination === 'string' ? draft.destination.trim() : '';
+  if (!destination) return {};
+  const city = destination.split(',')[0]?.trim().toLowerCase() || '';
+  const previewUrl = SAMPLE_PREVIEW_CITIES.has(city)
+    ? `https://whisk.travel/preview/${city}`
+    : `https://whisk.travel/?destination=${encodeURIComponent(destination)}`;
+  return {
+    destination,
+    tripLength: draft?.duration?.trim() || '3 days',
+    previewUrl,
+  };
+}
+
 export function draftToSearchParams(draft: PlannerDraft): SearchParams {
   return {
     destination: draft.destination,

@@ -310,7 +310,13 @@ export const syncAuthenticatedAccount = async (idToken: string): Promise<void> =
 
 export const recordLegalConsentBackend = async (
   idToken: string,
-  payload: { version: string; marketingOptIn: boolean }
+  payload: {
+    version: string;
+    marketingOptIn: boolean;
+    destination?: string;
+    tripLength?: string;
+    previewUrl?: string;
+  }
 ): Promise<void> => {
   const response = await fetch('/api/legal/consent', {
     method: 'POST',
@@ -328,6 +334,9 @@ export const recordLegalConsentBackend = async (
       acceptedRefunds: true,
       acceptedDisclaimer: true,
       marketingOptIn: Boolean(payload.marketingOptIn),
+      ...(payload.destination ? { destination: payload.destination } : {}),
+      ...(payload.tripLength ? { tripLength: payload.tripLength } : {}),
+      ...(payload.previewUrl ? { previewUrl: payload.previewUrl } : {}),
     }),
   });
   if (!response.ok) {

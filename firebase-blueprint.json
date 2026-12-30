@@ -53,6 +53,21 @@
           "type": "boolean",
           "description": "Whether the user opted into optional marketing updates."
         },
+        "draftDestination": {
+          "type": "string",
+          "description": "Homepage planner draft destination captured at signup for lifecycle email.",
+          "maxLength": 120
+        },
+        "draftTripLength": {
+          "type": "string",
+          "description": "Homepage planner draft trip length captured at signup for lifecycle email.",
+          "maxLength": 40
+        },
+        "draftPreviewUrl": {
+          "type": "string",
+          "description": "Safe Whisk URL for the traveler's draft trip, captured at signup.",
+          "maxLength": 300
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

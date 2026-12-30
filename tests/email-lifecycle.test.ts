@@ -5,6 +5,7 @@ import {
   sendDay1ItineraryEmail,
   sendGuidePlannerEmail,
 } from '../src/lib/emailService.ts';
+import { shouldSendLegacyWelcomeEmail } from '../src/lib/loopsLifecycle.ts';
 
 test('lifecycle emails no-op when outbound email is not configured', async () => {
   const previousResend = process.env.RESEND_API_KEY;
@@ -46,6 +47,11 @@ test('lifecycle emails no-op when outbound email is not configured', async () =>
     if (previousSmtpPass === undefined) delete process.env.SMTP_PASS;
     else process.env.SMTP_PASS = previousSmtpPass;
   }
+});
+
+test('legacy welcome email is suppressed when Loops is configured', () => {
+  assert.equal(shouldSendLegacyWelcomeEmail('loops_live_key'), false);
+  assert.equal(shouldSendLegacyWelcomeEmail(undefined), true);
 });
 
 test('Day 1 unlock links carry a sanitized itineraryId for Single Trip checkout', () => {
