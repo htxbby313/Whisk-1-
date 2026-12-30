@@ -32,6 +32,7 @@ class CrashlyticsMountGuard extends React.Component<
   { children: React.ReactNode },
   { hasError: boolean }
 > {
+  declare props: { children: React.ReactNode };
   state = { hasError: false };
 
   static getDerivedStateFromError(): { hasError: boolean } {
