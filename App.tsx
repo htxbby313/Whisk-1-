@@ -95,7 +95,8 @@ import { GuideUtilityModules } from './src/components/GuideUtilityModules';
 import { SavePlanEmailCapture } from './src/components/SavePlanEmailCapture';
 import { GroupChatShareButton } from './src/components/GroupChatShareButton';
 import { PlannedWithWhiskStamp } from './src/components/PlannedWithWhiskStamp';
-import { buildGuideShareUrl, buildTripShareUrl } from './src/lib/shareLinks';
+import { SharedDayOnePage } from './src/components/SharedDayOnePage';
+import { buildGuideShareUrl, buildTripShareUrl, createDay1ShareUrl } from './src/lib/shareLinks';
 import { resolveDestinationOgImageUrl } from './src/lib/ogImages';
 import { HomepageTripIntake } from './src/components/HomepageTripIntake';
 import { HomepageDayOnePreview } from './src/components/HomepageDayOnePreview';
@@ -4204,6 +4205,18 @@ const ItineraryDisplay = ({
               title={itinerary.title}
               destination={itinerary.destination}
               tone="dark"
+              resolveUrl={() =>
+                createDay1ShareUrl({
+                  destination: itinerary.destination,
+                  title: itinerary.title,
+                  tripLength: itinerary.duration || 'Day 1',
+                  stops: (itinerary.days[0]?.activities || []).slice(0, 8).map((activity) => ({
+                    time: activity.time,
+                    location: activity.location,
+                    description: activity.description,
+                  })),
+                })
+              }
             />
 
             <button
@@ -4356,6 +4369,18 @@ const ItineraryDisplay = ({
               previewUrl={buildTripShareUrl(itinerary.destination)}
               tripLength={itinerary.duration || 'Day 1'}
               heading="Email me this Day 1 plan"
+              resolvePreviewUrl={() =>
+                createDay1ShareUrl({
+                  destination: itinerary.destination,
+                  title: itinerary.title,
+                  tripLength: itinerary.duration || 'Day 1',
+                  stops: (itinerary.days[0]?.activities || []).slice(0, 8).map((activity) => ({
+                    time: activity.time,
+                    location: activity.location,
+                    description: activity.description,
+                  })),
+                })
+              }
             />
           )}
 
@@ -4983,6 +5008,9 @@ export default function App() {
   const previewMatch = currentPath.match(/^\/preview(?:\/([a-z0-9-]+))?\/?$/i);
   const isPreviewRoute = Boolean(previewMatch);
   const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
+  const shareMatch = currentPath.match(/^\/share\/([a-zA-Z0-9_-]{8,64})\/?$/i);
+  const isShareRoute = Boolean(shareMatch);
+  const shareId = shareMatch?.[1] || '';
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
   const isDestinationsRoute = /^\/destinations\/?$/i.test(currentPath);
   const isFaqRoute = /^\/faqs?\/?$/i.test(currentPath);
@@ -5379,6 +5407,22 @@ export default function App() {
       return;
     }
 
+    if (isShareRoute) {
+      const shareTitle = 'Shared Day 1 plan | Whisk';
+      const shareDesc = 'Open this shared Day 1 plan from Whisk, then build your own trip.';
+      const shareUrl = `${CANONICAL_ORIGIN}/share/${encodeURIComponent(shareId)}`;
+      document.title = shareTitle;
+      setMetaTag('meta[name="description"]', shareDesc);
+      setMetaTag('meta[property="og:type"]', 'article');
+      setMetaTag('meta[property="og:title"]', shareTitle);
+      setMetaTag('meta[property="og:description"]', shareDesc);
+      setMetaTag('meta[property="og:url"]', shareUrl);
+      setMetaTag('meta[name="twitter:title"]', shareTitle);
+      setMetaTag('meta[name="twitter:description"]', shareDesc);
+      if (canonicalEl) canonicalEl.setAttribute('href', shareUrl);
+      return;
+    }
+
     // 2. Public no-signup sample preview route (/preview/sydney)
     if (isPreviewRoute) {
       const { sample } = resolveSampleItinerary(previewSlug);
@@ -5628,7 +5672,7 @@ export default function App() {
         description: defaultDesc,
       });
     }
-  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isBlogRoute, isDestinationsRoute, isFaqRoute, isPricingRoute]);
+  }, [viewingData, activeLegalDocId, isPreviewRoute, previewSlug, isShareRoute, shareId, isBlogRoute, isDestinationsRoute, isFaqRoute, isPricingRoute]);
 
   React.useEffect(() => {
     if (baseArticles.length > 0 && shuffledArticles.length === 0) {
@@ -6128,6 +6172,46 @@ export default function App() {
           onClose={closeLegalDoc}
         />
       </>
+    );
+  }
+
+  if (isShareRoute) {
+    return (
+      <div className="min-h-screen selection:bg-[var(--whisk-terracotta)] selection:text-white relative whisk-ombre-bg transition-all duration-700">
+        {mapsQuotaExceeded && <MapsQuotaBanner />}
+        <div className="relative z-10 flex flex-col min-h-screen justify-between">
+          <div>
+            <Navbar
+              user={user}
+              username={username}
+              membershipTier={membershipTier}
+              isAdmin={isAdmin}
+              signingIn={signingIn}
+              onHome={handleReturnHome}
+              onOpenBlog={handleOpenBlog}
+              isBlogRoute={isBlogRoute}
+              onOpenFaq={handleOpenFaq}
+              isFaqRoute={isFaqRoute}
+              onMyTrips={() => {
+                if (user) {
+                  navigateTo('/');
+                  setActiveTab('my-trips');
+                  setItinerary(null);
+                } else {
+                  openAuthModal('signin');
+                }
+              }}
+              onOpenAdmin={handleOpenAdmin}
+              onSignIn={() => openAuthModal('signin')}
+              onLogOut={handleLogOut}
+              activeTab={'home'}
+              onUpgrade={handleUnlock}
+            />
+            <SharedDayOnePage shareId={shareId} onBackHome={handleReturnHome} />
+          </div>
+          <LegalFooter onOpenLegalDoc={openLegalDoc} onOpenAdmin={handleOpenAdmin} isAdmin={isAdmin} onOpenBlog={handleOpenBlog} onOpenFaq={handleOpenFaq} compact />
+        </div>
+      </div>
     );
   }
 

@@ -65,6 +65,11 @@ import {
   validateSavePlanLead,
 } from './src/lib/savePlanLead.ts';
 import {
+  isSafeShareId,
+  sanitizeDay1ShareInput,
+  type Day1ShareSnapshot,
+} from './src/lib/day1Share.ts';
+import {
   estimateGeminiCostCents,
   geminiActionRequiresAdmin,
   geminiActionRequiresAuth,
@@ -342,6 +347,7 @@ const BILLING_STORE_FILE = path.resolve(DATA_DIR, 'whisk-billing-store.json');
 const FUNNEL_STORE_FILE = path.resolve(DATA_DIR, 'whisk-funnel-store.json');
 const LEADS_STORE_FILE = path.resolve(DATA_DIR, 'whisk-leads-store.json');
 const AI_USAGE_STORE_FILE = path.resolve(DATA_DIR, 'whisk-ai-usage-store.json');
+const DAY1_SHARE_STORE_FILE = path.resolve(DATA_DIR, 'whisk-day1-share-store.json');
 
 type FunnelEventName =
   | 'homepage_visit'
@@ -451,6 +457,41 @@ function persistSavePlanLead(record: SavePlanLeadRecord): void {
   store.leads = [...store.leads, record].slice(-2000);
   store.updatedAt = new Date().toISOString();
   saveLeadsStore(store);
+}
+
+interface Day1ShareStore {
+  shares: Record<string, Day1ShareSnapshot>;
+  updatedAt: string;
+}
+
+function loadDay1ShareStore(): Day1ShareStore {
+  try {
+    if (!fs.existsSync(DAY1_SHARE_STORE_FILE)) {
+      return { shares: {}, updatedAt: new Date().toISOString() };
+    }
+    const parsed = JSON.parse(fs.readFileSync(DAY1_SHARE_STORE_FILE, 'utf-8'));
+    return {
+      shares: parsed?.shares && typeof parsed.shares === 'object' ? parsed.shares : {},
+      updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return { shares: {}, updatedAt: new Date().toISOString() };
+  }
+}
+
+function saveDay1ShareStore(store: Day1ShareStore): void {
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmpPath = `${DAY1_SHARE_STORE_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, DAY1_SHARE_STORE_FILE);
+  } catch (err) {
+    console.warn('Non-fatal Day 1 share store write warning:', (err as Error)?.message || err);
+  }
+}
+
+function createDay1ShareId(): string {
+  return `d1_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 }
 
 interface UsageWindow {
@@ -5744,7 +5785,6 @@ app.post('/api/leads/save-plan', savePlanLeadLimiter, async (req, res) => {
     const contact = await upsertLoopsContact({
       email: lead.email,
       source: lead.source,
-      subscribed: true,
       userGroup: 'save_plan',
       properties: {
         destination: lead.destination,
@@ -5769,12 +5809,12 @@ app.post('/api/leads/save-plan', savePlanLeadLimiter, async (req, res) => {
         tripLength: lead.tripLength,
         source: lead.source,
       },
-      mailingLists: getConfiguredMailingLists(true),
       idempotencyKey: `save-plan-${lead.email}-${lead.destination}`.slice(0, 100),
     });
     const transactionalId = process.env.LOOPS_SAVE_PLAN_TRANSACTIONAL_ID?.trim();
+    let transactionalOk = false;
     if (transactionalId) {
-      await sendLoopsTransactional({
+      const transactional = await sendLoopsTransactional({
         email: lead.email,
         transactionalId,
         dataVariables: {
@@ -5782,11 +5822,12 @@ app.post('/api/leads/save-plan', savePlanLeadLimiter, async (req, res) => {
           previewUrl: lead.previewUrl,
           tripLength: lead.tripLength,
         },
-        addToAudience: true,
+        addToAudience: false,
         idempotencyKey: `save-plan-tx-${lead.email}`.slice(0, 100),
       });
+      transactionalOk = Boolean(transactional.ok);
     }
-    loopsSynced = Boolean(contact.ok || eventResult.ok);
+    loopsSynced = transactionalId ? transactionalOk : Boolean(contact.ok || eventResult.ok);
   } else {
     console.info('Save-plan lead stored locally because LOOPS_API_KEY is not configured.');
   }
@@ -5802,10 +5843,63 @@ app.post('/api/leads/save-plan', savePlanLeadLimiter, async (req, res) => {
     ok: true,
     stored: true,
     loopsSynced,
-    message: loopsConfigured
+    message: !loopsConfigured
+      ? `Saved. We will email this Day 1 plan to ${lead.email} as soon as delivery is connected.`
+      : loopsSynced
       ? `Saved. Check ${lead.email} for this Day 1 plan.`
-      : `Saved. We will email this Day 1 plan to ${lead.email} as soon as delivery is connected.`,
+      : `Saved. We stored this Day 1 plan for ${lead.email}, but the email did not send. Try again in a minute.`,
   });
+});
+
+const day1ShareLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many shared plans from this device. Try again in a few minutes.' },
+});
+
+app.post('/api/share/day1', day1ShareLimiter, (req, res) => {
+  const snapshot = sanitizeDay1ShareInput(req.body);
+  if (!snapshot) {
+    return res.status(400).json({ error: 'Add a destination and at least one Day 1 stop to share this plan.' });
+  }
+  const id = createDay1ShareId();
+  const record: Day1ShareSnapshot = {
+    id,
+    ...snapshot,
+    createdAt: new Date().toISOString(),
+  };
+  const store = loadDay1ShareStore();
+  store.shares[id] = record;
+  const ids = Object.keys(store.shares);
+  if (ids.length > 2000) {
+    ids
+      .sort((a, b) => (store.shares[a]?.createdAt || '').localeCompare(store.shares[b]?.createdAt || ''))
+      .slice(0, ids.length - 2000)
+      .forEach((oldId) => {
+        delete store.shares[oldId];
+      });
+  }
+  store.updatedAt = new Date().toISOString();
+  saveDay1ShareStore(store);
+  return res.json({
+    ok: true,
+    id,
+    url: `https://whisk.travel/share/${encodeURIComponent(id)}?from=share`,
+  });
+});
+
+app.get('/api/share/day1/:id', (req, res) => {
+  const id = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+  if (!isSafeShareId(id)) {
+    return res.status(400).json({ error: 'Unknown shared plan.' });
+  }
+  const snapshot = loadDay1ShareStore().shares[id];
+  if (!snapshot) {
+    return res.status(404).json({ error: 'This shared Day 1 plan is no longer available.' });
+  }
+  return res.json(snapshot);
 });
 
 app.post('/api/funnel/event', apiLimiter, (req, res) => {
@@ -8086,6 +8180,49 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
         )}</p></header><section>${legalBodyHtml}</section><footer><nav aria-label="Whisk Links"><a href="/">Home</a> · <a href="/faq">Pricing &amp; Capability FAQ</a> · <a href="/blog">Field Guides</a> · <a href="/preview/sydney">Free Sydney Sample</a></nav></footer></main>`,
       };
     }
+  }
+
+  const shareMatch = pathname.match(/^\/share\/([a-zA-Z0-9_-]{8,64})$/i);
+  if (shareMatch) {
+    const shareId = shareMatch[1];
+    const snapshot = isSafeShareId(shareId) ? loadDay1ShareStore().shares[shareId] : undefined;
+    const destination = snapshot?.destination || 'your trip';
+    const city = destination.split(',')[0]?.trim() || destination;
+    const canonicalUrl = `${PRODUCTION_DOMAIN}/share/${encodeURIComponent(shareId)}`;
+    const title = snapshot ? `${snapshot.title} | Whisk` : 'Shared Day 1 plan | Whisk';
+    const description = snapshot
+      ? `A shared Day 1 plan for ${destination} with timed stops from Whisk.`
+      : 'This shared Day 1 plan is no longer available. Build your own Day 1 on Whisk.';
+    const stopsHtml = (snapshot?.stops || [])
+      .map(
+        (stop) =>
+          `<li><strong>${escapeHtmlAttr(stop.time || 'Stop')} · ${escapeHtmlAttr(stop.location)}:</strong> ${escapeHtmlAttr(
+            stop.description
+          )}</li>`
+      )
+      .join('\n      ');
+    return {
+      title,
+      description,
+      canonicalUrl,
+      ogType: 'article',
+      ogImage: resolveDestinationOgImageUrl(destination),
+      ogImageAlt: resolveDestinationOgAlt(destination),
+      ssrBodyHtml: `<article data-ssr-share="${escapeHtmlAttr(shareId)}" class="max-w-4xl mx-auto px-6 py-10">
+  <header>
+    <p>Shared Day 1 plan · Planned with whisk.travel</p>
+    <h1>${escapeHtmlAttr(snapshot?.title || 'Shared Day 1 plan')}</h1>
+    <p>${escapeHtmlAttr(destination)}</p>
+  </header>
+  <section>
+    <h2>Day 1 stops</h2>
+    <ul>
+      ${stopsHtml || '<li>This shared plan is no longer available.</li>'}
+    </ul>
+  </section>
+  <p><a href="/?destination=${encodeURIComponent(destination)}">Build your own ${escapeHtmlAttr(city)} Day 1</a></p>
+</article>`,
+    };
   }
 
   // 2. Public sample preview route (/preview/sydney or /preview/:slug)

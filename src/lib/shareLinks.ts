@@ -42,6 +42,29 @@ export function buildTripShareUrl(destination: string): string {
   return withShareStamp(base);
 }
 
+export function buildDay1ShareUrl(shareId: string): string {
+  const clean = (shareId || '').trim();
+  return withShareStamp(`${WHISK_SHARE_ORIGIN}/share/${encodeURIComponent(clean)}`);
+}
+
+export async function createDay1ShareUrl(input: {
+  destination: string;
+  title: string;
+  tripLength?: string;
+  stops: Array<{ time?: string; location?: string; description?: string }>;
+}): Promise<string> {
+  const response = await fetch('/api/share/day1', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+  const data = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
+  if (!response.ok || !data.url) {
+    return buildTripShareUrl(input.destination);
+  }
+  return data.url;
+}
+
 export function buildShareMessage(params: {
   title: string;
   destination?: string;

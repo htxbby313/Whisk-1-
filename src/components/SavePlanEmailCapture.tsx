@@ -1,12 +1,12 @@
 import * as React from 'react';
 import { Mail } from 'lucide-react';
-import { trackFunnelEvent } from '../lib/funnelClient';
 
 interface SavePlanEmailCaptureProps {
   destination: string;
   previewUrl: string;
   tripLength?: string;
   heading?: string;
+  resolvePreviewUrl?: () => Promise<string>;
 }
 
 export const SavePlanEmailCapture: React.FC<SavePlanEmailCaptureProps> = ({
@@ -14,6 +14,7 @@ export const SavePlanEmailCapture: React.FC<SavePlanEmailCaptureProps> = ({
   previewUrl,
   tripLength = 'Day 1',
   heading = 'Email me this Day 1 plan',
+  resolvePreviewUrl,
 }) => {
   const inputId = React.useId();
   const errorId = `${inputId}-error`;
@@ -37,13 +38,14 @@ export const SavePlanEmailCapture: React.FC<SavePlanEmailCaptureProps> = ({
 
     setSubmitting(true);
     try {
+      const resolvedPreviewUrl = resolvePreviewUrl ? await resolvePreviewUrl() : previewUrl;
       const response = await fetch('/api/leads/save-plan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           email: trimmed,
           destination,
-          previewUrl,
+          previewUrl: resolvedPreviewUrl,
           tripLength,
         }),
       });
@@ -52,7 +54,6 @@ export const SavePlanEmailCapture: React.FC<SavePlanEmailCaptureProps> = ({
         setError(data.error || 'Could not save this plan just now. Try again in a minute.');
         return;
       }
-      trackFunnelEvent('save_plan_email');
       setStatus(data.message || `Saved. We will email this ${city} Day 1 plan to ${trimmed}.`);
       setEmail('');
     } catch {

@@ -12,6 +12,7 @@ interface GroupChatShareButtonProps {
   title: string;
   destination?: string;
   tone?: 'light' | 'dark';
+  resolveUrl?: () => Promise<string>;
 }
 
 export const GroupChatShareButton: React.FC<GroupChatShareButtonProps> = ({
@@ -19,6 +20,7 @@ export const GroupChatShareButton: React.FC<GroupChatShareButtonProps> = ({
   title,
   destination,
   tone = 'light',
+  resolveUrl,
 }) => {
   const [copied, setCopied] = React.useState(false);
   const [toast, setToast] = React.useState<string | null>(null);
@@ -31,7 +33,8 @@ export const GroupChatShareButton: React.FC<GroupChatShareButtonProps> = ({
   };
 
   const handleShare = async () => {
-    const text = buildShareMessage({ title, destination, url });
+    const shareUrl = resolveUrl ? await resolveUrl() : url;
+    const text = buildShareMessage({ title, destination, url: shareUrl });
     trackFunnelEvent('group_chat_share');
 
     if (canUseWebShare()) {
@@ -39,7 +42,7 @@ export const GroupChatShareButton: React.FC<GroupChatShareButtonProps> = ({
         await navigator.share({
           title,
           text: `${title}\n${PLANNED_WITH_STAMP}`,
-          url,
+          url: shareUrl,
         });
         showToast('Ready for the group chat.');
         return;
