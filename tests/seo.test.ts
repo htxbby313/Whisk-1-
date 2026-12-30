@@ -209,6 +209,8 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(previewHtml, /\$19\.30/);
     assert.match(previewHtml, /Trip Essentials for Sydney/i);
     assert.match(previewHtml, /\/destinations/);
+    assert.match(previewHtml, /property="og:image"[^>]+content="https:\/\/whisk\.travel\/img\/destinations\/sydney\.webp"/i);
+    assert.match(previewHtml, /Planned with whisk\.travel/i);
 
     const romePreviewRes = await fetch(new URL('/preview/rome', liveBaseUrl));
     assert.equal(romePreviewRes.status, 200);
@@ -216,12 +218,14 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(romePreviewHtml, /<article[^>]*data-ssr-guide="preview-rome"/i);
     assert.match(romePreviewHtml, /Colosseum/i);
     assert.match(romePreviewHtml, /rel="canonical"[^>]+href="https:\/\/whisk\.travel\/preview\/rome"/i);
+    assert.match(romePreviewHtml, /property="og:image"[^>]+content="https:\/\/whisk\.travel\/img\/destinations\/rome\.webp"/i);
 
     const tokyoPreviewRes = await fetch(new URL('/preview/tokyo', liveBaseUrl));
     assert.equal(tokyoPreviewRes.status, 200);
     const tokyoPreviewHtml = await tokyoPreviewRes.text();
     assert.match(tokyoPreviewHtml, /<article[^>]*data-ssr-guide="preview-tokyo"/i);
     assert.match(tokyoPreviewHtml, /Senso-ji/i);
+    assert.match(tokyoPreviewHtml, /property="og:image"[^>]+content="https:\/\/whisk\.travel\/img\/destinations\/tokyo\.webp"/i);
 
     const unknownPreview = await fetch(new URL('/preview/atlantis', liveBaseUrl), { redirect: 'manual' });
     assert.equal(unknownPreview.status, 301);

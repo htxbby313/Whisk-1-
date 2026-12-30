@@ -1,5 +1,8 @@
 export type FunnelEventName =
   | 'homepage_visit'
+  | 'preview_view'
+  | 'save_plan_email'
+  | 'group_chat_share'
   | 'trip_start'
   | 'signup'
   | 'checkout_started'

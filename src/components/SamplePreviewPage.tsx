@@ -23,6 +23,11 @@ import { getVerificationDisplay } from '../utils/verificationLabels';
 import { Stay22HotelMap } from './Stay22HotelMap';
 import { TripEssentials } from './TripEssentials';
 import { RelatedGuides } from './RelatedGuides';
+import { SavePlanEmailCapture } from './SavePlanEmailCapture';
+import { GroupChatShareButton } from './GroupChatShareButton';
+import { PlannedWithWhiskStamp } from './PlannedWithWhiskStamp';
+import { trackFunnelEvent } from '../lib/funnelClient';
+import { buildPreviewShareUrl } from '../lib/shareLinks';
 
 interface SamplePreviewPageProps {
   sample: SampleItineraryData;
@@ -52,6 +57,10 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
     setHeroSrc(sample.heroImageUrl || getExactDestinationImage(sample.destination));
   }, [sample.slug, sample.heroImageUrl, sample.destination]);
 
+  React.useEffect(() => {
+    trackFunnelEvent('preview_view');
+  }, [sample.slug]);
+
   const heroBackdrop = getDestinationCardBackdrop(sample.destination);
   const targetDestination = (retainedDestination || '').trim() || sample.destination;
   const showingFallbackForOtherDestination =
@@ -73,10 +82,17 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
         >
           <ArrowLeft className="w-4 h-4" /> Back to Whisk
         </button>
-        <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/95 text-[var(--whisk-navy)] text-xs font-bold shadow-sm border border-white">
-          <Compass className="w-4 h-4 text-[var(--whisk-terracotta)]" />
-          Public Sample · No account required
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <GroupChatShareButton
+            url={buildPreviewShareUrl(sample.slug)}
+            title={sample.headline}
+            destination={sample.destination}
+          />
+          <span className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white/95 text-[var(--whisk-navy)] text-xs font-bold shadow-sm border border-white">
+            <Compass className="w-4 h-4 text-[var(--whisk-terracotta)]" />
+            Public Sample · No account required
+          </span>
+        </div>
       </div>
 
       {showingFallbackForOtherDestination && (
@@ -335,6 +351,17 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
           <TripEssentials destination={sample.destination} />
 
           <RelatedGuides currentSlug={sample.guideSlug} />
+
+          <SavePlanEmailCapture
+            destination={sample.destination}
+            previewUrl={`https://whisk.travel/preview/${sample.slug}`}
+            tripLength="Day 1"
+          />
+
+          <PlannedWithWhiskStamp
+            destination={sample.destination}
+            ctaHref={`/?destination=${encodeURIComponent(targetDestination)}`}
+          />
 
           {/* Remaining Days + First Auth Boundary */}
           <section

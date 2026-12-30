@@ -26,3 +26,21 @@ export const requireAuth = async (
     return res.status(401).json({ error: 'Unauthorized: Invalid token' });
   }
 };
+
+export const optionalAuth = async (
+  req: AuthRequest,
+  _res: Response,
+  next: NextFunction
+) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return next();
+  }
+  const token = authHeader.split('Bearer ')[1];
+  try {
+    req.user = await adminAuth.verifyIdToken(token);
+  } catch {
+    // Public Gemini discovery stays available without a valid session.
+  }
+  return next();
+};
