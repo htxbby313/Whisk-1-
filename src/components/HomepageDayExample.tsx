@@ -1,7 +1,8 @@
 import * as React from 'react';
 import { ArrowRight, Clock, Compass, MapPin, ShieldCheck, Wallet } from 'lucide-react';
 import {
-  SAMPLE_ITINERARY_LIST,
+  SAMPLE_ITINERARIES,
+  SAMPLE_PREVIEW_SLUGS,
   SYDNEY_SAMPLE_ITINERARY,
 } from '../data/sampleItineraries';
 import { getDestinationSrcSet } from '../data/destinationMedia';
@@ -104,22 +105,25 @@ export const HomepageDayExample: React.FC<HomepageDayExampleProps> = ({
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
                     Full samples:
                   </span>
-                  {SAMPLE_ITINERARY_LIST.map((sample) => (
-                    <a
-                      key={sample.slug}
-                      href={`/preview/${sample.slug}`}
-                      onClick={(e) => {
-                        if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                          e.preventDefault();
-                          onOpenSample(sample.slug);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1 min-h-[32px] px-3 py-1 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200/80 text-xs font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] transition-colors no-underline"
-                    >
-                      <MapPin className="w-3 h-3 text-[var(--whisk-orange)]" />
-                      {sample.cityShort}
-                    </a>
-                  ))}
+                  {SAMPLE_PREVIEW_SLUGS.map((slug) => {
+                    const sample = SAMPLE_ITINERARIES[slug];
+                    return (
+                      <a
+                        key={sample.slug}
+                        href={`/preview/${sample.slug}`}
+                        onClick={(e) => {
+                          if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                            e.preventDefault();
+                            onOpenSample(sample.slug);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 min-h-[32px] px-3 py-1 rounded-xl bg-slate-50 hover:bg-orange-50 border border-slate-200/80 text-xs font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] transition-colors no-underline"
+                      >
+                        <MapPin className="w-3 h-3 text-[var(--whisk-orange)]" />
+                        {sample.cityShort}
+                      </a>
+                    );
+                  })}
                 </div>
 
                 <button
