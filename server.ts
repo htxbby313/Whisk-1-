@@ -917,6 +917,15 @@ async function resolveCheckoutDestination(
   return undefined;
 }
 
+function resolvePaidLoopsTierFromBilling(uid: string): 'single_trip' | 'explorer' | 'cartographer' | null {
+  const record = loadBillingStore()[uid];
+  if (!record) return null;
+  if (record.tier === 'Cartographer' || record.activePlan === 'Annual') return 'cartographer';
+  if (record.tier === 'Explorer' || record.activePlan === 'Monthly') return 'explorer';
+  if (record.activePlan === 'Single' || (record.unlockedItineraryIds || []).length > 0) return 'single_trip';
+  return null;
+}
+
 function queueLoopsCheckoutCompleted(params: {
   uid?: string;
   email?: string | null;
@@ -1891,9 +1900,11 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
 
       let membershipTier = 'Wanderer';
       let isNewSignup = true;
+      let profileLookupSucceeded = false;
       try {
         const snap = await adminDb.collection('users').doc(uid).get();
         const data = snap.data() || {};
+        profileLookupSucceeded = true;
         if (typeof data.membershipTier === 'string') membershipTier = data.membershipTier;
         const createdAtMs = data.createdAt?.toDate ? data.createdAt.toDate().getTime() : null;
         if (createdAtMs && Date.now() - createdAtMs > 48 * 60 * 60 * 1000) {
@@ -1903,28 +1914,34 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
           Object.assign(tripContext, sanitizeSignupTripContext(data));
         }
       } catch {
-        // Keep treating this as a first consent if Firestore is unavailable.
+        // Leave signup unsynced so a later consent attempt can retry without guessing paid status.
       }
+
+      if (!profileLookupSucceeded) return;
+
+      const paidTier = resolvePaidLoopsTierFromBilling(uid);
+      if (paidTier === 'cartographer') membershipTier = 'Cartographer';
+      else if (paidTier === 'explorer') membershipTier = 'Explorer';
+      else if (paidTier === 'single_trip' && membershipTier === 'Wanderer') membershipTier = 'Single';
 
       if (!isNewSignup) {
         recordLoopsSignupUid(uid);
         return;
       }
 
-      recordLoopsSignupUid(uid);
-      fireAndForgetLoops(
-        notifyLoopsUserSignedUp({
-          email,
-          userId: uid,
-          displayName: typeof req.user?.name === 'string' ? req.user.name : undefined,
-          marketingOptIn,
-          membershipTier,
-          trip: tripContext,
-          mailingLists: getConfiguredMailingLists(marketingOptIn),
-          source: 'whisk-web',
-        }),
-        'Loops user_signed_up'
-      );
+      const signupResult = await notifyLoopsUserSignedUp({
+        email,
+        userId: uid,
+        displayName: typeof req.user?.name === 'string' ? req.user.name : undefined,
+        marketingOptIn,
+        membershipTier,
+        trip: tripContext,
+        mailingLists: getConfiguredMailingLists(marketingOptIn),
+        source: 'whisk-web',
+      });
+      if (signupResult.event?.ok) {
+        recordLoopsSignupUid(uid);
+      }
     };
 
     const syncConsentToLoops = () => {

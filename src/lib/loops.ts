@@ -102,12 +102,12 @@ export async function upsertLoopsContact(params: {
   const safeFirstName =
     typeof params.firstName === 'string' && params.firstName.trim()
       ? params.firstName.trim()
-      : 'Traveler';
+      : undefined;
 
   const payload: Record<string, unknown> = {
     email: params.email.trim().toLowerCase(),
     ...(params.userId ? { userId: params.userId } : {}),
-    firstName: safeFirstName,
+    ...(safeFirstName ? { firstName: safeFirstName } : {}),
     ...(params.lastName ? { lastName: params.lastName } : {}),
     ...(typeof params.subscribed === 'boolean' ? { subscribed: params.subscribed } : {}),
     ...(params.userGroup ? { userGroup: params.userGroup } : {}),

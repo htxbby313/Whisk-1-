@@ -200,12 +200,44 @@ test('checkout_completed updates planTier and isPaid so paid users leave upgrade
     assert.ok(eventCall);
     assert.equal(contactCall?.body.planTier, 'single_trip');
     assert.equal(contactCall?.body.isPaid, true);
+    assert.equal(contactCall?.body.firstName, undefined);
     assert.equal(eventCall?.body.eventName, CHECKOUT_COMPLETED_EVENT);
     assert.equal(eventCall?.body.planTier, 'single_trip');
     assert.equal(eventCall?.body.isPaid, true);
     assert.equal(eventCall?.body.destination, 'Kyoto');
     assert.equal(eventCall?.idempotency, 'checkout-cs_test_single_trip');
     assert.equal((eventCall?.body.eventProperties as { purchasedPlan?: string } | undefined)?.purchasedPlan, 'single_trip');
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previous === undefined) delete process.env.LOOPS_API_KEY;
+    else process.env.LOOPS_API_KEY = previous;
+  }
+});
+
+test('user_signed_up keeps paid planTier instead of resetting a paying contact to free', async () => {
+  const previous = process.env.LOOPS_API_KEY;
+  process.env.LOOPS_API_KEY = 'loops_test_key';
+  const originalFetch = globalThis.fetch;
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  globalThis.fetch = (async (input, init) => {
+    calls.push({
+      url: String(input),
+      body: JSON.parse(String(init?.body || '{}')) as Record<string, unknown>,
+    });
+    return jsonResponse(200);
+  }) as typeof fetch;
+
+  try {
+    const result = await notifyLoopsUserSignedUp({
+      email: 'paid@example.com',
+      userId: 'uid_paid_signup',
+      marketingOptIn: true,
+      membershipTier: 'Explorer',
+    });
+    assert.equal(result.ok, true);
+    const eventCall = calls.find((call) => call.url.endsWith('/events/send'));
+    assert.equal(eventCall?.body.planTier, 'explorer');
+    assert.equal(eventCall?.body.isPaid, true);
   } finally {
     globalThis.fetch = originalFetch;
     if (previous === undefined) delete process.env.LOOPS_API_KEY;
