@@ -8076,7 +8076,7 @@ Rome is easiest when you anchor the morning to a single timed ticket and spend t
         authorRole: guide.authorRole,
         reviewedBy: guide.reviewedBy,
         verifiedAt: guide.verifiedAt,
-        publishedAt: guide.createdAt,
+        publishedAt: guide.publishedAt || guide.createdAt,
         geoSummary: guide.geoSummary,
         content: guide.content,
         faqs: guide.faqs,
@@ -8167,7 +8167,10 @@ async function getPublishedGuidesMeta(): Promise<GuideMetaEntry[]> {
         author: typeof data.author === 'string' && data.author.trim() ? data.author.trim() : known?.author,
         authorRole: typeof data.authorRole === 'string' && data.authorRole.trim() ? data.authorRole.trim() : known?.authorRole,
         reviewedBy: typeof data.reviewedBy === 'string' && data.reviewedBy.trim() ? data.reviewedBy.trim() : known?.reviewedBy,
-        publishedAt: typeof data.createdAt === 'string' && data.createdAt.trim() ? data.createdAt.trim() : known?.publishedAt,
+        publishedAt:
+          typeof data.publishedAt === 'string' && data.publishedAt.trim()
+            ? data.publishedAt.trim()
+            : known?.publishedAt,
         photoCredits: Array.isArray(data.photoCredits) && data.photoCredits.length > 0 ? data.photoCredits : known?.photoCredits,
         verifiedAt: typeof data.verifiedAt === 'string' && data.verifiedAt.trim() ? data.verifiedAt.trim() : known?.verifiedAt,
         geoSummary: typeof data.geoSummary === 'string' && data.geoSummary.trim() ? data.geoSummary.trim() : known?.geoSummary,

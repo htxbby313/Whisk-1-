@@ -47,6 +47,9 @@ test('featured guides are listed in the destination catalog with local images', 
 test('featured guides parse morning, lunch, afternoon, dinner, and evening blocks', () => {
   for (const guide of FEATURED_DESTINATION_GUIDES) {
     const blocks = parseGuideTimedBlocks(guide.content);
+    if (guide.slug === 'a-week-in-athens-greece') {
+      assert.equal(blocks.filter((block) => block.title === 'Plaka dinner').length, 2);
+    }
     const periods = new Set(blocks.map((block) => block.period));
     for (const period of ['Morning', 'Lunch', 'Afternoon', 'Dinner', 'Evening']) {
       assert.equal(periods.has(period as typeof blocks[number]['period']), true, `${guide.slug} missing ${period}`);

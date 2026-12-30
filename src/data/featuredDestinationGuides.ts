@@ -262,6 +262,7 @@ export const FEATURED_DESTINATION_GUIDES: BlogPost[] = [
     destination: 'Athens, Greece',
     isPublished: true,
     createdAt: '2026-12-30T12:00:00.000Z',
+    publishedAt: '2026-12-30',
     photoCredits: ATHENS_PHOTOS,
     faqs: [
       {
@@ -309,6 +310,7 @@ export const FEATURED_DESTINATION_GUIDES: BlogPost[] = [
     destination: 'Johannesburg, South Africa',
     isPublished: true,
     createdAt: '2026-12-30T12:00:00.000Z',
+    publishedAt: '2026-12-30',
     photoCredits: JOHANNESBURG_PHOTOS,
     faqs: [
       {

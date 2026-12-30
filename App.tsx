@@ -178,6 +178,7 @@ import {
 import { PRIORITY_GEO_GUIDES } from './src/data/priorityGeoArticles';
 import { HOMEPAGE_MISSING_GUIDES, getHomepageDestinationLink } from './src/data/homepageDestinations';
 import { FEATURED_DESTINATION_GUIDES } from './src/data/featuredDestinationGuides';
+import { guidePublicationDate } from './src/lib/guideEditorialFields';
 
 const MapsQuotaBanner = () => (
   <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
@@ -2917,7 +2918,7 @@ const BlogPostDisplay = ({
                   Reviewed by {post.reviewedBy && post.reviewedBy.trim() ? post.reviewedBy : 'Whisk Editorial Review'}
                 </span>
                 <span className="text-emerald-700">
-                  {post.createdAt ? `Published ${post.createdAt.slice(0, 10)}` : 'Published'}
+                  {guidePublicationDate(post) ? `Published ${guidePublicationDate(post)}` : 'Published'}
                 </span>
                 <span className="text-emerald-700">
                   Last checked: {post.verifiedAt && post.verifiedAt.trim() ? post.verifiedAt : '2026-12-06'}
@@ -5391,7 +5392,7 @@ export default function App() {
   const baseArticles = React.useMemo(() => {
     const seenKeys = new Set<string>();
     const combined: BlogPost[] = [];
-    for (const item of [...PRIORITY_GEO_GUIDES, ...FEATURED_DESTINATION_GUIDES, ...publicGuides, ...tripDerivedGuides, ...INITIAL_ARTICLES]) {
+    for (const item of [...PRIORITY_GEO_GUIDES, ...publicGuides, ...FEATURED_DESTINATION_GUIDES, ...tripDerivedGuides, ...INITIAL_ARTICLES]) {
       const dedupeKey = item.slug || item.id;
       const itineraryKey = item.itineraryId ? `itin:${item.itineraryId}` : null;
       const titleKey = `title:${(item.title || '').trim().toLowerCase()}`;

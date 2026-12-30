@@ -33,6 +33,17 @@ function periodFromClock(raw: string): GuidePeriod {
   return 'Evening';
 }
 
+function findTitleDetailBoundary(text: string): number {
+  let depth = 0;
+  for (let i = 0; i < text.length - 1; i += 1) {
+    const char = text[i];
+    if (char === '(') depth += 1;
+    else if (char === ')' && depth > 0) depth -= 1;
+    else if (char === ':' && depth === 0 && /\s/.test(text[i + 1] || '')) return i;
+  }
+  return -1;
+}
+
 function firstMatch(text: string, pattern: RegExp): string | undefined {
   const match = text.match(pattern);
   return match?.[0]?.trim();
@@ -61,12 +72,15 @@ export function parseGuideTimedBlocks(content: string): GuideTimedBlock[] {
       .replace(/^(Morning|Lunch|Afternoon|Dinner|Evening)\b/i, '')
       .replace(/^[·:\-–\s]+/, '')
       .trim();
-    const [rawTitle, inlineDetail] = withoutTime.split(/:\s+/, 2);
-    const title = (rawTitle || withoutTime).replace(/[·:\-–\s]+$/, '').trim();
+    const boundary = findTitleDetailBoundary(withoutTime);
+    const title = (boundary >= 0 ? withoutTime.slice(0, boundary) : withoutTime)
+      .replace(/[·:\-–\s]+$/, '')
+      .trim();
+    const inlineDetail = boundary >= 0 ? withoutTime.slice(boundary + 1).trim() : '';
     if (!title) continue;
 
     const detailParts: string[] = [];
-    if (inlineDetail) detailParts.push(inlineDetail.trim());
+    if (inlineDetail) detailParts.push(inlineDetail);
     for (let j = i + 1; j < Math.min(lines.length, i + 6); j += 1) {
       const next = lines[j].trim();
       if (!next) continue;
@@ -89,7 +103,7 @@ export function parseGuideTimedBlocks(content: string): GuideTimedBlock[] {
 
   const seen = new Set<string>();
   return blocks.filter((block) => {
-    const key = `${block.timeWindow}|${block.title}`;
+    const key = `${block.dayLabel || ''}|${block.timeWindow}|${block.title}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -111,7 +125,7 @@ export function buildGuideCallouts(options: {
     content.match(/official[^\n.]{0,140}ticket[^\n.]{0,80}/i)?.[0];
   const budgetLine =
     budgetSection ||
-    firstMatch(options.geoSummary || '', /(?:€|R|\$)[^\n]{0,80}/i);
+    firstMatch(options.geoSummary || '', /(?:€|£|¥|\$|R\s?)\d[^\n]{0,80}/);
 
   const cleanCallout = (value: string) =>
     value

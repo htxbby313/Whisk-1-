@@ -145,6 +145,7 @@ export interface BlogPost {
   destination: string;
   author?: string;
   authorRole?: string;
+  publishedAt?: string;
   isPublished?: boolean;
   verificationStatus?: VerificationStatus;
   verifiedAt?: string;

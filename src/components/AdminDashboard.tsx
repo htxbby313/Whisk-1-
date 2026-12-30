@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { guidePublicationDate } from '../lib/guideEditorialFields';
 import { sendCrashlyticsTestError } from '../firebase';
 import {
   adminDeleteCommunityGuide,
@@ -185,7 +186,7 @@ const GuideEditorModal: React.FC<GuideEditorModalProps> = ({
   const [content, setContent] = React.useState(guide?.content || '');
   const [author, setAuthor] = React.useState(guide?.author || '');
   const [authorRole, setAuthorRole] = React.useState(guide?.authorRole || '');
-  const [publishedAt, setPublishedAt] = React.useState((guide?.createdAt || '').slice(0, 10));
+  const [publishedAt, setPublishedAt] = React.useState(guidePublicationDate(guide || {}));
   const [isPublished, setIsPublished] = React.useState(guide ? Boolean(guide.isPublished) : true);
   const [editorTab, setEditorTab] = React.useState<'write' | 'preview'>('write');
   const [formError, setFormError] = React.useState<string | null>(null);
