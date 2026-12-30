@@ -97,6 +97,9 @@ const CANONICAL_USER_KEYS = new Set([
   'legalConsentVersion',
   'legalConsentAcceptedAt',
   'marketingOptIn',
+  'draftDestination',
+  'draftTripLength',
+  'draftPreviewUrl',
   'createdAt',
   'updatedAt',
 ]);
@@ -210,6 +213,11 @@ export async function ensureUserProfile(
     displayName?: string;
     username?: string;
     legalConsent?: LegalConsentInput;
+    tripContext?: {
+      destination?: string;
+      tripLength?: string;
+      previewUrl?: string;
+    };
   }
 ): Promise<{
   membershipTier: MembershipTier;
@@ -286,6 +294,15 @@ export async function ensureUserProfile(
         legalConsentVersion: safeStr(overrides.legalConsent.version, 30, '2026-11-17'),
         legalConsentAcceptedAt: serverTimestamp(),
         marketingOptIn: Boolean(overrides.legalConsent.marketingOptIn),
+        ...(overrides.tripContext?.destination
+          ? { draftDestination: safeStr(overrides.tripContext.destination, 120) }
+          : {}),
+        ...(overrides.tripContext?.tripLength
+          ? { draftTripLength: safeStr(overrides.tripContext.tripLength, 40) }
+          : {}),
+        ...(overrides.tripContext?.previewUrl
+          ? { draftPreviewUrl: safeStr(overrides.tripContext.previewUrl, 300) }
+          : {}),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });

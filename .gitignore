@@ -23,6 +23,7 @@ data/whisk-leads-store.json
 data/whisk-ai-usage-store.json
 data/whisk-billing-store.json
 data/whisk-day1-share-store.json
+data/whisk-loops-signup-store.json
 
 # Editor directories and files
 .vscode/*

@@ -16,6 +16,11 @@ import {
   splitDisplayName,
   upsertLoopsContact,
 } from './loopsService';
+import {
+  notifyLoopsUserSignedUp,
+  shouldSendLegacyWelcomeEmail,
+  tripContextFromUserProfile,
+} from './loopsLifecycle';
 
 if (!getApps().length) {
   initializeApp();
@@ -173,36 +178,34 @@ export const onUserProfileCreated = onDocumentCreated(
 
     const displayName = typeof data.displayName === 'string' ? data.displayName : 'Traveler';
     const marketingOptIn = Boolean(data.marketingOptIn);
-    const { firstName, lastName } = splitDisplayName(displayName);
-
-    await Promise.all([
-      sendTransactionalEmail({
-        to: email,
-        subject: 'Welcome to Whisk — Start Planning Your Next Adventure',
-        template: 'welcome',
-        variables: {
-          userName: displayName,
-        },
-      }),
-      sendLoopsEvent({
+    const membershipTier = typeof data.membershipTier === 'string' ? data.membershipTier : 'Wanderer';
+    const trip = tripContextFromUserProfile(data as Record<string, unknown>);
+    const tasks: Promise<unknown>[] = [
+      notifyLoopsUserSignedUp({
         email,
         userId,
-        eventName: 'user_signed_up',
-        eventProperties: {
-          marketingOptIn,
-          tier: typeof data.membershipTier === 'string' ? data.membershipTier : 'Free',
-        },
-        contactProperties: {
-          ...(firstName ? { firstName } : {}),
-          ...(lastName ? { lastName } : {}),
-          subscribed: marketingOptIn,
-          userGroup: typeof data.membershipTier === 'string' ? data.membershipTier : 'Free',
-          source: 'whisk-firebase',
-        },
+        displayName,
+        marketingOptIn,
+        membershipTier,
+        trip,
         mailingLists: getConfiguredMailingLists(marketingOptIn),
-        idempotencyKey: `signup-${userId}`,
       }),
-    ]);
+    ];
+
+    if (shouldSendLegacyWelcomeEmail()) {
+      tasks.push(
+        sendTransactionalEmail({
+          to: email,
+          subject: 'Welcome to Whisk — Start Planning Your Next Adventure',
+          template: 'welcome',
+          variables: {
+            userName: displayName,
+          },
+        })
+      );
+    }
+
+    await Promise.all(tasks);
   }
 );
 
@@ -371,8 +374,19 @@ export const onUserTierUpgraded = onDocumentUpdated(
         },
         contactProperties: {
           userGroup: afterTier,
+          planTier: isAnnual ? 'cartographer' : 'explorer',
+          isPaid: true,
         },
         idempotencyKey: `tier-${userId}-${afterTier}`,
+      }),
+      upsertLoopsContact({
+        email,
+        userId,
+        userGroup: afterTier,
+        properties: {
+          planTier: isAnnual ? 'cartographer' : 'explorer',
+          isPaid: true,
+        },
       }),
     ]);
   }

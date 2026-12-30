@@ -68,6 +68,14 @@ import {
   upsertLoopsContact,
 } from './src/lib/loops.ts';
 import {
+  fireAndForgetLoops,
+  isLoopsConfigured,
+  notifyLoopsCheckoutCompleted,
+  notifyLoopsUserSignedUp,
+  sanitizeSignupTripContext,
+  shouldSendLegacyWelcomeEmail,
+} from './src/lib/loopsLifecycle.ts';
+import {
   SAVE_PLAN_EVENT,
   validateSavePlanLead,
 } from './src/lib/savePlanLead.ts';
@@ -353,6 +361,7 @@ const DATA_DIR = path.resolve(__dirname, 'data');
 const BILLING_STORE_FILE = path.resolve(DATA_DIR, 'whisk-billing-store.json');
 const FUNNEL_STORE_FILE = path.resolve(DATA_DIR, 'whisk-funnel-store.json');
 const LEADS_STORE_FILE = path.resolve(DATA_DIR, 'whisk-leads-store.json');
+const LOOPS_SIGNUP_STORE_FILE = path.resolve(DATA_DIR, 'whisk-loops-signup-store.json');
 const AI_USAGE_STORE_FILE = path.resolve(DATA_DIR, 'whisk-ai-usage-store.json');
 const DAY1_SHARE_STORE_FILE = path.resolve(DATA_DIR, 'whisk-day1-share-store.json');
 
@@ -883,6 +892,131 @@ async function applyVerifiedBillingUpdate(params: {
   return next;
 }
 
+interface LoopsSignupStore {
+  recordedUids: string[];
+  updatedAt: string;
+}
+
+function loadLoopsSignupStore(): LoopsSignupStore {
+  try {
+    if (!fs.existsSync(LOOPS_SIGNUP_STORE_FILE)) {
+      return { recordedUids: [], updatedAt: new Date().toISOString() };
+    }
+    const parsed = JSON.parse(fs.readFileSync(LOOPS_SIGNUP_STORE_FILE, 'utf-8'));
+    return {
+      recordedUids: Array.isArray(parsed?.recordedUids)
+        ? parsed.recordedUids.filter((id: unknown) => typeof id === 'string').slice(-5000)
+        : [],
+      updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
+    };
+  } catch {
+    return { recordedUids: [], updatedAt: new Date().toISOString() };
+  }
+}
+
+function recordLoopsSignupUid(uid: string): boolean {
+  const store = loadLoopsSignupStore();
+  if (store.recordedUids.includes(uid)) return false;
+  store.recordedUids = [...store.recordedUids, uid].slice(-5000);
+  store.updatedAt = new Date().toISOString();
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    const tmpPath = `${LOOPS_SIGNUP_STORE_FILE}.tmp`;
+    fs.writeFileSync(tmpPath, JSON.stringify(store, null, 2), 'utf-8');
+    fs.renameSync(tmpPath, LOOPS_SIGNUP_STORE_FILE);
+  } catch (err) {
+    console.warn('Non-fatal Loops signup store write warning:', (err as Error)?.message || err);
+  }
+  return true;
+}
+
+async function resolveLoopsAccountEmail(
+  uid: string | undefined,
+  fallbacks: Array<string | null | undefined>
+): Promise<string | null> {
+  if (uid) {
+    try {
+      const authUser = await adminAuth.getUser(uid);
+      if (isDeliverableEmail(authUser.email)) return authUser.email.trim().toLowerCase();
+    } catch {
+      // Fall through to checkout or billing emails.
+    }
+    try {
+      const privateSnap = await adminDb.collection('users').doc(uid).collection('private').doc('info').get();
+      const privateEmail = privateSnap.data()?.email;
+      if (isDeliverableEmail(privateEmail)) return String(privateEmail).trim().toLowerCase();
+    } catch {
+      // Fall through to checkout or billing emails.
+    }
+  }
+
+  for (const candidate of fallbacks) {
+    if (isDeliverableEmail(candidate)) return candidate.trim().toLowerCase();
+  }
+  return null;
+}
+
+async function resolveCheckoutDestination(
+  uid: string | undefined,
+  itineraryId?: string | null
+): Promise<string | undefined> {
+  if (itineraryId && /^[a-zA-Z0-9_-]{1,128}$/.test(itineraryId)) {
+    try {
+      const tripSnap = await adminDb.collection('itineraries').doc(itineraryId).get();
+      const destination = tripSnap.data()?.destination;
+      if (typeof destination === 'string' && destination.trim()) return destination.trim().slice(0, 120);
+    } catch {
+      // Fall through to the signup draft destination.
+    }
+  }
+  if (uid) {
+    try {
+      const userSnap = await adminDb.collection('users').doc(uid).get();
+      const destination = userSnap.data()?.draftDestination;
+      if (typeof destination === 'string' && destination.trim()) return destination.trim().slice(0, 120);
+    } catch {
+      // Destination is optional on checkout_completed.
+    }
+  }
+  return undefined;
+}
+
+function resolvePaidLoopsTierFromBilling(uid: string): 'single_trip' | 'explorer' | 'cartographer' | null {
+  const record = loadBillingStore()[uid];
+  if (!record) return null;
+  if (record.tier === 'Cartographer' || record.activePlan === 'Annual') return 'cartographer';
+  if (record.tier === 'Explorer' || record.activePlan === 'Monthly') return 'explorer';
+  if (record.activePlan === 'Single' || (record.unlockedItineraryIds || []).length > 0) return 'single_trip';
+  return null;
+}
+
+function queueLoopsCheckoutCompleted(params: {
+  uid?: string;
+  email?: string | null;
+  plan: unknown;
+  itineraryId?: string | null;
+  sessionId?: string | null;
+  subscriptionId?: string | null;
+  sendEvent?: boolean;
+}): void {
+  fireAndForgetLoops(
+    (async () => {
+      const email = await resolveLoopsAccountEmail(params.uid, [params.email]);
+      const destination = await resolveCheckoutDestination(params.uid, params.itineraryId);
+      await notifyLoopsCheckoutCompleted({
+        email,
+        userId: params.uid,
+        plan: params.plan,
+        destination,
+        sessionId: params.sessionId,
+        subscriptionId: params.subscriptionId,
+        sendEvent: params.sendEvent,
+      });
+    })(),
+    'Loops checkout_completed'
+  );
+}
+
 function isTrustedAppHostname(hostname: string, requestHost: string): boolean {
   const lower = hostname.toLowerCase();
   const reqHostOnly = requestHost.split(':')[0].toLowerCase();
@@ -995,6 +1129,18 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
           stripeObjectId(session.payment_intent) || session.id
         );
         if (resolvedPlan === 'Single') recordFunnelEvent('checkout_completed_single');
+        if (resolvedPlan) {
+          queueLoopsCheckoutCompleted({
+            uid,
+            email: receiptRecipient,
+            plan: resolvedPlan,
+            itineraryId,
+            sessionId: session.id,
+            subscriptionId:
+              typeof session.subscription === 'string' ? session.subscription : session.subscription?.id,
+            sendEvent: true,
+          });
+        }
         if (receiptRecipient && isValidRecipientEmail(receiptRecipient)) {
           const planInfo = resolvedPlan ? PASSPORT_PLANS[resolvedPlan] : PASSPORT_PLANS.Single;
           const amountFormatted =
@@ -1042,6 +1188,15 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
               : matched.currentPeriodEnd || null,
         });
         if (event.type === 'invoice.payment_failed') recordFunnelEvent('payment_failed');
+        if (event.type === 'invoice.paid' && matched.activePlan) {
+          queueLoopsCheckoutCompleted({
+            uid: matched.uid,
+            email: invoice.customer_email || matched.email,
+            plan: matched.activePlan,
+            subscriptionId,
+            sendEvent: false,
+          });
+        }
         if (
           event.type === 'invoice.paid' &&
           invoice.billing_reason !== 'subscription_create' &&
@@ -1079,6 +1234,18 @@ app.post('/api/payments/webhook', express.raw({ type: 'application/json' }), asy
           currentPeriodEnd:
             typeof periodEndEpoch === 'number' ? new Date(periodEndEpoch * 1000).toISOString() : null,
         });
+        if (!isCanceled && (sub.status === 'active' || sub.status === 'trialing')) {
+          const latest = loadBillingStore()[matched.uid] || matched;
+          if (latest.activePlan) {
+            queueLoopsCheckoutCompleted({
+              uid: matched.uid,
+              email: latest.email || matched.email,
+              plan: latest.activePlan,
+              subscriptionId: sub.id,
+              sendEvent: false,
+            });
+          }
+        }
       }
     }
     return res.json({ received: true });
@@ -1780,10 +1947,11 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
     }
 
     const marketingOptIn = Boolean(body.marketingOptIn);
+    const tripContext = sanitizeSignupTripContext(body);
     const nowIso = new Date().toISOString();
 
-    // Send branded welcome email from hello@whisk.travel (once per user UID, non-blocking)
-    if (req.user?.email && isValidRecipientEmail(req.user.email)) {
+    // Legacy welcome mail is the fallback when Loops is not configured.
+    if (shouldSendLegacyWelcomeEmail() && req.user?.email && isValidRecipientEmail(req.user.email)) {
       sendWelcomeEmail({
         to: req.user.email,
         displayName: (req.user as Record<string, any>)?.name || null,
@@ -1792,6 +1960,57 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
         console.warn('Non-fatal welcome email warning:', mailErr);
       });
     }
+
+    const syncSignupToLoops = async () => {
+      const email = req.user?.email;
+      if (!email || !isDeliverableEmail(email) || !isLoopsConfigured()) return;
+      if (loadLoopsSignupStore().recordedUids.includes(uid)) return;
+
+      let membershipTier = 'Wanderer';
+      let isNewSignup = true;
+      let profileLookupSucceeded = false;
+      try {
+        const snap = await adminDb.collection('users').doc(uid).get();
+        const data = snap.data() || {};
+        profileLookupSucceeded = true;
+        if (typeof data.membershipTier === 'string') membershipTier = data.membershipTier;
+        const createdAtMs = data.createdAt?.toDate ? data.createdAt.toDate().getTime() : null;
+        if (createdAtMs && Date.now() - createdAtMs > 48 * 60 * 60 * 1000) {
+          isNewSignup = false;
+        }
+        if (!tripContext.destination && typeof data.draftDestination === 'string') {
+          Object.assign(tripContext, sanitizeSignupTripContext(data));
+        }
+      } catch {
+        // Leave signup unsynced so a later consent attempt can retry without guessing paid status.
+      }
+
+      if (!profileLookupSucceeded) return;
+
+      const paidTier = resolvePaidLoopsTierFromBilling(uid);
+      if (paidTier === 'cartographer') membershipTier = 'Cartographer';
+      else if (paidTier === 'explorer') membershipTier = 'Explorer';
+      else if (paidTier === 'single_trip' && membershipTier === 'Wanderer') membershipTier = 'Single';
+
+      if (!isNewSignup) {
+        recordLoopsSignupUid(uid);
+        return;
+      }
+
+      const signupResult = await notifyLoopsUserSignedUp({
+        email,
+        userId: uid,
+        displayName: typeof req.user?.name === 'string' ? req.user.name : undefined,
+        marketingOptIn,
+        membershipTier,
+        trip: tripContext,
+        mailingLists: getConfiguredMailingLists(marketingOptIn),
+        source: 'whisk-web',
+      });
+      if (signupResult.event?.ok) {
+        recordLoopsSignupUid(uid);
+      }
+    };
 
     const syncConsentToLoops = () => {
       const email = req.user?.email;
@@ -1813,6 +2032,7 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
         mailingLists: getConfiguredMailingLists(marketingOptIn),
         idempotencyKey: `consent-${uid}-${marketingOptIn ? 'in' : 'out'}-${version}`,
       });
+      fireAndForgetLoops(syncSignupToLoops(), 'Loops signup lifecycle');
     };
 
     try {
@@ -1824,6 +2044,9 @@ app.post('/api/legal/consent', apiLimiter, requireAuth, async (req: AuthRequest,
             legalConsentVersion: version,
             legalConsentAcceptedAt: FieldValue.serverTimestamp(),
             marketingOptIn,
+            ...(tripContext.destination ? { draftDestination: tripContext.destination } : {}),
+            ...(tripContext.tripLength ? { draftTripLength: tripContext.tripLength } : {}),
+            ...(tripContext.previewUrl ? { draftPreviewUrl: tripContext.previewUrl } : {}),
             updatedAt: FieldValue.serverTimestamp(),
           },
           { merge: true }
@@ -5730,6 +5953,16 @@ app.post('/api/payments/verify-session', apiLimiter, requireAuth, async (req: Au
       currentPeriodEnd:
         typeof periodEndEpoch === 'number' ? new Date(periodEndEpoch * 1000).toISOString() : null,
       itineraryId,
+    });
+
+    queueLoopsCheckoutCompleted({
+      uid,
+      email: session.customer_details?.email || session.customer_email || req.user?.email,
+      plan: validPlan,
+      itineraryId,
+      sessionId: session.id,
+      subscriptionId: typeof session.subscription === 'string' ? session.subscription : subObj?.id,
+      sendEvent: true,
     });
 
     const receiptRecipient = session.customer_details?.email || session.customer_email || req.user?.email || null;

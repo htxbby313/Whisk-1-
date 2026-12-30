@@ -9,6 +9,7 @@ const https_1 = require("firebase-functions/v2/https");
 const firestore_2 = require("firebase-functions/v2/firestore");
 const emailService_1 = require("./emailService");
 const loopsService_1 = require("./loopsService");
+const loopsLifecycle_1 = require("./loopsLifecycle");
 if (!(0, app_1.getApps)().length) {
     (0, app_1.initializeApp)();
 }
@@ -144,35 +145,30 @@ exports.onUserProfileCreated = (0, firestore_2.onDocumentCreated)({
         return;
     const displayName = typeof data.displayName === 'string' ? data.displayName : 'Traveler';
     const marketingOptIn = Boolean(data.marketingOptIn);
-    const { firstName, lastName } = (0, loopsService_1.splitDisplayName)(displayName);
-    await Promise.all([
-        (0, emailService_1.sendTransactionalEmail)({
+    const membershipTier = typeof data.membershipTier === 'string' ? data.membershipTier : 'Wanderer';
+    const trip = (0, loopsLifecycle_1.tripContextFromUserProfile)(data);
+    const tasks = [
+        (0, loopsLifecycle_1.notifyLoopsUserSignedUp)({
+            email,
+            userId,
+            displayName,
+            marketingOptIn,
+            membershipTier,
+            trip,
+            mailingLists: (0, loopsService_1.getConfiguredMailingLists)(marketingOptIn),
+        }),
+    ];
+    if ((0, loopsLifecycle_1.shouldSendLegacyWelcomeEmail)()) {
+        tasks.push((0, emailService_1.sendTransactionalEmail)({
             to: email,
             subject: 'Welcome to Whisk — Start Planning Your Next Adventure',
             template: 'welcome',
             variables: {
                 userName: displayName,
             },
-        }),
-        (0, loopsService_1.sendLoopsEvent)({
-            email,
-            userId,
-            eventName: 'user_signed_up',
-            eventProperties: {
-                marketingOptIn,
-                tier: typeof data.membershipTier === 'string' ? data.membershipTier : 'Free',
-            },
-            contactProperties: {
-                ...(firstName ? { firstName } : {}),
-                ...(lastName ? { lastName } : {}),
-                subscribed: marketingOptIn,
-                userGroup: typeof data.membershipTier === 'string' ? data.membershipTier : 'Free',
-                source: 'whisk-firebase',
-            },
-            mailingLists: (0, loopsService_1.getConfiguredMailingLists)(marketingOptIn),
-            idempotencyKey: `signup-${userId}`,
-        }),
-    ]);
+        }));
+    }
+    await Promise.all(tasks);
 });
 /**
  * Firestore Trigger: Keeps Loops marketing subscription & mailing lists in sync when marketingOptIn changes.
@@ -319,8 +315,19 @@ exports.onUserTierUpgraded = (0, firestore_2.onDocumentUpdated)({
             },
             contactProperties: {
                 userGroup: afterTier,
+                planTier: isAnnual ? 'cartographer' : 'explorer',
+                isPaid: true,
             },
             idempotencyKey: `tier-${userId}-${afterTier}`,
+        }),
+        (0, loopsService_1.upsertLoopsContact)({
+            email,
+            userId,
+            userGroup: afterTier,
+            properties: {
+                planTier: isAnnual ? 'cartographer' : 'explorer',
+                isPaid: true,
+            },
         }),
     ]);
 });
