@@ -21,7 +21,7 @@ import {
   isValidStay22Coords,
   sanitizeStay22Campaign,
 } from '../utils/stay22';
-import { buildGetYourGuideSearchUrl } from '../utils/affiliates';
+import { buildGetYourGuideSearchUrl, inferAffiliateProvider } from '../utils/affiliates';
 import { trackAffiliateClick } from '../lib/funnelClient';
 import { getClientAffiliateConfig } from '../lib/affiliateClient';
 
@@ -639,12 +639,7 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
                       target="_blank"
                       rel="sponsored noopener noreferrer"
                       onClick={() => {
-                        const provider =
-                          activeBooking.affiliateUrl.includes('viator.com')
-                            ? 'viator'
-                            : activeBooking.affiliateUrl.includes('getyourguide.com')
-                            ? 'getyourguide'
-                            : 'stay22';
+                        const provider = inferAffiliateProvider(activeBooking.affiliateUrl) || 'stay22';
                         trackAffiliateClick(provider, destination);
                       }}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-xs font-bold transition-colors whitespace-nowrap"

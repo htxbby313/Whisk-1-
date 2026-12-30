@@ -1,29 +1,50 @@
+import { getClientAffiliateConfig, loadClientAffiliateConfig } from './affiliateClient';
 import {
-  DEFAULT_GETYOURGUIDE_PARTNER_ID,
-  DEFAULT_VIATOR_PID,
+  resolveGetYourGuidePartnerId,
+  resolveViatorPid,
   stampPartnerParamsOnUrl,
 } from '../utils/affiliates';
+
+function hostnameOf(rawUrl: string): string {
+  try {
+    return new URL(rawUrl, typeof window === 'undefined' ? 'https://whisk.travel' : window.location.origin)
+      .hostname.replace(/^www\./, '')
+      .toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function isHost(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
+}
 
 function restorePartnerHref(anchor: HTMLAnchorElement): void {
   const href = anchor.getAttribute('href') || '';
   if (!href) return;
+  const config = getClientAffiliateConfig();
+  const gygId = resolveGetYourGuidePartnerId(config.getYourGuidePartnerId);
+  const viatorPid = resolveViatorPid(config.viatorPid);
 
   try {
     const parsed = new URL(href, window.location.origin);
-    const host = parsed.hostname.replace(/^www\./, '');
+    const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
 
-    if (host === 'stay22.com' || host.endsWith('.stay22.com')) {
+    if (isHost(host, 'stay22.com')) {
       const nested = parsed.searchParams.get('link');
-      if (nested && /getyourguide\.com|viator\.com/i.test(nested)) {
-        anchor.setAttribute('href', stampPartnerParamsOnUrl(nested));
-        anchor.setAttribute('rel', 'sponsored noopener noreferrer');
-        return;
+      if (nested) {
+        const nestedHost = hostnameOf(nested);
+        if (isHost(nestedHost, 'getyourguide.com') || isHost(nestedHost, 'viator.com')) {
+          anchor.setAttribute('href', stampPartnerParamsOnUrl(nested, config));
+          anchor.setAttribute('rel', 'sponsored noopener noreferrer');
+          return;
+        }
       }
     }
 
-    if (host === 'getyourguide.com' || host.endsWith('.getyourguide.com')) {
-      if (parsed.searchParams.get('partner_id') !== DEFAULT_GETYOURGUIDE_PARTNER_ID) {
-        parsed.searchParams.set('partner_id', DEFAULT_GETYOURGUIDE_PARTNER_ID);
+    if (isHost(host, 'getyourguide.com')) {
+      if (parsed.searchParams.get('partner_id') !== gygId) {
+        parsed.searchParams.set('partner_id', gygId);
         anchor.setAttribute('href', parsed.toString());
       }
       if (!/\bnoopener\b/.test(anchor.rel)) {
@@ -31,9 +52,9 @@ function restorePartnerHref(anchor: HTMLAnchorElement): void {
       }
     }
 
-    if (host === 'viator.com' || host.endsWith('.viator.com')) {
-      if (parsed.searchParams.get('pid') !== DEFAULT_VIATOR_PID) {
-        parsed.searchParams.set('pid', DEFAULT_VIATOR_PID);
+    if (isHost(host, 'viator.com')) {
+      if (parsed.searchParams.get('pid') !== viatorPid) {
+        parsed.searchParams.set('pid', viatorPid);
         anchor.setAttribute('href', parsed.toString());
       }
     }
@@ -58,6 +79,9 @@ export function startAffiliateLinkPreservation(): void {
     restoring = false;
   };
   run();
+  void loadClientAffiliateConfig().then(() => {
+    run();
+  });
   const observer = new MutationObserver(() => {
     run();
   });

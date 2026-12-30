@@ -12,6 +12,7 @@ import {
   buildViatorSearchUrl,
   readAffiliateConfigFromEnv,
   resolveAiraloAffiliateUrl,
+  inferAffiliateProvider,
 } from '../src/utils/affiliates.ts';
 import {
   buildTripEssentialsPartners,
@@ -95,6 +96,13 @@ test('URL builders match the founder link formats', () => {
     buildSafetyWingUrl(),
     'https://safetywing.com/?referenceID=26670879&utm_source=26670879&utm_medium=Ambassador'
   );
+});
+
+test('affiliate provider inference uses the URL host, not a substring match', () => {
+  assert.equal(inferAffiliateProvider('https://www.getyourguide.com/s/?q=Rome&partner_id=0QQALRV'), 'getyourguide');
+  assert.equal(inferAffiliateProvider('https://www.viator.com/search/Rome?pid=P00341775'), 'viator');
+  assert.equal(inferAffiliateProvider('https://evil.example/?next=https://getyourguide.com'), null);
+  assert.equal(inferAffiliateProvider('https://not-viator.com.evil.example/search'), null);
 });
 
 test('Stay22 Let Me Allez config excludes GetYourGuide and Viator rewrites', () => {
