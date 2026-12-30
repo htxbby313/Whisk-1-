@@ -99,6 +99,7 @@ import { SharedDayOnePage } from './src/components/SharedDayOnePage';
 import { buildGuideShareUrl, buildTripShareUrl, createDay1ShareUrl } from './src/lib/shareLinks';
 import { resolveDestinationOgImageUrl } from './src/lib/ogImages';
 import { HomepageTripIntake } from './src/components/HomepageTripIntake';
+import { HeroRotatingHeadline } from './src/components/HeroRotatingHeadline';
 import { HomepageDayOnePreview } from './src/components/HomepageDayOnePreview';
 import { MobileNavDrawer } from './src/components/MobileNavDrawer';
 const PricingPage = React.lazy(() =>
@@ -109,7 +110,6 @@ import {
   draftToSearchParams,
   readPlannerDraft,
   writePlannerDraft,
-  type PlannerDraft,
 } from './src/lib/plannerDraft';
 import { trackAffiliateClick, trackFunnelEvent } from './src/lib/funnelClient';
 import { getClientAffiliateConfig, loadClientAffiliateConfig } from './src/lib/affiliateClient';
@@ -5186,20 +5186,8 @@ export default function App() {
     setShowForm(true);
   };
 
-  const handleHomepagePlanTrip = (draft: PlannerDraft) => {
-    writePlannerDraft({ ...draft, readyToGenerate: true });
-    setPlannerPrefillDestination(draft.destination);
-    trackFunnelEvent('trip_start');
-    if (!user) {
-      setPendingPlannerAfterAuth(true);
-      openAuthModal('signup');
-      return;
-    }
-    if (needsLegalConsent) {
-      setPendingPlannerAfterAuth(true);
-      return;
-    }
-    void handleGenerate(draftToSearchParams(draft));
+  const handleHomepagePlanTrip = (destination: string) => {
+    handleStartPlanning(destination);
   };
 
   React.useEffect(() => {
@@ -6851,20 +6839,12 @@ export default function App() {
                 ))}
               </div>
 
-              <h1 className="text-3xl sm:text-5xl font-black text-black mb-3 sm:mb-4 tracking-tight leading-[1.08] text-balance">
-                Stop trip planning in 20 open tabs.
-              </h1>
-
-              <p className="text-sm sm:text-base text-slate-600 max-w-sm mx-auto leading-relaxed font-medium mb-6 sm:mb-7">
-                Enter a city, dates, and pace. Whisk turns that into one timed plan.
-              </p>
+              <HeroRotatingHeadline />
 
               <HomepageTripIntake
                 initialDestination={plannerPrefillDestination}
-                initialDraft={readPlannerDraft()}
-                onPlanTrip={handleHomepagePlanTrip}
+                onPlanDestination={handleHomepagePlanTrip}
                 onOpenSample={() => handleOpenSamplePreview()}
-                onSignIn={() => openAuthModal('signin')}
               />
             </div>
           </div>
