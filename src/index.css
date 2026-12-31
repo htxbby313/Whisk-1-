@@ -186,6 +186,18 @@ dialog::backdrop {
 .whisk-section-title--navy { background: #0e307e; }
 .whisk-section-title--terracotta { background: #d94e34; }
 
+.whisk-section-title--band {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0.72rem 1rem;
+  border-radius: 1rem;
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  line-height: 1.15;
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .whisk-scroll-reveal {
   opacity: 1;
   transform: translate3d(0, 0.55rem, 0);

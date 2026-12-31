@@ -1783,30 +1783,30 @@ const BlogFeed = ({
   return (
     <section className="relative z-10 py-10 sm:py-14 md:py-16 transition-all duration-700">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-        <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-9 shadow-lg border border-slate-200/80 flex flex-col md:flex-row justify-between items-center md:items-end mb-7 sm:mb-10 gap-4 sm:gap-6">
-          <div className="flex flex-col items-center text-center md:items-start md:text-left space-y-2">
-            <div className="flex items-center justify-center md:justify-start gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em]">
-              <BookOpen className="w-4 h-4" /> {title}
+        <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-9 shadow-lg border border-slate-200/80 flex flex-col mb-7 sm:mb-10 gap-3 sm:gap-4">
+          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em] whitespace-nowrap">
+              <BookOpen className="w-4 h-4 shrink-0" /> {title}
             </div>
-            <SectionTitle tone="magenta">Stories &amp; Local Guides</SectionTitle>
-            <p className="text-slate-600 text-sm sm:text-base font-medium max-w-2xl">
-              Field notes and favorite corners written by Whisk and fellow travelers.
-            </p>
+            <a
+              href="/blog"
+              onClick={(e) => {
+                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                  e.preventDefault();
+                  onOpenBlogPage();
+                }
+              }}
+              className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0 no-underline"
+              id="btn-toggle-articles"
+            >
+              <span>See All ({totalCount})</span>
+              <ChevronRight className="w-4 h-4" />
+            </a>
           </div>
-          <a
-            href="/blog"
-            onClick={(e) => {
-              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                e.preventDefault();
-                onOpenBlogPage();
-              }
-            }}
-            className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0 no-underline"
-            id="btn-toggle-articles"
-          >
-            <span>See All ({totalCount})</span>
-            <ChevronRight className="w-4 h-4" />
-          </a>
+          <SectionTitle tone="magenta" className="whisk-section-title--band">Stories &amp; Local Guides</SectionTitle>
+          <p className="text-slate-600 text-sm sm:text-base font-medium max-w-2xl">
+            Field notes and favorite corners written by Whisk and fellow travelers.
+          </p>
         </div>
         <div
           className="whisk-article-carousel"
