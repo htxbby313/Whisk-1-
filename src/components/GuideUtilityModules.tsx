@@ -3,6 +3,8 @@ import { AlertTriangle, Camera, Clock, Scale, Wallet } from 'lucide-react';
 import { buildGuideCallouts, parseGuideTimedBlocks } from '../lib/guideModules';
 import { ActivityBookingLinks } from './ActivityBookingLinks';
 import { isTicketedActivityQuery } from '../utils/affiliates';
+import { BookableStop } from './BookableStop';
+import { useBookingTrip } from '../context/BookingExperienceContext';
 
 interface GuideUtilityModulesProps {
   destination: string;
@@ -22,6 +24,10 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
   const city = destination.split(',')[0]?.trim() || destination;
   const blocks = parseGuideTimedBlocks(content);
   const callouts = buildGuideCallouts({ destination, content, geoSummary });
+  useBookingTrip({
+    tripKey: `guide:${destination}`,
+    destination,
+  });
 
   return (
     <section aria-labelledby="guide-modules-heading" className="space-y-5">
@@ -62,7 +68,16 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
       {blocks.length > 0 ? (
         <ol className="space-y-3">
           {blocks.map((block, index) => (
-            <li key={`${block.timeWindow}-${block.title}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+            <BookableStop
+              key={`${block.timeWindow}-${block.title}`}
+              as="li"
+              className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2"
+              id={`guide-${destination}-${index}`}
+              name={block.title}
+              timeBlock={block.timeWindow}
+              detail={block.detail}
+              destination={destination}
+            >
               {block.dayLabel && block.dayLabel !== blocks[index - 1]?.dayLabel && (
                 <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--whisk-terracotta)]">
                   {block.dayLabel}
@@ -93,7 +108,7 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
               {(block.period === 'Morning' || isTicketedActivityQuery(`${block.title} ${block.detail}`)) && (
                 <ActivityBookingLinks query={block.title} destination={destination} compact />
               )}
-            </li>
+            </BookableStop>
           ))}
         </ol>
       ) : (

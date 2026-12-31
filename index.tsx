@@ -7,6 +7,8 @@ import { startAffiliateLinkPreservation } from './src/lib/preserveAffiliateLinks
 import { app, crashlytics, crashlyticsOptions } from './src/firebase';
 import { FirebaseProvider } from './src/context/AuthContext';
 import { ErrorBoundary } from './src/components/ErrorBoundary';
+import { BookingExperienceProvider } from './src/context/BookingExperienceContext';
+import { BookingExperienceHost } from './src/components/BookingExperienceHost';
 
 // Google Maps Platform Tier 1 global quota & auth failure listener
 (window as any).gm_authFailure = () => {
@@ -68,7 +70,10 @@ root.render(
     <SafeFirebaseCrashlytics />
     <ErrorBoundary>
       <FirebaseProvider>
-        <App />
+        <BookingExperienceProvider>
+          <App />
+          <BookingExperienceHost />
+        </BookingExperienceProvider>
       </FirebaseProvider>
     </ErrorBoundary>
   </React.StrictMode>

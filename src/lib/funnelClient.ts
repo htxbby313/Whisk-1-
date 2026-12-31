@@ -7,7 +7,11 @@ export type FunnelEventName =
   | 'signup'
   | 'checkout_started'
   | 'purchase'
-  | 'affiliate_click';
+  | 'affiliate_click'
+  | 'toast_shown'
+  | 'booking_opened'
+  | 'widget_loaded'
+  | 'partner_click';
 
 export type AffiliateClickProvider =
   | 'getyourguide'
@@ -29,6 +33,10 @@ function createFunnelSessionId(): string {
     return `s_${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`.slice(0, 32);
   }
   return `s_${Date.now().toString(36)}anon`.slice(0, 32);
+}
+
+export function getFunnelSessionIdForBooking(): string {
+  return getFunnelSessionId();
 }
 
 function getFunnelSessionId(): string {
