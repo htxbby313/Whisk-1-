@@ -38,8 +38,6 @@ import { renderGuideModulesSsrHtml } from './src/lib/guideModules.ts';
 import {
   buildTripEssentialsPartners,
   readTripEssentialsConfigFromEnv,
-  renderActivityBookingSsrHtml,
-  renderTripEssentialsSsrHtml,
 } from './src/utils/tripEssentials.ts';
 import {
   buildGetYourGuideSearchUrl,
@@ -8395,8 +8393,6 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
           )
           .join('')}</ul><p><a href="/destinations">Browse all destination guides</a> · <a href="/?destination=">Plan anywhere in the world</a></p></section>`
       : '';
-  const tripEssentialsHtml = renderTripEssentialsSsrHtml(entry.destination || cityName);
-
   const tocLinks: Array<{ id: string; label: string }> = [
     { id: 'key-takeaways', label: 'Key Takeaways' },
     { id: 'plan-this-trip', label: `Plan ${cityName}` },
@@ -8405,7 +8401,6 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
   if (relatedGuides.length > 0) {
     tocLinks.push({ id: 'related-guides', label: 'More Destination Guides' });
   }
-  tocLinks.push({ id: 'trip-essentials', label: 'Trip Essentials' });
   if (entry.officialLinks && entry.officialLinks.length > 0) {
     tocLinks.push({ id: 'official-sources', label: 'Official Sources' });
   }
@@ -8468,14 +8463,12 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
     <p><a href="${escapeHtmlAttr(plannerHref)}">Build your custom ${escapeHtmlAttr(cityName)} itinerary free</a></p>
     <p>Whisk plans custom itineraries for any destination on earth. <a href="/destinations">Explore featured guides or plan anywhere in the world</a>.</p>
     <p>Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.</p>
-    <p><a href="${escapeHtmlAttr(hotelSearchUrl)}" rel="sponsored noopener noreferrer">Find hotels near this ${escapeHtmlAttr(cityName)} route</a> — partner hotel links may earn Whisk a commission at no extra cost to you.</p>
+    <p>Booking options appear after you enter a destination and generate an itinerary.</p>
   </section>
   ${renderedBody.html}
   ${officialLinksHtml}
   ${faqsHtml}
   ${relatedGuidesHtml}
-  ${renderActivityBookingSsrHtml(`${cityName} tours and tickets`, entry.destination || cityName)}
-  ${tripEssentialsHtml}
   <footer>
     <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Stops are grounded across Google Places, OpenStreetMap, and curated destination research; confirm final timed tickets and live schedules on linked official portals. Partner links (such as Stay22, GetYourGuide, Viator, and SafetyWing) may earn a commission at no cost to you. Report updates to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
     <nav aria-label="Whisk Resources and Legal Policies">
@@ -8646,8 +8639,6 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     </ul>
   </section>
   <p><a href="/?destination=${encodeURIComponent(destination)}">Build your own ${escapeHtmlAttr(city)} Day 1</a></p>
-  ${renderActivityBookingSsrHtml(`${city} Day 1`, destination)}
-  ${renderTripEssentialsSsrHtml(destination)}
 </article>`,
     };
   }
@@ -8662,14 +8653,13 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     const stopItems = sample.stops
       .map(
         (stop) =>
-          `<li><strong>${escapeHtmlAttr(stop.period)} (${escapeHtmlAttr(stop.timeWindow)}) · ${escapeHtmlAttr(
+          `<li><img src="${escapeHtmlAttr(stop.photo.url)}" alt="${escapeHtmlAttr(stop.photo.caption)}" width="640" height="426" /><strong>${escapeHtmlAttr(stop.period)} (${escapeHtmlAttr(stop.timeWindow)}) · ${escapeHtmlAttr(
             stop.name
           )}:</strong> ${escapeHtmlAttr(stop.transitEstimate)}. ${escapeHtmlAttr(stop.budgetHint)}. Official source: <a href="${escapeHtmlAttr(
             stop.officialUrl
-          )}">${escapeHtmlAttr(stop.officialLabel)}</a>. ${renderActivityBookingSsrHtml(
-            stop.name,
-            sample.destination
-          )}</li>`
+          )}">${escapeHtmlAttr(stop.officialLabel)}</a>. Photo: ${escapeHtmlAttr(stop.photo.attribution)}, ${escapeHtmlAttr(
+            stop.photo.license
+          )}.</li>`
       )
       .join('\n      ');
     const sampleSsrHtml = `<article data-ssr-guide="preview-${escapeHtmlAttr(slug)}" class="max-w-4xl mx-auto px-6 py-10">
@@ -8713,8 +8703,6 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   <p>Planned with whisk.travel. <a href="${escapeHtmlAttr(buildPlannerHref(sample.destination))}">Build your own ${escapeHtmlAttr(
     sample.cityShort
   )} Day 1</a>.</p>
-  ${renderActivityBookingSsrHtml(`${sample.cityShort} tours`, sample.destination)}
-  ${renderTripEssentialsSsrHtml(sample.destination)}
 </article>`;
     const previewJsonLd = JSON.stringify({
       '@context': 'https://schema.org',

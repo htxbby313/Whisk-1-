@@ -5,10 +5,7 @@ import { GroupChatShareButton } from './GroupChatShareButton';
 import { PlannedWithWhiskStamp } from './PlannedWithWhiskStamp';
 import { SavePlanEmailCapture } from './SavePlanEmailCapture';
 import { buildDay1ShareUrl } from '../lib/shareLinks';
-import { TripEssentials } from './TripEssentials';
-import { ActivityBookingLinks } from './ActivityBookingLinks';
 import { BookableStop } from './BookableStop';
-import { useBookingTrip } from '../context/BookingExperienceContext';
 
 interface SharedDayOnePageProps {
   shareId: string;
@@ -34,11 +31,6 @@ export const SharedDayOnePage: React.FC<SharedDayOnePageProps> = ({ shareId, onB
       cancelled = true;
     };
   }, [shareId]);
-
-  useBookingTrip({
-    tripKey: snapshot ? `share:${snapshot.id}` : `share:${shareId}`,
-    destination: snapshot?.destination || '',
-  });
 
   if (error) {
     return (
@@ -99,15 +91,11 @@ export const SharedDayOnePage: React.FC<SharedDayOnePageProps> = ({ shareId, onB
               </p>
               <h2 className="text-base font-black text-[var(--whisk-navy)] mt-1">{stop.location}</h2>
               {stop.description && <p className="text-sm text-slate-600 mt-1 leading-relaxed">{stop.description}</p>}
-              <div className="mt-3">
-                <ActivityBookingLinks query={stop.location} destination={snapshot.destination} compact />
-              </div>
             </BookableStop>
           ))}
         </ol>
       </article>
 
-      <TripEssentials destination={snapshot.destination} />
       <SavePlanEmailCapture
         destination={snapshot.destination}
         previewUrl={shareUrl}

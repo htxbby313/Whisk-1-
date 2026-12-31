@@ -1,10 +1,9 @@
 import * as React from 'react';
 import { AlertTriangle, Camera, Clock, Scale, Wallet } from 'lucide-react';
 import { buildGuideCallouts, parseGuideTimedBlocks } from '../lib/guideModules';
-import { ActivityBookingLinks } from './ActivityBookingLinks';
-import { isTicketedActivityQuery } from '../utils/affiliates';
 import { BookableStop } from './BookableStop';
-import { useBookingTrip } from '../context/BookingExperienceContext';
+import { SectionTitle } from './SectionTitle';
+import { ScrollReveal } from './ScrollReveal';
 
 interface GuideUtilityModulesProps {
   destination: string;
@@ -24,20 +23,15 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
   const city = destination.split(',')[0]?.trim() || destination;
   const blocks = parseGuideTimedBlocks(content);
   const callouts = buildGuideCallouts({ destination, content, geoSummary });
-  useBookingTrip({
-    tripKey: `guide:${destination}`,
-    destination,
-  });
-
   return (
     <section aria-labelledby="guide-modules-heading" className="space-y-5">
       <div className="space-y-2">
         <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--whisk-terracotta)]">
           Timed plan
         </p>
-        <h2 id="guide-modules-heading" className="text-2xl sm:text-3xl font-black text-[var(--whisk-navy)] tracking-tight">
+        <SectionTitle id="guide-modules-heading" tone="orange">
           {city} in morning, lunch, afternoon, dinner, and evening blocks
-        </h2>
+        </SectionTitle>
         <p className="text-sm text-slate-600 font-medium">
           Place names, walking times, and the booking rules that usually sit in separate tabs.
         </p>
@@ -68,8 +62,8 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
       {blocks.length > 0 ? (
         <ol className="space-y-3">
           {blocks.map((block, index) => (
+            <ScrollReveal key={`${block.timeWindow}-${block.title}`}>
             <BookableStop
-              key={`${block.timeWindow}-${block.title}`}
               as="li"
               className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2"
               id={`guide-${destination}-${index}`}
@@ -105,10 +99,8 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
                   </span>
                 )}
               </div>
-              {(block.period === 'Morning' || isTicketedActivityQuery(`${block.title} ${block.detail}`)) && (
-                <ActivityBookingLinks query={block.title} destination={destination} compact />
-              )}
             </BookableStop>
+            </ScrollReveal>
           ))}
         </ol>
       ) : (

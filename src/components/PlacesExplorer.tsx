@@ -1,6 +1,5 @@
 import * as React from 'react';
 import {
-  BedDouble,
   Bookmark,
   Check,
   ChevronLeft,
@@ -17,7 +16,7 @@ import {
 import { searchMapsPlaces } from '../../geminiService';
 import { DiscoveredSpot, VerifiedSpotResult } from '../../types';
 import { getVerifiedDestinationImage } from '../data/destinationMedia';
-import { buildStay22AllezUrl, sanitizeStay22Campaign } from '../utils/stay22';
+import { SectionTitle } from './SectionTitle';
 
 interface PlacesExplorerProps {
   defaultDestination?: string;
@@ -184,9 +183,9 @@ export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
           <div className="inline-flex items-center gap-1.5 text-[var(--whisk-terracotta)] text-[11px] font-bold uppercase tracking-[0.22em] mb-1">
             <MapPin className="w-3.5 h-3.5" /> Curated Discovery
           </div>
-          <h3 className="text-xl sm:text-2xl font-black text-[var(--whisk-navy)] tracking-tight">
+          <SectionTitle as="h3" tone="blue">
             Discover Real-World Places
-          </h3>
+          </SectionTitle>
           <p className="text-xs sm:text-sm font-medium text-slate-500 mt-0.5">
             Explore five suggested spots in a city or region. Check current details with each venue before you go.
           </p>
@@ -348,30 +347,6 @@ export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
                       <ExternalLink className="w-3 h-3 opacity-70" />
                     </a>
                   )}
-
-                  <a
-                    href={buildStay22AllezUrl({
-                      category: 'accommodation',
-                      lat: usingGps ? coords?.latitude : undefined,
-                      lng: usingGps ? coords?.longitude : undefined,
-                      address: [currentSpot.name, currentSpot.location, destination.trim()]
-                        .filter(Boolean)
-                        .join(', '),
-                      campaign: [
-                        'whisk',
-                        'places_explorer',
-                        sanitizeStay22Campaign(currentSpot.name),
-                      ],
-                    })}
-                    target="_blank"
-                    rel="sponsored noopener noreferrer"
-                    title="Find hotels nearby (partner link)"
-                    className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[var(--whisk-terracotta)] hover:text-[var(--whisk-navy)] transition-colors"
-                  >
-                    <BedDouble className="w-3.5 h-3.5" />
-                    Hotels Nearby
-                    <ExternalLink className="w-3 h-3 opacity-70" />
-                  </a>
 
                   <button
                     type="button"

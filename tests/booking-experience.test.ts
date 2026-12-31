@@ -260,6 +260,23 @@ test('blocked localStorage property access falls back to memory and never throws
   assert.equal(context.includes('window.localStorage'), false);
 });
 
+test('booking stays gated until a generated itinerary is on screen', () => {
+  const context = fs.readFileSync(path.join(process.cwd(), 'src/context/BookingExperienceContext.tsx'), 'utf8');
+  const stop = fs.readFileSync(path.join(process.cwd(), 'src/components/BookableStop.tsx'), 'utf8');
+  const host = fs.readFileSync(path.join(process.cwd(), 'src/components/BookingExperienceHost.tsx'), 'utf8');
+  const app = fs.readFileSync(path.join(process.cwd(), 'App.tsx'), 'utf8');
+  const sample = fs.readFileSync(path.join(process.cwd(), 'src/components/SamplePreviewPage.tsx'), 'utf8');
+  const home = fs.readFileSync(path.join(process.cwd(), 'src/components/HomepageSampleCard.tsx'), 'utf8');
+  assert.match(context, /bookingEnabled/);
+  assert.match(context, /if \(!bookingEnabled\) return;/);
+  assert.match(stop, /booking.bookingEnabled/);
+  assert.match(host, /if \(!bookingEnabled\)/);
+  assert.match(host, /whisk-booking-drawer/);
+  assert.match(app, /setBookingEnabled\(enabled\)/);
+  assert.doesNotMatch(sample, /BookableStop|Stay22HotelMap|TripEssentials|ActivityBookingLinks|useBookingTrip/);
+  assert.doesNotMatch(home, /BookableStop|useBookingTrip/);
+});
+
 test('Crashlytics breadcrumbs still capture all events', () => {
   const firebase = fs.readFileSync(path.join(process.cwd(), 'src/firebase.ts'), 'utf8');
   assert.match(firebase, /breadcrumbs\(\{ capture: allCrashlyticsBreadcrumbs\(\) \}\)/);

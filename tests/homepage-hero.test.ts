@@ -34,8 +34,18 @@ test('homepage hero keeps polaroids and simplifies title plus destination input'
   ]);
   assert.match(headline, /aria-live="off"/);
   assert.match(headline, /prefers-reduced-motion: reduce/);
+  assert.match(headline, /HERO_HEADLINE_ROTATE_MS = 17000/);
+  assert.doesNotMatch(headline, /pause headlines/);
+  assert.doesNotMatch(headline, /play headlines/);
   assert.match(headline, /<h1/);
   assert.match(css, /\.hero-headline-rotator/);
   assert.match(css, /min-height:\s*3\.24em/);
   assert.match(css, /prefers-reduced-motion: no-preference/);
+  assert.match(css, /Nanum Pen Script/);
+  assert.match(app, /polaroid-caption/);
+  assert.match(app, /whisk-article-carousel/);
+  assert.match(app, /See All/);
+  assert.doesNotMatch(app, /Previous field guides/);
+  assert.match(app, /HomepageSampleCard/);
+  assert.doesNotMatch(app, /HomepageDayOnePreview/);
 });

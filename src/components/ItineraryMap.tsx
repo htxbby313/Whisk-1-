@@ -613,7 +613,7 @@ const MapStatusWatcher: React.FC = () => {
 
   if (status === APILoadingStatus.AUTH_FAILURE || status === APILoadingStatus.FAILED) {
     return (
-      <div className="absolute inset-0 z-20 flex items-center justify-center bg-slate-50/90 backdrop-blur-sm p-6 text-center">
+      <div className="absolute inset-0 z-20 flex items-center justify-center whisk-frosted p-6 text-center">
         <div className="max-w-sm space-y-2">
           <Compass className="w-8 h-8 text-[var(--whisk-orange)] mx-auto" />
           <p className="text-sm font-black text-[var(--whisk-navy)]">

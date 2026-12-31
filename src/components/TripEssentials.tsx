@@ -56,6 +56,7 @@ export const TripEssentials: React.FC<TripEssentialsProps> = ({
   }, [destination]);
 
   if (partners.length === 0) return null;
+  if (!booking?.bookingEnabled) return null;
 
   return (
     <section

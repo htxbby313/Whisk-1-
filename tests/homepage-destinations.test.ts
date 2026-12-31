@@ -26,4 +26,6 @@ test('sample previews resolve to their own city', () => {
   assert.match(samples, /cityShort: 'Tokyo'/);
   assert.match(samples, /isSamplePreviewSlug/);
   assert.match(samples, /canonicalSlug: 'sydney'/);
+  assert.match(samples, /period: 'Lunch'/);
+  assert.match(samples, /period: 'Dinner'/);
 });

@@ -41,6 +41,10 @@ interface BookingExperienceValue {
   registerTrip: (trip: BookingTripContext) => void;
   releaseTrip: () => void;
   config: BookingWidgetConfig;
+  bookingEnabled: boolean;
+  setBookingEnabled: (enabled: boolean) => void;
+  drawerOpen: boolean;
+  setDrawerOpen: (open: boolean) => void;
   toastItem: BookableItem | null;
   sheetItem: BookableItem | null;
   liveMessage: string;
@@ -58,6 +62,8 @@ const DEFAULT_TRIP: BookingTripContext = { tripKey: 'trip', destination: '' };
 
 export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [trip, setTripState] = React.useState<BookingTripContext>(DEFAULT_TRIP);
+  const [bookingEnabled, setBookingEnabledState] = React.useState(false);
+  const [drawerOpen, setDrawerOpen] = React.useState(false);
   const [config, setConfig] = React.useState<BookingWidgetConfig>(() =>
     sanitizeBookingWidgetConfig(getClientAffiliateConfig())
   );
@@ -102,6 +108,21 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
     setItemsById({});
     shownToastIds.current = new Set();
     setTripState(DEFAULT_TRIP);
+    setDrawerOpen(false);
+  }, []);
+
+  const setBookingEnabled = React.useCallback((enabled: boolean) => {
+    setBookingEnabledState(enabled);
+    if (!enabled) {
+      setQueue((prev) => ({ activeId: null, dismissedIds: prev.dismissedIds }));
+      setSheetItem(null);
+      setLiveMessage('');
+      setDrawerOpen(false);
+      return;
+    }
+    if (typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches) {
+      setDrawerOpen(true);
+    }
   }, []);
 
   const registerTrip = React.useCallback(
@@ -148,31 +169,35 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
 
   const registerVisible = React.useCallback(
     (item: BookableItem) => {
+      if (!bookingEnabled) return;
       if (!itemHasConfiguredPartner(item, configRef.current)) return;
       rememberItem(item);
       setQueue((prev) => offerToast(prev, item.id, { sheetOpen: Boolean(sheetItem) }));
     },
-    [rememberItem, sheetItem]
+    [bookingEnabled, rememberItem, sheetItem]
   );
 
   const tapBlock = React.useCallback(
     (item: BookableItem) => {
+      if (!bookingEnabled) return;
       if (!itemHasConfiguredPartner(item, configRef.current)) return;
       rememberItem(item);
       setQueue((prev) => replaceToast(prev, item.id, { sheetOpen: Boolean(sheetItem) }));
     },
-    [rememberItem, sheetItem]
+    [bookingEnabled, rememberItem, sheetItem]
   );
 
   const openBooking = React.useCallback(
     (item: BookableItem) => {
+      if (!bookingEnabled) return;
       if (!itemHasConfiguredPartner(item, configRef.current)) return;
       rememberItem(item);
       setSheetItem(item);
+      setDrawerOpen(true);
       setQueue((prev) => clearActiveToast(prev));
       trackBookingEvent('booking_opened', { destination: item.destination });
     },
-    [rememberItem]
+    [bookingEnabled, rememberItem]
   );
 
   const dismissToast = React.useCallback(() => {
@@ -209,6 +234,10 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
       registerTrip,
       releaseTrip,
       config: config || defaultBookingWidgetConfig(),
+      bookingEnabled,
+      setBookingEnabled,
+      drawerOpen,
+      setDrawerOpen,
       toastItem: sheetItem ? null : toastItem,
       sheetItem,
       liveMessage,
@@ -225,6 +254,10 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
       registerTrip,
       releaseTrip,
       config,
+      bookingEnabled,
+      setBookingEnabled,
+      drawerOpen,
+      setDrawerOpen,
       sheetItem,
       toastItem,
       liveMessage,

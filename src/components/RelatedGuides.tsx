@@ -6,6 +6,7 @@ import {
 } from '../data/destinationCatalog';
 import { listAllDestinationGuides } from '../data/homepageDestinations';
 import { buildGuidePath } from '../utils/guideUrls';
+import { SectionTitle } from './SectionTitle';
 
 interface RelatedGuidesProps {
   currentSlug: string;
@@ -27,9 +28,7 @@ export const RelatedGuides: React.FC<RelatedGuidesProps> = ({
     <section aria-label={heading} className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-xl sm:text-2xl font-black text-[var(--whisk-navy)] tracking-tight">
-            {heading}
-          </h2>
+          <SectionTitle tone="royal">{heading}</SectionTitle>
           <p className="text-sm text-slate-600 mt-1">
             Featured city guides from around the world. Whisk can also plan any other destination.
           </p>

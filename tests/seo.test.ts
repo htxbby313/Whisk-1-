@@ -207,10 +207,9 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(previewHtml, /\$79\.99/);
     assert.match(previewHtml, /\$9\.20/);
     assert.match(previewHtml, /\$19\.30/);
-    assert.match(previewHtml, /Trip Essentials for Sydney/i);
-    assert.match(previewHtml, /partner_id=0QQALRV/);
-    assert.match(previewHtml, /pid=P00341775/);
-    assert.match(previewHtml, /referenceID=26670879/);
+    assert.doesNotMatch(previewHtml, /Trip Essentials for Sydney/i);
+    assert.doesNotMatch(previewHtml, /partner_id=0QQALRV/);
+    assert.match(previewHtml, /sydney-rocks\.webp|Morning/);
     assert.doesNotMatch(previewHtml, /809946/);
     assert.doesNotMatch(previewHtml, /kU2qA8i9/);
     assert.match(previewHtml, /\/destinations/);
