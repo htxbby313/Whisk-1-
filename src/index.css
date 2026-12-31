@@ -439,3 +439,264 @@ dialog::backdrop {
     padding-inline: 1rem;
   }
 }
+
+.whisk-booking-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.whisk-booking-toast {
+  position: fixed;
+  inset: auto 0.85rem 0.85rem 0.85rem;
+  margin: 0;
+  width: auto;
+  max-width: 28rem;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.whisk-booking-toast:not(:popover-open):not([data-open='true']) {
+  display: none;
+}
+
+.whisk-booking-toast-card {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.9rem 1rem;
+  border-radius: 1.15rem;
+  background: #fcf9f4;
+  border: 1px solid rgba(14, 48, 126, 0.12);
+  box-shadow: 0 16px 40px rgba(14, 48, 126, 0.16);
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  animation: whisk-toast-in 180ms ease-out;
+}
+
+.whisk-booking-toast--still .whisk-booking-toast-card {
+  animation: none;
+}
+
+@keyframes whisk-toast-in {
+  from { transform: translateY(0.6rem); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .whisk-booking-toast-card {
+    animation: none;
+  }
+}
+
+@media (min-width: 768px) {
+  .whisk-booking-toast {
+    inset: auto 1.25rem 1.25rem auto;
+  }
+}
+
+.whisk-booking-kicker {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d94e34;
+}
+
+.whisk-booking-title,
+.whisk-booking-sheet-title {
+  margin: 0.15rem 0 0;
+  font-family: Fraunces, 'Plus Jakarta Sans', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #0e307e;
+  line-height: 1.25;
+}
+
+.whisk-booking-reason,
+.whisk-booking-note,
+.whisk-booking-disclosure,
+.whisk-booking-loading {
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #475569;
+}
+
+.whisk-booking-toast-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.whisk-booking-checkout-cta {
+  flex-shrink: 0;
+  width: 100%;
+}
+
+.whisk-booking-primary {
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  background: #db3975;
+  color: white;
+  font-weight: 800;
+  font-size: 0.78rem;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+.whisk-booking-dismiss {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #0e307e;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.whisk-book-chip-row {
+  margin-top: 0.45rem;
+}
+
+.whisk-book-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid rgba(219, 57, 117, 0.28);
+  background: #fcf9f4;
+  color: #0e307e;
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+}
+
+dialog.whisk-booking-sheet,
+dialog.whisk-booking-checkout {
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: auto;
+}
+
+dialog.whisk-booking-sheet {
+  inset: auto 0 0 0;
+  width: 100%;
+  height: 92dvh;
+}
+
+dialog.whisk-booking-checkout {
+  inset: 0;
+  width: min(32rem, 100%);
+  margin: auto;
+}
+
+.whisk-booking-sheet-panel,
+.whisk-booking-checkout-panel {
+  background: #fcf9f4;
+  color: #0e307e;
+  height: 100%;
+  min-height: 70dvh;
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 1rem 1rem 1.25rem;
+  border-radius: 1.25rem 1.25rem 0 0;
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.whisk-booking-sheet-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.whisk-booking-partner-tabs {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.85rem;
+}
+
+.whisk-booking-tab {
+  border: 1px solid rgba(14, 48, 126, 0.15);
+  background: white;
+  color: #0e307e;
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.whisk-booking-tab.is-active {
+  background: #0e307e;
+  color: white;
+}
+
+.whisk-booking-widget-wrap {
+  margin-top: 0.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  min-height: 0;
+  flex: 1;
+}
+
+.whisk-booking-iframe {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 14rem;
+  height: 100%;
+  border: 0;
+  border-radius: 1rem;
+  background: white;
+}
+
+.whisk-booking-sheet-footer {
+  flex-shrink: 0;
+  display: grid;
+  gap: 0.45rem;
+  padding-top: 0.35rem;
+  background: #fcf9f4;
+}
+
+.whisk-booking-fallback {
+  padding: 1rem;
+  border-radius: 1rem;
+  background: white;
+  border: 1px solid rgba(14, 48, 126, 0.1);
+}
+
+@media (min-width: 768px) {
+  dialog.whisk-booking-sheet {
+    inset: 0 0 0 auto;
+    width: min(28rem, 100vw);
+    height: 100dvh;
+    max-height: 100dvh;
+  }
+
+  .whisk-booking-sheet-panel {
+    min-height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 1.25rem 0 0 1.25rem;
+  }
+}

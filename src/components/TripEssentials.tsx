@@ -6,6 +6,8 @@ import {
   type TripEssentialPartner,
   type TripEssentialPartnerId,
 } from '../utils/tripEssentials';
+import { detectBookableItem, type BookableKind } from '../lib/bookableItems';
+import { useOptionalBookingExperience } from '../context/BookingExperienceContext';
 
 interface TripEssentialsProps {
   destination: string;
@@ -30,6 +32,7 @@ export const TripEssentials: React.FC<TripEssentialsProps> = ({
     [destination]
   );
   const [partners, setPartners] = React.useState<TripEssentialPartner[]>(fallbackPartners);
+  const booking = useOptionalBookingExperience();
 
   React.useEffect(() => {
     let cancelled = false;
@@ -71,25 +74,75 @@ export const TripEssentials: React.FC<TripEssentialsProps> = ({
         </p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        {partners.map((partner) => (
-          <a
-            key={partner.id}
-            href={partner.href}
-            target="_blank"
-            rel={partner.id === 'airalo' && partner.envGated ? 'noopener noreferrer' : 'sponsored noopener noreferrer'}
-            onClick={() => trackAffiliateClick(partner.id as AffiliateClickProvider, destination)}
-            className="group block p-3.5 rounded-2xl bg-slate-50 hover:bg-sky-50 border border-slate-100 hover:border-sky-200 transition-all no-underline"
-          >
-            <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[var(--whisk-navy)] mb-1">
-              <span className="inline-flex items-center gap-1.5">
-                {ICONS[partner.id]}
-                {partner.label}
-              </span>
-              <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[var(--whisk-navy)]" />
-            </div>
-            <p className="text-xs text-slate-600 font-medium leading-relaxed">{partner.description}</p>
-          </a>
-        ))}
+        {partners
+          .filter((partner) => partner.id !== 'airalo' || !partner.envGated)
+          .map((partner) => {
+            const kind: BookableKind | null =
+              partner.id === 'safetywing'
+                ? 'insurance'
+                : partner.id === 'airalo'
+                ? 'esim'
+                : partner.id === 'stay22'
+                ? 'stay'
+                : partner.id === 'getyourguide' || partner.id === 'viator'
+                ? 'tour'
+                : null;
+            const item = kind
+              ? detectBookableItem({
+                  id: `essentials:${partner.id}`,
+                  name: partner.label,
+                  timeBlock: 'trip essential',
+                  detail:
+                    kind === 'insurance'
+                      ? 'travel insurance'
+                      : kind === 'esim'
+                      ? 'esim'
+                      : kind === 'stay'
+                      ? 'hotel stay'
+                      : 'tour tickets',
+                  destination,
+                })
+              : null;
+            if (!kind) {
+              return (
+                <a
+                  key={partner.id}
+                  href={partner.href}
+                  target="_blank"
+                  rel="sponsored noopener noreferrer"
+                  onClick={() => trackAffiliateClick(partner.id as AffiliateClickProvider, destination)}
+                  className="group block p-3.5 rounded-2xl bg-slate-50 hover:bg-sky-50 border border-slate-100 hover:border-sky-200 transition-all no-underline"
+                >
+                  <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[var(--whisk-navy)] mb-1">
+                    <span className="inline-flex items-center gap-1.5">
+                      {ICONS[partner.id]}
+                      {partner.label}
+                    </span>
+                    <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[var(--whisk-navy)]" />
+                  </div>
+                  <p className="text-xs text-slate-600 font-medium leading-relaxed">{partner.description}</p>
+                </a>
+              );
+            }
+            return (
+              <button
+                key={partner.id}
+                type="button"
+                onClick={() => {
+                  if (item && booking) booking.openBooking(item);
+                }}
+                className="group block w-full text-left p-3.5 rounded-2xl bg-slate-50 hover:bg-sky-50 border border-slate-100 hover:border-sky-200 transition-all cursor-pointer"
+              >
+                <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-[var(--whisk-navy)] mb-1">
+                  <span className="inline-flex items-center gap-1.5">
+                    {ICONS[partner.id]}
+                    {partner.label}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-600 font-medium leading-relaxed">{partner.description}</p>
+              </button>
+            );
+          })}
       </div>
     </section>
   );

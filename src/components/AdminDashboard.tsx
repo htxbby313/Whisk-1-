@@ -574,6 +574,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       checkoutsStarted: number;
       purchases: number;
       affiliateClicks: number;
+      toastShown?: number;
+      bookingOpened?: number;
+      widgetLoaded?: number;
+      partnerClicks?: number;
     };
     affiliateClicks?: {
       total: number;
@@ -1218,6 +1222,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                           ['Group chat shares', String(revenue.funnel.groupChatShares || 0)],
                           ['Sign-ups', String(revenue.funnel.signups || 0)],
                           ['Affiliate clicks', String(revenue.funnel.affiliateClicks || revenue.affiliateClicks?.total || 0)],
+                          ['Booking toasts shown', String(revenue.funnel.toastShown || 0)],
+                          ['Booking sheets opened', String(revenue.funnel.bookingOpened || 0)],
+                          ['Partner widgets loaded', String(revenue.funnel.widgetLoaded || 0)],
+                          ['In-plan partner clicks', String(revenue.funnel.partnerClicks || 0)],
                         ].map(([label, value]) => (
                           <div key={label} className="bg-white border border-slate-200 rounded-2xl p-4">
                             <div className="text-xs font-medium text-slate-500">{label}</div>
@@ -1227,6 +1235,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                       </div>
                       <div className="bg-white border border-slate-200 rounded-2xl p-4 text-sm text-slate-600">
                         Funnel: {revenue.funnel.previewViews || 0} preview views → {revenue.funnel.savePlanEmails || 0} save-plan emails → {revenue.funnel.groupChatShares || 0} group-chat shares → {revenue.funnel.signups} sign-ups → {revenue.funnel.checkoutsStarted} checkouts → {revenue.funnel.purchases} paid unlocks
+                        <span className="block mt-1">
+                          Booking: {revenue.funnel.toastShown || 0} toasts → {revenue.funnel.bookingOpened || 0} sheets → {revenue.funnel.widgetLoaded || 0} widgets → {revenue.funnel.partnerClicks || 0} partner clicks
+                        </span>
                       </div>
                       {revenue.affiliateClicks && (
                         <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">

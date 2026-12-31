@@ -30,6 +30,8 @@ import { GroupChatShareButton } from './GroupChatShareButton';
 import { PlannedWithWhiskStamp } from './PlannedWithWhiskStamp';
 import { trackFunnelEvent } from '../lib/funnelClient';
 import { buildPreviewShareUrl } from '../lib/shareLinks';
+import { BookableStop } from './BookableStop';
+import { useBookingTrip } from '../context/BookingExperienceContext';
 
 interface SamplePreviewPageProps {
   sample: SampleItineraryData;
@@ -62,6 +64,11 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
   React.useEffect(() => {
     trackFunnelEvent('preview_view');
   }, [sample.slug]);
+
+  useBookingTrip({
+    tripKey: `preview:${sample.slug}`,
+    destination: sample.destination,
+  });
 
   const heroBackdrop = getDestinationCardBackdrop(sample.destination);
   const targetDestination = (retainedDestination || '').trim() || sample.destination;
@@ -231,9 +238,18 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
               {sample.stops.map((stop) => {
                 const stopBadge = getVerificationDisplay({ status: stop.verificationStatus });
                 return (
-                  <div
+                  <BookableStop
                     key={stop.id}
+                    as="article"
                     className="rounded-3xl border border-slate-200/90 bg-white p-5 sm:p-7 shadow-sm space-y-3.5"
+                    id={stop.id}
+                    name={stop.name}
+                    timeBlock={stop.timeWindow}
+                    detail={`${stop.description} ${stop.tip}`}
+                    destination={sample.destination}
+                    lat={stop.latitude}
+                    lng={stop.longitude}
+                    address={`${stop.neighborhood}, ${sample.destination}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -333,7 +349,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     </div>
-                  </div>
+                  </BookableStop>
                 );
               })}
             </div>

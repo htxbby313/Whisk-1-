@@ -176,6 +176,8 @@ app.use(
           'https://www.recaptcha.net',
           'https://*.stay22.com',
           'https://stay22.com',
+          'https://widget.getyourguide.com',
+          'https://www.viator.com',
         ],
         scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: [
@@ -204,6 +206,10 @@ app.use(
           'https://www.google.com',
           'https://*.stay22.com',
           'https://stay22.com',
+          'https://widget.getyourguide.com',
+          'https://*.getyourguide.com',
+          'https://www.viator.com',
+          'https://safetywing.com',
         ],
         frameSrc: [
           "'self'",
@@ -218,6 +224,9 @@ app.use(
           'https://www.google.com',
           'https://*.stay22.com',
           'https://stay22.com',
+          'https://widget.getyourguide.com',
+          'https://www.viator.com',
+          'https://safetywing.com',
         ],
         workerSrc: ["'self'", 'blob:'],
         frameAncestors: [
@@ -378,7 +387,11 @@ type FunnelEventName =
   | 'checkout_completed_single'
   | 'subscription_canceled'
   | 'payment_failed'
-  | 'affiliate_click';
+  | 'affiliate_click'
+  | 'toast_shown'
+  | 'booking_opened'
+  | 'widget_loaded'
+  | 'partner_click';
 
 interface AffiliateClickStats {
   total: number;
@@ -6235,17 +6248,22 @@ app.post('/api/funnel/event', apiLimiter, (req, res) => {
     'checkout_started',
     'purchase',
     'affiliate_click',
+    'toast_shown',
+    'booking_opened',
+    'widget_loaded',
+    'partner_click',
   ];
   if (!allowed.includes(event as FunnelEventName)) {
     return res.status(400).json({ error: 'Unknown funnel event.' });
   }
-  if (event === 'affiliate_click') {
+  if (event === 'affiliate_click' || event === 'partner_click') {
     const provider = sanitizeAffiliateClickLabel(req.body?.provider, '').toLowerCase();
     if (!AFFILIATE_CLICK_PROVIDERS.has(provider)) {
       return res.status(400).json({ error: 'Unknown affiliate provider.' });
     }
     const destination = sanitizeAffiliateClickLabel(req.body?.destination, 'unknown');
     recordAffiliateClick(provider, destination);
+    if (event === 'partner_click') recordFunnelEvent('partner_click');
     return res.json({ ok: true });
   }
   recordFunnelEvent(event as FunnelEventName);
@@ -6282,6 +6300,10 @@ app.get('/api/admin/revenue', apiLimiter, requireAuth, requireAdmin, (_req: Auth
       checkoutsStarted: funnel.counts.checkout_started || 0,
       purchases: funnel.counts.purchase || 0,
       affiliateClicks: funnel.counts.affiliate_click || funnel.affiliateClicks.total || 0,
+      toastShown: funnel.counts.toast_shown || 0,
+      bookingOpened: funnel.counts.booking_opened || 0,
+      widgetLoaded: funnel.counts.widget_loaded || 0,
+      partnerClicks: funnel.counts.partner_click || 0,
     },
     affiliateClicks: {
       total: funnel.affiliateClicks.total || 0,

@@ -1,12 +1,7 @@
 import * as React from 'react';
-import { ExternalLink, Ticket } from 'lucide-react';
-import { trackAffiliateClick } from '../lib/funnelClient';
-import { getClientAffiliateConfig, loadClientAffiliateConfig } from '../lib/affiliateClient';
-import {
-  buildGetYourGuideSearchUrl,
-  buildViatorSearchUrl,
-  cityLabelFromDestination,
-} from '../utils/affiliates';
+import { Ticket } from 'lucide-react';
+import { detectBookableItem } from '../lib/bookableItems';
+import { useOptionalBookingExperience } from '../context/BookingExperienceContext';
 
 interface ActivityBookingLinksProps {
   query: string;
@@ -19,51 +14,32 @@ export const ActivityBookingLinks: React.FC<ActivityBookingLinksProps> = ({
   destination,
   compact = false,
 }) => {
-  const [config, setConfig] = React.useState(getClientAffiliateConfig);
-
-  React.useEffect(() => {
-    let cancelled = false;
-    void loadClientAffiliateConfig().then((next) => {
-      if (!cancelled) setConfig(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const city = cityLabelFromDestination(destination);
-  const search = `${query} ${city}`.trim();
-  const gygHref = buildGetYourGuideSearchUrl(search, config.getYourGuidePartnerId);
-  const viatorHref = buildViatorSearchUrl(search, config.viatorPid);
+  const booking = useOptionalBookingExperience();
+  const item = detectBookableItem({
+    id: `activity-link:${query}`,
+    name: query,
+    timeBlock: 'this stop',
+    detail: query,
+    destination,
+  });
   const linkClass = compact
     ? 'inline-flex items-center gap-1.5 text-xs font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-4'
     : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-sky-50 border border-slate-200 text-xs font-bold text-[var(--whisk-navy)] no-underline';
 
+  if (!item || !booking) return null;
+
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <a
-        href={gygHref}
-        target="_blank"
-        rel="sponsored noopener noreferrer"
-        className={linkClass}
-        onClick={() => trackAffiliateClick('getyourguide', destination)}
+      <button
+        type="button"
+        className={`${linkClass} cursor-pointer bg-transparent border-0 p-0`}
+        onClick={() => booking.openBooking(item)}
       >
         <Ticket className="w-3.5 h-3.5" />
-        GetYourGuide tickets
-        <ExternalLink className="w-3.5 h-3.5" />
-      </a>
-      <a
-        href={viatorHref}
-        target="_blank"
-        rel="sponsored noopener noreferrer"
-        className={linkClass}
-        onClick={() => trackAffiliateClick('viator', destination)}
-      >
-        Viator tours
-        <ExternalLink className="w-3.5 h-3.5" />
-      </a>
+        Book it here
+      </button>
       <span className="text-[11px] text-slate-500 font-medium">
-        Partner links. Confirm hours on the official site.
+        stays on your plan. partner options load in Whisk.
       </span>
     </div>
   );

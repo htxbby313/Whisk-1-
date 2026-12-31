@@ -47,6 +47,7 @@ function resolveConfig(config: TripEssentialsConfig = {}): AffiliateConfig {
   return {
     getYourGuidePartnerId: config.getYourGuidePartnerId || defaults.getYourGuidePartnerId,
     viatorPid: config.viatorPid || defaults.viatorPid,
+    viatorWidgetRef: config.viatorWidgetRef || defaults.viatorWidgetRef,
     airaloAffiliateUrl: config.airaloAffiliateUrl ?? defaults.airaloAffiliateUrl,
     safetyWingAmbassadorId: config.safetyWingAmbassadorId || defaults.safetyWingAmbassadorId,
   };

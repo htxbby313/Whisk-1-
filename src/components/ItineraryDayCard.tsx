@@ -24,6 +24,10 @@ import {
 import { buildGetYourGuideSearchUrl, inferAffiliateProvider } from '../utils/affiliates';
 import { trackAffiliateClick } from '../lib/funnelClient';
 import { getClientAffiliateConfig } from '../lib/affiliateClient';
+import { BookableStop } from './BookableStop';
+import { useBookingTrip } from '../context/BookingExperienceContext';
+import { detectBookableItem } from '../lib/bookableItems';
+import { useOptionalBookingExperience } from '../context/BookingExperienceContext';
 
 export interface ChronologicalBookingItem {
   id: string;
@@ -119,6 +123,13 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
   const [hoveredIdx, setHoveredIdx] = React.useState<number | null>(null);
   const [pinnedIdx, setPinnedIdx] = React.useState<number | null>(null);
   const [bookingIndex, setBookingIndex] = React.useState<number>(0);
+  const bookingExperience = useOptionalBookingExperience();
+  useBookingTrip({
+    tripKey: itineraryId ? `itinerary:${itineraryId}` : `itinerary:${destination}`,
+    destination,
+    checkin: tripStartDate,
+    checkout: tripEndDate,
+  });
 
   const hasRainyFallback = React.useMemo(
     () => (day.activities || []).some((a) => Boolean(a.rainyDayFallback)),
@@ -465,9 +476,24 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
             return (
               <li
                 key={idx}
-                className="py-3.5 flex items-center justify-between gap-3 relative"
+                className="py-3.5 relative"
                 onMouseLeave={() => setHoveredIdx((curr) => (curr === idx ? null : curr))}
               >
+                <BookableStop
+                  as="div"
+                  className="flex items-center justify-between gap-3"
+                  id={`day-${day.dayNumber}-stop-${idx}`}
+                  name={activity.location}
+                  timeBlock={activity.time}
+                  detail={`${activity.description} ${activity.insiderTip || ''}`}
+                  destination={destination}
+                  ticketSlots={activity.ticketSlots}
+                  lat={activity.latitude}
+                  lng={activity.longitude}
+                  address={activity.formattedAddress}
+                  checkin={day.date || tripStartDate}
+                  checkout={tripEndDate}
+                >
                 <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
                   <span className="text-xs font-bold text-slate-400 tabular-nums w-16 sm:w-20 shrink-0 truncate">
                     {activity.time}
@@ -585,6 +611,7 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
                     <ExternalLink className="w-4 h-4" />
                   </a>
                 </div>
+                </BookableStop>
               </li>
             );
           })}
@@ -634,18 +661,30 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
                         Seats
                       </button>
                     )}
-                    <a
-                      href={activeBooking.affiliateUrl}
-                      target="_blank"
-                      rel="sponsored noopener noreferrer"
+                    <button
+                      type="button"
                       onClick={() => {
+                        const item = detectBookableItem({
+                          id: activeBooking.id,
+                          name: activeBooking.title,
+                          timeBlock: activeBooking.timeLabel,
+                          detail: activeBooking.description,
+                          destination,
+                          checkin: day.date || tripStartDate,
+                          checkout: tripEndDate,
+                        });
+                        if (item && bookingExperience) {
+                          bookingExperience.openBooking(item);
+                          return;
+                        }
                         const provider = inferAffiliateProvider(activeBooking.affiliateUrl) || 'stay22';
                         trackAffiliateClick(provider, destination);
+                        window.open(activeBooking.affiliateUrl, 'whisk-partner-checkout', 'popup=yes,width=480,height=760');
                       }}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--whisk-navy)] hover:bg-slate-800 text-white text-xs font-bold transition-colors whitespace-nowrap cursor-pointer"
                     >
-                      {activeBooking.ctaLabel} <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
+                      {activeBooking.ctaLabel}
+                    </button>
                   </>
                 ) : (
                   <button

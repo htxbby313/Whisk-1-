@@ -15,6 +15,7 @@ export const DEFAULT_PRIORITY_PASS_AFFILIATE_URL = 'https://prioritypass.tp.st/u
 export const AFFILIATE_ENV_VARS = [
   'GETYOURGUIDE_PARTNER_ID',
   'VIATOR_PID',
+  'VIATOR_WIDGET_REF',
   'AIRALO_AFFILIATE_URL',
   'SAFETYWING_AMBASSADOR_ID',
 ] as const;
@@ -30,6 +31,7 @@ export type AffiliateProviderId =
 export interface AffiliateConfig {
   getYourGuidePartnerId: string;
   viatorPid: string;
+  viatorWidgetRef: string;
   airaloAffiliateUrl: string;
   safetyWingAmbassadorId: string;
 }
@@ -103,10 +105,18 @@ export function resolveAiraloAffiliateUrl(raw?: string): { href: string; affilia
   return { href: CLEAN_AIRALO_URL, affiliated: false };
 }
 
+const VIATOR_WIDGET_REF_RE = /^W-[A-Za-z0-9-]{8,80}$/;
+
+export function resolveViatorWidgetRef(raw?: string): string {
+  const value = (raw || '').trim();
+  return VIATOR_WIDGET_REF_RE.test(value) ? value : '';
+}
+
 export function readAffiliateConfigFromEnv(): AffiliateConfig {
   return {
     getYourGuidePartnerId: resolveGetYourGuidePartnerId(readEnv('GETYOURGUIDE_PARTNER_ID')),
     viatorPid: resolveViatorPid(readEnv('VIATOR_PID')),
+    viatorWidgetRef: resolveViatorWidgetRef(readEnv('VIATOR_WIDGET_REF')),
     airaloAffiliateUrl: readEnv('AIRALO_AFFILIATE_URL'),
     safetyWingAmbassadorId: resolveSafetyWingAmbassadorId(readEnv('SAFETYWING_AMBASSADOR_ID')),
   };
@@ -116,6 +126,7 @@ export function defaultAffiliateConfig(): AffiliateConfig {
   return {
     getYourGuidePartnerId: DEFAULT_GETYOURGUIDE_PARTNER_ID,
     viatorPid: DEFAULT_VIATOR_PID,
+    viatorWidgetRef: '',
     airaloAffiliateUrl: '',
     safetyWingAmbassadorId: DEFAULT_SAFETYWING_AMBASSADOR_ID,
   };

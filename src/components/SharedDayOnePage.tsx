@@ -7,6 +7,8 @@ import { SavePlanEmailCapture } from './SavePlanEmailCapture';
 import { buildDay1ShareUrl } from '../lib/shareLinks';
 import { TripEssentials } from './TripEssentials';
 import { ActivityBookingLinks } from './ActivityBookingLinks';
+import { BookableStop } from './BookableStop';
+import { useBookingTrip } from '../context/BookingExperienceContext';
 
 interface SharedDayOnePageProps {
   shareId: string;
@@ -32,6 +34,11 @@ export const SharedDayOnePage: React.FC<SharedDayOnePageProps> = ({ shareId, onB
       cancelled = true;
     };
   }, [shareId]);
+
+  useBookingTrip({
+    tripKey: snapshot ? `share:${snapshot.id}` : `share:${shareId}`,
+    destination: snapshot?.destination || '',
+  });
 
   if (error) {
     return (
@@ -77,7 +84,16 @@ export const SharedDayOnePage: React.FC<SharedDayOnePageProps> = ({ shareId, onB
         </p>
         <ol className="space-y-3">
           {snapshot.stops.map((stop, index) => (
-            <li key={`${stop.location}-${index}`} className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <BookableStop
+              key={`${stop.location}-${index}`}
+              as="li"
+              className="rounded-2xl border border-slate-200 bg-slate-50 p-4"
+              id={`share-${snapshot.id}-${index}`}
+              name={stop.location}
+              timeBlock={stop.time || `Stop ${index + 1}`}
+              detail={stop.description}
+              destination={snapshot.destination}
+            >
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 {stop.time || `Stop ${index + 1}`}
               </p>
@@ -86,7 +102,7 @@ export const SharedDayOnePage: React.FC<SharedDayOnePageProps> = ({ shareId, onB
               <div className="mt-3">
                 <ActivityBookingLinks query={stop.location} destination={snapshot.destination} compact />
               </div>
-            </li>
+            </BookableStop>
           ))}
         </ol>
       </article>

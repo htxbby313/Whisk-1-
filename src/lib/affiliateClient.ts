@@ -21,6 +21,7 @@ export async function loadClientAffiliateConfig(): Promise<AffiliateConfig> {
       cachedConfig = {
         getYourGuidePartnerId: payload.getYourGuidePartnerId || defaults.getYourGuidePartnerId,
         viatorPid: payload.viatorPid || defaults.viatorPid,
+        viatorWidgetRef: typeof payload.viatorWidgetRef === 'string' ? payload.viatorWidgetRef : '',
         airaloAffiliateUrl: typeof payload.airaloAffiliateUrl === 'string' ? payload.airaloAffiliateUrl : '',
         safetyWingAmbassadorId: payload.safetyWingAmbassadorId || defaults.safetyWingAmbassadorId,
       };
