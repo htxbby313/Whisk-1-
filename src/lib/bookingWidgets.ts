@@ -10,6 +10,7 @@ import {
   buildGetYourGuideSearchUrl,
   buildSafetyWingUrl,
   buildViatorSearchUrl,
+  resolveAiraloAffiliateUrl,
   resolveGetYourGuidePartnerId,
   resolveSafetyWingAmbassadorId,
   resolveViatorPid,
@@ -92,8 +93,25 @@ export function buildSafetyWingEmbedUrl(ambassadorId = DEFAULT_SAFETYWING_AMBASS
   return tracked.toString();
 }
 
+/**
+ * Resolve AIRALO_AFFILIATE_URL the same way Trip Essentials does:
+ * referral IDs become https://www.airalo.com/?ref=..., HTTPS affiliate
+ * redirects stay intact, and unset/invalid values stay hidden.
+ */
+export function resolveAiraloCheckoutUrl(raw?: string): string {
+  const resolved = resolveAiraloAffiliateUrl(raw);
+  if (!resolved.affiliated) return '';
+  try {
+    const parsed = new URL(resolved.href);
+    if (parsed.protocol !== 'https:') return '';
+    return resolved.href;
+  } catch {
+    return '';
+  }
+}
+
 export function airaloBookingVisible(airaloAffiliateUrl: string): boolean {
-  return Boolean((airaloAffiliateUrl || '').trim());
+  return Boolean(resolveAiraloCheckoutUrl(airaloAffiliateUrl));
 }
 
 export function partnersForKind(kind: BookableKind, config: BookingWidgetConfig): BookingPartnerId[] {
@@ -101,6 +119,14 @@ export function partnersForKind(kind: BookableKind, config: BookingWidgetConfig)
   if (kind === 'insurance') return ['safetywing'];
   if (kind === 'esim') return airaloBookingVisible(config.airaloAffiliateUrl) ? ['airalo'] : [];
   return ['getyourguide', 'viator'];
+}
+
+export function itemHasConfiguredPartner(
+  item: { kind: BookableKind } | null | undefined,
+  config: BookingWidgetConfig
+): boolean {
+  if (!item) return false;
+  return partnersForKind(item.kind, config).length > 0;
 }
 
 export function planPartnerEmbed(
@@ -170,7 +196,7 @@ export function planPartnerEmbed(
     };
   }
 
-  const airaloUrl = (config.airaloAffiliateUrl || '').trim();
+  const airaloUrl = resolveAiraloCheckoutUrl(config.airaloAffiliateUrl);
   return {
     partner: 'airalo',
     mode: airaloUrl ? 'partial' : 'hidden',
@@ -192,6 +218,22 @@ export function sanitizeBookingWidgetConfig(
     safetyWingAmbassadorId: resolveSafetyWingAmbassadorId(raw?.safetyWingAmbassadorId),
     airaloAffiliateUrl: typeof raw?.airaloAffiliateUrl === 'string' ? raw.airaloAffiliateUrl.trim() : '',
   };
+}
+
+export function isSafeCheckoutUrl(
+  raw: string,
+  partner: BookingPartnerId,
+  config: BookingWidgetConfig
+): boolean {
+  if (isSafePartnerHttpsUrl(raw)) return true;
+  if (partner !== 'airalo') return false;
+  const allowed = resolveAiraloCheckoutUrl(config.airaloAffiliateUrl);
+  if (!allowed || raw !== allowed) return false;
+  try {
+    return new URL(raw).protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 export function isSafePartnerHttpsUrl(raw: string): boolean {

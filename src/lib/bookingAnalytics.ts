@@ -6,6 +6,13 @@ export type BookingFunnelEvent =
   | 'widget_loaded'
   | 'partner_click';
 
+/** Server records one affiliate click for partner_click. Send that event only. */
+export const OUTBOUND_CHECKOUT_FUNNEL_EVENT: BookingFunnelEvent = 'partner_click';
+
+export function trackOutboundPartnerCheckout(partner: string, destination: string): void {
+  trackBookingEvent(OUTBOUND_CHECKOUT_FUNNEL_EVENT, { provider: partner, destination });
+}
+
 export function trackBookingEvent(
   event: BookingFunnelEvent,
   extras?: { provider?: string; destination?: string }

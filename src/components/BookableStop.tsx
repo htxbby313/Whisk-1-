@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Ticket } from 'lucide-react';
 import { detectBookableItem, type BookableDetectInput, type BookableItem } from '../lib/bookableItems';
 import { useOptionalBookingExperience } from '../context/BookingExperienceContext';
+import { itemHasConfiguredPartner } from '../lib/bookingWidgets';
 
 interface BookableStopProps extends BookableDetectInput {
   children: React.ReactNode;
@@ -11,7 +12,7 @@ interface BookableStopProps extends BookableDetectInput {
 
 export const BookChip: React.FC<{ item: BookableItem }> = ({ item }) => {
   const booking = useOptionalBookingExperience();
-  if (!booking) return null;
+  if (!booking || !itemHasConfiguredPartner(item, booking.config)) return null;
   return (
     <button
       type="button"
@@ -61,10 +62,11 @@ export const BookableStop: React.FC<BookableStopProps> = ({
       }),
     [id, name, timeBlock, detail, destination, ticketSlots, lat, lng, address, checkin, checkout]
   );
+  const canBook = Boolean(booking && item && itemHasConfiguredPartner(item, booking.config));
   const ref = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {
-    if (!booking || !item) return;
+    if (!booking || !item || !canBook) return;
     const node = ref.current;
     if (!node || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(
@@ -77,10 +79,10 @@ export const BookableStop: React.FC<BookableStopProps> = ({
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [booking, item]);
+  }, [booking, item, canBook]);
 
   const Tag = as;
-  if (!item) {
+  if (!item || !canBook) {
     return <Tag className={className}>{children}</Tag>;
   }
 

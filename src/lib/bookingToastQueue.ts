@@ -89,3 +89,33 @@ export function writeDismissedIds(
     // Ignore quota / private-mode failures.
   }
 }
+
+const STORAGE_PROBE_KEY = 'whisk.booking.storage.probe';
+const memoryDismissals = new Map<string, string>();
+
+export const memoryBookingStorage: Pick<Storage, 'getItem' | 'setItem'> = {
+  getItem: (key: string) => memoryDismissals.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    memoryDismissals.set(key, value);
+  },
+};
+
+/**
+ * Reading `window.localStorage` can throw a SecurityError before getItem runs.
+ * Fall back to in-memory storage so the app never crashes from blocked storage.
+ */
+export function getSafeBookingStorage(
+  source: { localStorage?: Pick<Storage, 'getItem' | 'setItem'> } | null | undefined = typeof window ===
+  'undefined'
+    ? null
+    : window
+): Pick<Storage, 'getItem' | 'setItem'> {
+  try {
+    const storage = source?.localStorage;
+    if (!storage) return memoryBookingStorage;
+    storage.getItem(STORAGE_PROBE_KEY);
+    return storage;
+  } catch {
+    return memoryBookingStorage;
+  }
+}

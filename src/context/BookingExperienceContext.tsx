@@ -6,15 +6,24 @@ import {
   clearActiveToast,
   dismissToastItem,
   emptyToastQueue,
+  getSafeBookingStorage,
   offerToast,
   replaceToast,
   readDismissedIds,
   writeDismissedIds,
   type ToastQueueState,
 } from '../lib/bookingToastQueue';
+import {
+  emptyBookingTripHolders,
+  flushBookingTripHolders,
+  registerBookingTripHolder,
+  releaseBookingTripHolder,
+  type BookingTripHolderState,
+} from '../lib/bookingTripHolders';
 import { getClientAffiliateConfig, loadClientAffiliateConfig } from '../lib/affiliateClient';
 import {
   defaultBookingWidgetConfig,
+  itemHasConfiguredPartner,
   sanitizeBookingWidgetConfig,
   type BookingWidgetConfig,
 } from '../lib/bookingWidgets';
@@ -29,6 +38,8 @@ export interface BookingTripContext {
 interface BookingExperienceValue {
   trip: BookingTripContext;
   setTrip: (trip: BookingTripContext) => void;
+  registerTrip: (trip: BookingTripContext) => void;
+  releaseTrip: () => void;
   config: BookingWidgetConfig;
   toastItem: BookableItem | null;
   sheetItem: BookableItem | null;
@@ -55,6 +66,10 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
   const [sheetItem, setSheetItem] = React.useState<BookableItem | null>(null);
   const [liveMessage, setLiveMessage] = React.useState('');
   const shownToastIds = React.useRef(new Set<string>());
+  const tripHolders = React.useRef<BookingTripHolderState>(emptyBookingTripHolders());
+  const releaseTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const configRef = React.useRef(config);
+  configRef.current = config;
 
   React.useEffect(() => {
     let cancelled = false;
@@ -80,9 +95,48 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
     });
   }, []);
 
+  const clearBookingSurface = React.useCallback(() => {
+    setQueue((prev) => ({ activeId: null, dismissedIds: prev.dismissedIds }));
+    setSheetItem(null);
+    setLiveMessage('');
+    setItemsById({});
+    shownToastIds.current = new Set();
+    setTripState(DEFAULT_TRIP);
+  }, []);
+
+  const registerTrip = React.useCallback(
+    (next: BookingTripContext) => {
+      if (releaseTimer.current) {
+        clearTimeout(releaseTimer.current);
+        releaseTimer.current = null;
+      }
+      tripHolders.current = registerBookingTripHolder(tripHolders.current);
+      setTrip(next);
+    },
+    [setTrip]
+  );
+
+  const releaseTrip = React.useCallback(() => {
+    tripHolders.current = releaseBookingTripHolder(tripHolders.current);
+    if (tripHolders.current.holders > 0) return;
+    if (releaseTimer.current) clearTimeout(releaseTimer.current);
+    releaseTimer.current = setTimeout(() => {
+      releaseTimer.current = null;
+      const flushed = flushBookingTripHolders(tripHolders.current);
+      tripHolders.current = flushed.state;
+      if (flushed.shouldClear) clearBookingSurface();
+    }, 0);
+  }, [clearBookingSurface]);
+
+  React.useEffect(() => {
+    return () => {
+      if (releaseTimer.current) clearTimeout(releaseTimer.current);
+    };
+  }, []);
+
   React.useEffect(() => {
     const dismissedIds =
-      typeof window === 'undefined' ? [] : readDismissedIds(trip.tripKey, window.localStorage);
+      typeof window === 'undefined' ? [] : readDismissedIds(trip.tripKey, getSafeBookingStorage());
     setQueue({ activeId: null, dismissedIds });
     setSheetItem(null);
     shownToastIds.current = new Set();
@@ -94,6 +148,7 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
 
   const registerVisible = React.useCallback(
     (item: BookableItem) => {
+      if (!itemHasConfiguredPartner(item, configRef.current)) return;
       rememberItem(item);
       setQueue((prev) => offerToast(prev, item.id, { sheetOpen: Boolean(sheetItem) }));
     },
@@ -102,6 +157,7 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
 
   const tapBlock = React.useCallback(
     (item: BookableItem) => {
+      if (!itemHasConfiguredPartner(item, configRef.current)) return;
       rememberItem(item);
       setQueue((prev) => replaceToast(prev, item.id, { sheetOpen: Boolean(sheetItem) }));
     },
@@ -110,6 +166,7 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
 
   const openBooking = React.useCallback(
     (item: BookableItem) => {
+      if (!itemHasConfiguredPartner(item, configRef.current)) return;
       rememberItem(item);
       setSheetItem(item);
       setQueue((prev) => clearActiveToast(prev));
@@ -123,7 +180,7 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
       if (!prev.activeId) return prev;
       const next = dismissToastItem(prev, prev.activeId);
       if (typeof window !== 'undefined') {
-        writeDismissedIds(trip.tripKey, next.dismissedIds, window.localStorage);
+        writeDismissedIds(trip.tripKey, next.dismissedIds, getSafeBookingStorage());
       }
       return next;
     });
@@ -149,6 +206,8 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
     () => ({
       trip,
       setTrip,
+      registerTrip,
+      releaseTrip,
       config: config || defaultBookingWidgetConfig(),
       toastItem: sheetItem ? null : toastItem,
       sheetItem,
@@ -163,6 +222,8 @@ export const BookingExperienceProvider: React.FC<{ children: React.ReactNode }> 
     [
       trip,
       setTrip,
+      registerTrip,
+      releaseTrip,
       config,
       sheetItem,
       toastItem,
@@ -192,7 +253,12 @@ export function useOptionalBookingExperience(): BookingExperienceValue | null {
 
 export function useBookingTrip(trip: BookingTripContext): void {
   const ctx = useOptionalBookingExperience();
+  const registerTrip = ctx?.registerTrip;
+  const releaseTrip = ctx?.releaseTrip;
   React.useEffect(() => {
-    ctx?.setTrip(trip);
-  }, [ctx, trip.tripKey, trip.destination, trip.checkin, trip.checkout]);
+    registerTrip?.(trip);
+    return () => {
+      releaseTrip?.();
+    };
+  }, [registerTrip, releaseTrip, trip.tripKey, trip.destination, trip.checkin, trip.checkout]);
 }

@@ -2,10 +2,9 @@ import * as React from 'react';
 import { X } from 'lucide-react';
 import { NativeDialog } from './NativeDialog';
 import { useBookingExperience } from '../context/BookingExperienceContext';
-import { trackAffiliateClick } from '../lib/funnelClient';
-import { trackBookingEvent } from '../lib/bookingAnalytics';
+import { trackBookingEvent, trackOutboundPartnerCheckout } from '../lib/bookingAnalytics';
 import {
-  isSafePartnerHttpsUrl,
+  isSafeCheckoutUrl,
   partnersForKind,
   planPartnerEmbed,
   type BookingPartnerId,
@@ -75,9 +74,8 @@ export const BookingExperienceHost: React.FC = () => {
   }, [toastItem]);
 
   const openCheckoutOverlay = () => {
-    if (!plan || !isSafePartnerHttpsUrl(plan.checkoutUrl)) return;
-    trackBookingEvent('partner_click', { provider: plan.partner, destination: trip.destination });
-    trackAffiliateClick(plan.partner, trip.destination || 'unknown');
+    if (!plan || !isSafeCheckoutUrl(plan.checkoutUrl, plan.partner, config)) return;
+    trackOutboundPartnerCheckout(plan.partner, trip.destination || 'unknown');
     setCheckoutOpen(true);
     const popup = window.open(
       plan.checkoutUrl,
@@ -225,7 +223,7 @@ export const BookingExperienceHost: React.FC = () => {
             )}
 
             <div className="whisk-booking-sheet-footer">
-              {plan && plan.mode !== 'full' && plan.checkoutUrl && (
+              {plan && plan.mode !== 'full' && plan.checkoutUrl && isSafeCheckoutUrl(plan.checkoutUrl, plan.partner, config) && (
                 <button
                   type="button"
                   className="whisk-booking-primary whisk-booking-checkout-cta"
@@ -258,7 +256,7 @@ export const BookingExperienceHost: React.FC = () => {
           <p className="whisk-booking-reason">
             finish on the partner site, then close that window to land back on your plan.
           </p>
-          {plan?.partner === 'safetywing' && plan.checkoutUrl && isSafePartnerHttpsUrl(plan.checkoutUrl) && (
+          {plan?.partner === 'safetywing' && plan.checkoutUrl && isSafeCheckoutUrl(plan.checkoutUrl, plan.partner, config) && (
             <iframe
               src={plan.checkoutUrl}
               title="SafetyWing checkout"
