@@ -217,7 +217,7 @@ export const ChatBot: React.FC = () => {
 
   return (
     <div
-      className={`fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-[200] ${
+      className={`whisk-chat-launcher fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-[200] ${
         typeof window !== 'undefined' && (window.location.pathname === '/' || window.location.pathname === '')
           ? 'hidden sm:block'
           : ''

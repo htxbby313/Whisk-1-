@@ -508,6 +508,44 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
               </div>
             </div>
           </section>
+
+          <section aria-labelledby="sample-next-step-heading" className="rounded-3xl bg-[var(--whisk-navy)] text-white p-6 sm:p-8 space-y-4">
+            <SectionTitle id="sample-next-step-heading" tone="orange">
+              plan your own trip
+            </SectionTitle>
+            <p className="text-sm sm:text-base text-white/90 font-medium leading-relaxed">
+              This sample is a fixed day in {sample.cityShort}. Type a destination to start a private itinerary around your dates.
+            </p>
+            <form
+              className="flex flex-col sm:flex-row gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const input = form.elements.namedItem('sample-destination') as HTMLInputElement | null;
+                const next = (input?.value || '').trim() || sample.destination;
+                if (isAuthenticated) onStartPersonalizedPlanner(next);
+                else onCreateFreeAccount(next);
+              }}
+            >
+              <label htmlFor="sample-destination" className="sr-only">
+                Where to?
+              </label>
+              <input
+                id="sample-destination"
+                name="sample-destination"
+                type="text"
+                defaultValue={targetDestination}
+                placeholder="Where to?"
+                className="flex-1 min-h-12 rounded-2xl bg-white px-4 text-[var(--whisk-navy)] font-semibold placeholder:text-slate-400"
+              />
+              <button
+                type="submit"
+                className="vibrant-gradient text-white px-5 py-3 rounded-2xl text-sm font-bold cursor-pointer"
+              >
+                Go
+              </button>
+            </form>
+          </section>
         </div>
       </article>
     </main>

@@ -124,7 +124,17 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;700&family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Caveat:wght@500;600&family=Nanum+Pen+Script&display=swap" rel="stylesheet">
+    <link rel="preload" href="/fonts/nanum-pen-script.woff2" as="font" type="font/woff2" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;700&family=Outfit:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Caveat:wght@500;600&display=swap" rel="stylesheet">
+    <style>
+      @font-face {
+        font-family: 'Nanum Pen Script';
+        src: url('/fonts/nanum-pen-script.woff2') format('woff2');
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+      }
+    </style>
     <style>
         :root {
             /* Brand – Vibrant Colors from Around the World */
@@ -275,8 +285,9 @@
             border-radius: 10px;
             border: 3px solid var(--whisk-sky);
         }
-        .font-handwritten {
-            font-family: 'Nanum Pen Script', 'Caveat', cursive;
+        .font-handwritten,
+        .polaroid-caption {
+            font-family: 'Nanum Pen Script', cursive;
         }
     </style>
     <script>
