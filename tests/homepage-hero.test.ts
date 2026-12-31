@@ -47,6 +47,8 @@ test('homepage hero keeps polaroids and simplifies title plus destination input'
   assert.equal(fs.existsSync(path.join(ROOT, 'public/fonts/nanum-pen-script.woff2')), true);
   assert.match(app, /polaroid-caption/);
   assert.match(app, /whisk-article-carousel/);
+  assert.match(app, /whisk-section-title--band/);
+  assert.match(css, /\.whisk-section-title--band\s*\{[^}]*width:\s*100%/);
   assert.match(css, /\.text-center > \.whisk-section-title/);
   assert.doesNotMatch(css, /\.text-center \.whisk-section-title/);
   assert.match(css, /\.md\\:text-left > \.whisk-section-title/);
