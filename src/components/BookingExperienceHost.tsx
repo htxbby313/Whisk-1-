@@ -298,20 +298,19 @@ export const BookingExperienceHost: React.FC = () => {
           >
             booking
           </button>
-          {drawerOpen && (
-            <div className="whisk-booking-mobile-sheet" role="dialog" aria-modal="true" aria-labelledby="whisk-booking-sheet-title">
-              <button
-                type="button"
-                className="whisk-booking-mobile-backdrop"
-                aria-label="Close booking sheet"
-                onClick={() => {
-                  closeSheet();
-                  setDrawerOpen(false);
-                }}
-              />
-              <div className="whisk-booking-sheet">{drawerBody}</div>
-            </div>
-          )}
+          <NativeDialog
+            isOpen={drawerOpen}
+            onClose={() => {
+              closeSheet();
+              setDrawerOpen(false);
+            }}
+            closedBy="any"
+            ariaLabelledBy="whisk-booking-sheet-title"
+            className="whisk-booking-sheet"
+            backdropColor="rgba(14, 48, 126, 0.45)"
+          >
+            {drawerBody}
+          </NativeDialog>
         </>
       )}
 

@@ -191,6 +191,14 @@ dialog::backdrop {
   transform: none;
 }
 
+@media print {
+  .whisk-scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .whisk-scroll-reveal {
     opacity: 1;
