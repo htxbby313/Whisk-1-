@@ -4672,6 +4672,7 @@ export default function App() {
     clearAuthError,
   } = useAuth();
   const bookingExperience = useOptionalBookingExperience();
+  const setBookingEnabled = bookingExperience?.setBookingEnabled;
 
   const [currentPath, setCurrentPath] = React.useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
@@ -4844,9 +4845,9 @@ export default function App() {
         !isShareRoute &&
         !viewingData
     );
-    bookingExperience?.setBookingEnabled(enabled);
-    return () => bookingExperience?.setBookingEnabled(false);
-  }, [bookingExperience, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData]);
+    setBookingEnabled?.(enabled);
+    return () => setBookingEnabled?.(false);
+  }, [setBookingEnabled, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData]);
   const shareId = shareMatch?.[1] || '';
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
   const isDestinationsRoute = /^\/destinations\/?$/i.test(currentPath);
