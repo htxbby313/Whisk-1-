@@ -42,6 +42,9 @@ test('homepage hero keeps polaroids and simplifies title plus destination input'
   assert.match(css, /min-height:\s*3\.24em/);
   assert.match(css, /prefers-reduced-motion: no-preference/);
   assert.match(css, /Nanum Pen Script/);
+  assert.match(css, /nanum-pen-script\.woff2/);
+  assert.match(css, /font-display:\s*swap/);
+  assert.equal(fs.existsSync(path.join(ROOT, 'public/fonts/nanum-pen-script.woff2')), true);
   assert.match(app, /polaroid-caption/);
   assert.match(app, /whisk-article-carousel/);
   assert.match(app, /See All/);
