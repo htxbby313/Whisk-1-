@@ -26,7 +26,7 @@ export const ActivityBookingLinks: React.FC<ActivityBookingLinksProps> = ({
     ? 'inline-flex items-center gap-1.5 text-xs font-bold text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-4'
     : 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-sky-50 border border-slate-200 text-xs font-bold text-[var(--whisk-navy)] no-underline';
 
-  if (!item || !booking) return null;
+  if (!item || !booking || !booking.bookingEnabled) return null;
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

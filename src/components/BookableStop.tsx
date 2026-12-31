@@ -12,7 +12,7 @@ interface BookableStopProps extends BookableDetectInput {
 
 export const BookChip: React.FC<{ item: BookableItem }> = ({ item }) => {
   const booking = useOptionalBookingExperience();
-  if (!booking || !itemHasConfiguredPartner(item, booking.config)) return null;
+  if (!booking || !booking.bookingEnabled || !itemHasConfiguredPartner(item, booking.config)) return null;
   return (
     <button
       type="button"
@@ -62,7 +62,9 @@ export const BookableStop: React.FC<BookableStopProps> = ({
       }),
     [id, name, timeBlock, detail, destination, ticketSlots, lat, lng, address, checkin, checkout]
   );
-  const canBook = Boolean(booking && item && itemHasConfiguredPartner(item, booking.config));
+  const canBook = Boolean(
+    booking && booking.bookingEnabled && item && itemHasConfiguredPartner(item, booking.config)
+  );
   const ref = React.useRef<HTMLElement | null>(null);
 
   React.useEffect(() => {

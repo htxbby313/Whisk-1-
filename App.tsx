@@ -100,7 +100,11 @@ import { buildGuideShareUrl, buildTripShareUrl, createDay1ShareUrl } from './src
 import { resolveDestinationOgImageUrl } from './src/lib/ogImages';
 import { HomepageTripIntake } from './src/components/HomepageTripIntake';
 import { HeroRotatingHeadline } from './src/components/HeroRotatingHeadline';
-import { HomepageDayOnePreview } from './src/components/HomepageDayOnePreview';
+import { HomepageSampleCard } from './src/components/HomepageSampleCard';
+import { SectionTitle } from './src/components/SectionTitle';
+import { ScrollReveal } from './src/components/ScrollReveal';
+import { polaroidCaptionStyle } from './src/lib/polaroidCaption';
+import { useOptionalBookingExperience } from './src/context/BookingExperienceContext';
 import { MobileNavDrawer } from './src/components/MobileNavDrawer';
 const PricingPage = React.lazy(() =>
   import('./src/components/PricingPage').then((module) => ({ default: module.PricingPage }))
@@ -111,13 +115,7 @@ import {
   readPlannerDraft,
   writePlannerDraft,
 } from './src/lib/plannerDraft';
-import { trackAffiliateClick, trackFunnelEvent } from './src/lib/funnelClient';
-import { getClientAffiliateConfig, loadClientAffiliateConfig } from './src/lib/affiliateClient';
-import {
-  buildGetYourGuideSearchUrl,
-  resolveAiraloAffiliateUrl,
-  buildSafetyWingUrl,
-} from './src/utils/affiliates';
+import { trackFunnelEvent } from './src/lib/funnelClient';
 import {
   cleanGuideSummaryText,
   getVerificationDisplay,
@@ -127,17 +125,10 @@ import { PlacesExplorer } from './src/components/PlacesExplorer';
 import { WeatherForecast } from './src/components/WeatherForecast';
 import { ItineraryMap } from './src/components/ItineraryMap';
 import { ItineraryDayCard } from './src/components/ItineraryDayCard';
-import { Stay22HotelMap } from './src/components/Stay22HotelMap';
-import { TripEssentials } from './src/components/TripEssentials';
 import { RelatedGuides } from './src/components/RelatedGuides';
 import { DestinationsHubPage } from './src/components/DestinationsHubPage';
 import { WorldwidePlannerBar } from './src/components/WorldwidePlannerBar';
-import {
-  buildStay22AllezUrl,
-  getStay22CtaLabel,
-  isValidStay22Coords,
-  sanitizeStay22Campaign,
-} from './src/utils/stay22';
+import { isValidStay22Coords } from './src/utils/stay22';
 import {
   buildGuidePath,
   parseGuideSlugFromHref,
@@ -1123,6 +1114,7 @@ const PolaroidPrint: React.FC<{
 
   const destinationLink = getHomepageDestinationLink(card.name);
   const href = destinationLink?.href || '/destinations';
+  const captionInk = polaroidCaptionStyle(`${card.uid}-${card.name}`);
 
   return (
     <a
@@ -1155,7 +1147,13 @@ const PolaroidPrint: React.FC<{
           />
           <div className="absolute inset-0 ring-1 ring-inset ring-black/10 pointer-events-none" />
         </div>
-        <div className="text-center font-handwritten text-sm sm:text-lg lg:text-xl xl:text-2xl text-slate-800 mt-1.5 sm:mt-2.5 leading-none truncate px-1">
+        <div
+          className="polaroid-caption text-sm sm:text-lg lg:text-xl xl:text-2xl"
+          style={{
+            color: captionInk.color,
+            transform: `rotate(${captionInk.rotate}deg)`,
+          }}
+        >
           {card.name.split(',')[0]} · {card.region.split('·')[0].trim()}
         </div>
       </div>
@@ -1741,118 +1739,119 @@ const GUIDE_ROTATION_INTERVAL_MS = 5500;
 const BlogFeed = ({
   posts,
   totalCount,
-  startIndex,
-  onPrev,
-  onNext,
   onView,
   onOpenBlogPage,
-  hasMultiple,
   title = "The Whisk Journal",
 }: {
   posts: BlogPost[];
   totalCount: number;
-  startIndex: number;
-  onPrev: () => void;
-  onNext: () => void;
   onView: (post: BlogPost) => void;
   onOpenBlogPage: () => void;
-  hasMultiple: boolean;
   title?: string;
 }) => {
-  const [isPaused, setIsPaused] = React.useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = React.useState(false);
+  const trackRef = React.useRef<HTMLDivElement | null>(null);
+  const [canPrev, setCanPrev] = React.useState(false);
+  const [canNext, setCanNext] = React.useState(posts.length > 1);
 
-  React.useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setPrefersReducedMotion(mq.matches);
-    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
+  const syncArrows = React.useCallback(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    setCanPrev(track.scrollLeft > 8);
+    setCanNext(track.scrollLeft + track.clientWidth < track.scrollWidth - 8);
   }, []);
 
   React.useEffect(() => {
-    if (isPaused || !hasMultiple || prefersReducedMotion) return;
-    const timer = window.setInterval(() => {
-      onNext();
-    }, GUIDE_ROTATION_INTERVAL_MS);
-    return () => window.clearInterval(timer);
-  }, [isPaused, hasMultiple, prefersReducedMotion, onNext]);
+    syncArrows();
+    const track = trackRef.current;
+    if (!track) return;
+    track.addEventListener('scroll', syncArrows, { passive: true });
+    window.addEventListener('resize', syncArrows);
+    return () => {
+      track.removeEventListener('scroll', syncArrows);
+      window.removeEventListener('resize', syncArrows);
+    };
+  }, [posts.length, syncArrows]);
 
-  // Strictly display at most 3 guides on the homepage
-  const threeGuides = posts.slice(0, 3);
-  const endNum = Math.min(startIndex + threeGuides.length, totalCount);
-  const startNum = totalCount > 0 ? startIndex + 1 : 0;
+  const scrollByCard = (direction: -1 | 1) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const card = track.querySelector<HTMLElement>('[data-carousel-card]');
+    const amount = (card?.offsetWidth || 320) + 20;
+    track.scrollBy({ left: direction * amount, behavior: 'smooth' });
+  };
 
   return (
-    <section
-      className="relative z-10 py-10 sm:py-14 md:py-16 transition-all duration-700"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-      onFocusCapture={() => setIsPaused(true)}
-      onBlurCapture={() => setIsPaused(false)}
-    >
+    <section className="relative z-10 py-10 sm:py-14 md:py-16 transition-all duration-700">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
         <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-9 shadow-lg border border-slate-200/80 flex flex-col md:flex-row justify-between items-center md:items-end mb-7 sm:mb-10 gap-4 sm:gap-6">
-          <div className="text-center md:text-left">
-            <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em] mb-2">
+          <div className="text-center md:text-left space-y-2">
+            <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em]">
               <BookOpen className="w-4 h-4" /> {title}
             </div>
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black mb-2 tracking-tighter text-[var(--whisk-navy)] text-balance">
-              Stories &amp; Local Guides
-            </h2>
+            <SectionTitle tone="magenta">Stories &amp; Local Guides</SectionTitle>
             <p className="text-slate-600 text-sm sm:text-base font-medium max-w-2xl">
               Field notes and favorite corners written by Whisk and fellow travelers.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center md:justify-end gap-2.5 sm:gap-3">
-            {hasMultiple && (
-              <div className="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200/80 rounded-2xl p-1">
-                <button
-                  type="button"
-                  onClick={onPrev}
-                  aria-label="Previous field guides"
-                  className="w-9 h-9 rounded-xl bg-white hover:bg-slate-100 text-[var(--whisk-navy)] border border-slate-200/70 flex items-center justify-center transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <span className="px-2.5 text-xs font-bold text-slate-600 tabular-nums whitespace-nowrap">
-                  {startNum}–{endNum} of {totalCount}
-                </span>
-                <button
-                  type="button"
-                  onClick={onNext}
-                  aria-label="Next field guides"
-                  className="inline-flex items-center gap-1 px-3 h-9 rounded-xl bg-white hover:bg-slate-100 text-[var(--whisk-navy)] border border-slate-200/70 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-            <a
-              href="/blog"
-              onClick={(e) => {
-                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                  e.preventDefault();
-                  onOpenBlogPage();
-                }
-              }}
-              className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0 no-underline"
-              id="btn-toggle-articles"
-            >
-              <span>See All ({totalCount})</span>
-              <ChevronRight className="w-4 h-4" />
-            </a>
-          </div>
+          <a
+            href="/blog"
+            onClick={(e) => {
+              if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                e.preventDefault();
+                onOpenBlogPage();
+              }
+            }}
+            className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0 no-underline"
+            id="btn-toggle-articles"
+          >
+            <span>See All ({totalCount})</span>
+            <ChevronRight className="w-4 h-4" />
+          </a>
         </div>
         <div
-          key={`page-${startIndex}`}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 animate-in fade-in duration-500"
+          className="whisk-article-carousel"
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              scrollByCard(-1);
+            }
+            if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              scrollByCard(1);
+            }
+          }}
         >
-          {threeGuides.map((post: BlogPost) => (
-            <BlogFeedCard key={post.id} post={post} onView={onView} />
-          ))}
+          <button
+            type="button"
+            className="whisk-article-carousel-arrow whisk-article-carousel-arrow--prev"
+            aria-label="Previous articles"
+            disabled={!canPrev}
+            onClick={() => scrollByCard(-1)}
+          >
+            <ChevronLeft className="w-7 h-7" />
+          </button>
+          <div
+            ref={trackRef}
+            className="whisk-article-carousel-track"
+            tabIndex={0}
+            role="region"
+            aria-label="Article carousel"
+          >
+            {posts.map((post: BlogPost) => (
+              <div key={post.id} data-carousel-card>
+                <BlogFeedCard post={post} onView={onView} />
+              </div>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="whisk-article-carousel-arrow whisk-article-carousel-arrow--next"
+            aria-label="Next articles"
+            disabled={!canNext}
+            onClick={() => scrollByCard(1)}
+          >
+            <ChevronRight className="w-7 h-7" />
+          </button>
         </div>
       </div>
     </section>
@@ -2084,81 +2083,6 @@ const ActionSidebar = ({
   onOpenFlightSearch?: (origin?: string) => void;
 }) => {
   const cityLabel = destination.split(',')[0]?.trim() || destination;
-  const cityCampaign = sanitizeStay22Campaign(cityLabel);
-
-  const diningRecommendation = recommendations.find((r) => r.type === 'restaurant');
-  const diningSearchUrl = diningRecommendation
-    ? diningRecommendation.affiliateUrl ||
-      buildStay22AllezUrl({
-        category: 'activity',
-        lat: diningRecommendation.latitude ?? primaryCoords?.latitude,
-        lng: diningRecommendation.longitude ?? primaryCoords?.longitude,
-        address: destination,
-        search: diningRecommendation.name,
-        checkin: startDate,
-        checkout: endDate,
-        campaign: ['whisk', 'trip_sidebar_dining', cityCampaign],
-      })
-    : buildStay22AllezUrl({
-        category: 'activity',
-        lat: primaryCoords?.latitude,
-        lng: primaryCoords?.longitude,
-        address: destination,
-        search: 'food tour dining',
-        checkin: startDate,
-        checkout: endDate,
-        campaign: ['whisk', 'trip_sidebar_dining', cityCampaign],
-      });
-
-  const hotelRecommendation = recommendations.find((r) => r.type === 'hotel');
-  const experienceRecommendation = recommendations.find((r) => r.type === 'tour');
-
-  const staysNearbyUrl = buildStay22AllezUrl({
-    category: 'accommodation',
-    lat: hotelRecommendation?.latitude ?? primaryCoords?.latitude,
-    lng: hotelRecommendation?.longitude ?? primaryCoords?.longitude,
-    address: destination,
-    hotelname: hotelRecommendation?.name,
-    checkin: startDate,
-    checkout: endDate,
-    campaign: ['whisk', 'trip_sidebar_hotels', cityCampaign],
-  });
-
-  const rentalCarsUrl = buildStay22AllezUrl({
-    category: 'car',
-    address: destination,
-    checkin: startDate,
-    checkout: endDate,
-    campaign: ['whisk', 'trip_sidebar_cars', cityCampaign],
-  });
-
-  const [affiliateConfig, setAffiliateConfig] = React.useState(getClientAffiliateConfig);
-  React.useEffect(() => {
-    let cancelled = false;
-    void loadClientAffiliateConfig().then((next) => {
-      if (!cancelled) setAffiliateConfig(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const activitiesUrl = buildGetYourGuideSearchUrl(
-    experienceRecommendation?.name
-      ? `${experienceRecommendation.name} ${cityLabel}`
-      : `${cityLabel} tours`,
-    affiliateConfig.getYourGuidePartnerId
-  );
-  const airaloLink = resolveAiraloAffiliateUrl(affiliateConfig.airaloAffiliateUrl);
-  const insuranceUrl = buildSafetyWingUrl(affiliateConfig.safetyWingAmbassadorId);
-
-  const packageBundleUrl = buildStay22AllezUrl({
-    category: 'package',
-    address: destination,
-    fromiata: departureAirport,
-    checkin: startDate,
-    checkout: endDate,
-    campaign: ['whisk', 'trip_sidebar_packages', cityCampaign],
-  });
 
   return (
     <aside className="sticky top-24 space-y-5">
@@ -2228,123 +2152,9 @@ const ActionSidebar = ({
             <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           </a>
           <div className="px-5 py-2.5 bg-slate-50/80 text-[11px] text-slate-500 font-medium leading-relaxed">
-            Some links below are partner links. If you book through them, Whisk may earn a commission at no extra cost to you.
+            Open the booking drawer beside your plan for hotels, tours, insurance, and other partner options.
           </div>
-          <a
-            href={staysNearbyUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors"
-          >
-            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)] min-w-0">
-              <Hotel className="w-4 h-4 text-[var(--whisk-terracotta)] shrink-0" />
-              <span className="truncate">Hotels</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--whisk-terracotta)] whitespace-nowrap shrink-0">
-              {getStay22CtaLabel('hotel')}
-              <ExternalLink className="w-3 h-3 opacity-80" />
-            </span>
-          </a>
-          <a
-            href={diningSearchUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors"
-          >
-            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)] min-w-0">
-              <Utensils className="w-4 h-4 text-amber-600 shrink-0" />
-              <span className="truncate">Dining</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--whisk-navy)] whitespace-nowrap shrink-0">
-              {getStay22CtaLabel('restaurant')}
-              <ExternalLink className="w-3 h-3 text-slate-400" />
-            </span>
-          </a>
-          <a
-            href={activitiesUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            onClick={() => trackAffiliateClick('getyourguide', destination)}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors"
-          >
-            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)] min-w-0">
-              <Ticket className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="truncate">Experiences</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--whisk-navy)] whitespace-nowrap shrink-0">
-              {getStay22CtaLabel('experience')}
-              <ExternalLink className="w-3 h-3 text-slate-400" />
-            </span>
-          </a>
-          <a
-            href={rentalCarsUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors"
-          >
-            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)] min-w-0">
-              <Compass className="w-4 h-4 text-[var(--whisk-orange)] shrink-0" />
-              <span className="truncate">Rental Cars</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--whisk-navy)] whitespace-nowrap shrink-0">
-              {getStay22CtaLabel('car')}
-              <ExternalLink className="w-3 h-3 text-slate-400" />
-            </span>
-          </a>
-          <a
-            href={packageBundleUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-2 hover:bg-slate-50 transition-colors"
-          >
-            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)] min-w-0">
-              <Briefcase className="w-4 h-4 text-indigo-600 shrink-0" />
-              <span className="truncate">Flight + Hotel</span>
-            </span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--whisk-navy)] whitespace-nowrap shrink-0">
-              {getStay22CtaLabel('package')}
-              <ExternalLink className="w-3 h-3 text-slate-400" />
-            </span>
-          </a>
-          <a
-            href={airaloLink.href}
-            target="_blank"
-            rel={airaloLink.affiliated ? 'sponsored noopener noreferrer' : 'noopener noreferrer'}
-            onClick={() => trackAffiliateClick('airalo', destination)}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
-          >
-            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
-              <Wifi className="w-4 h-4 text-[var(--whisk-azure)] shrink-0" />
-              eSIM Mobile Data
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          </a>
-          <a
-            href={insuranceUrl}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            onClick={() => trackAffiliateClick('safetywing', destination)}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
-          >
-            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
-              <Shield className="w-4 h-4 text-emerald-600 shrink-0" />
-              Travel medical insurance
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          </a>
-          <a
-            href="https://prioritypass.tp.st/u5mG3P8m"
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            onClick={() => trackAffiliateClick('prioritypass', destination)}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50 transition-colors"
-          >
-            <span className="inline-flex items-center gap-2.5 font-bold text-[var(--whisk-navy)]">
-              <Crown className="w-4 h-4 text-amber-600 shrink-0" />
-              Airport Lounges
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          </a>
+         
         </div>
       </div>
     </aside>
@@ -2996,9 +2806,9 @@ const BlogPostDisplay = ({
 
             {post.photoCredits && post.photoCredits.length > 0 && (
               <section aria-labelledby="guide-photo-credits" className="space-y-3">
-                <h2 id="guide-photo-credits" className="text-lg font-black text-[var(--whisk-navy)]">
+                <SectionTitle id="guide-photo-credits" tone="purple">
                   Photos of {destinationCity}
-                </h2>
+                </SectionTitle>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {post.photoCredits.map((photo, index) => (
                     <figure key={photo.url} className="overflow-hidden rounded-2xl bg-slate-100">
@@ -3059,9 +2869,7 @@ const BlogPostDisplay = ({
                   <React.Fragment key={idx}>
                     <section className="space-y-4">
                       {chapter.heading && (
-                        <h2 className="text-xl sm:text-2xl font-black text-[var(--whisk-navy)] tracking-tight leading-snug">
-                          {chapter.heading}
-                        </h2>
+                        <SectionTitle tone={idx % 2 === 0 ? 'royal' : 'teal'}>{chapter.heading}</SectionTitle>
                       )}
 
                       {chapter.paragraphs.length > 0 && (
@@ -3216,9 +3024,7 @@ const BlogPostDisplay = ({
                   <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--whisk-terracotta)] mb-1">
                     Travel Differently
                   </div>
-                  <h2 className="text-xl font-black text-[var(--whisk-navy)] tracking-tight">
-                    Another Way to Experience {destinationCity}
-                  </h2>
+                  <SectionTitle tone="coral">Another Way to Experience {destinationCity}</SectionTitle>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {post.alternateTravelerOptions.slice(0, 2).map((opt, idx) => (
@@ -3265,28 +3071,6 @@ const BlogPostDisplay = ({
                 }
                 window.location.assign(`/guides/${encodeURIComponent(slug)}`);
               }}
-            />
-
-            {/* Widescale Stay22 Interactive Hotel Map for every Field Guide */}
-            <Stay22HotelMap
-              title={`Where to Stay in ${destinationCity}`}
-              subtitle={`Explore hotels near ${post.neighborhoods?.slice(0, 2).join(' & ') || post.destination}`}
-              destination={post.destination}
-              lat={post.geoCoordinates?.latitude}
-              lng={post.geoCoordinates?.longitude}
-              address={post.destination}
-              checkin={itinerary?.startDate}
-              checkout={itinerary?.endDate}
-              mapCampaign={[
-                'whisk',
-                'field_guide_map',
-                sanitizeStay22Campaign(post.slug || destinationCity),
-              ]}
-              roamCampaign={[
-                'whisk',
-                'field_guide_cta',
-                sanitizeStay22Campaign(post.slug || destinationCity),
-              ]}
             />
 
             {/* Make This Route Yours Callout */}
@@ -3386,9 +3170,9 @@ const BlogPostDisplay = ({
             {/* Collapsible Q&A Accordion */}
             {post.faqs && post.faqs.length > 0 && (
               <section className="pt-6 border-t border-slate-100">
-                <h2 className="text-xl font-black text-[var(--whisk-navy)] tracking-tight mb-4">
+                <SectionTitle tone="orange" className="mb-4">
                   Good to Know
-                </h2>
+                </SectionTitle>
                 <div className="divide-y divide-slate-100 border-y border-slate-100">
                   {post.faqs.map((faq, idx) => {
                     const isOpen = openFaqIndex === idx;
@@ -3608,7 +3392,6 @@ const BlogPostDisplay = ({
               onPlanDestination={(destination) => onPlanDestination(destination)}
             />
 
-            <TripEssentials destination={post.destination} heading="Traveler Essentials" />
           </div>
         </div>
       </div>
@@ -3868,7 +3651,7 @@ const ItinerarySkeleton = ({ statusText }: { statusText: string }) => {
 
   return (
     <div className="min-h-screen whisk-ombre-bg flex flex-col items-center justify-center px-4 py-8 sm:p-10 relative overflow-hidden">
-      <div className="w-full max-w-4xl bg-white/95 backdrop-blur-md rounded-[2.5rem] shadow-2xl border-2 border-white overflow-hidden flex flex-col relative z-10">
+      <div className="w-full max-w-4xl whisk-frosted rounded-[2.5rem] shadow-2xl border-2 border-white overflow-hidden flex flex-col relative z-10">
         {/* Compact Header */}
         <div className="px-6 py-4 flex items-center justify-between gap-4 border-b border-slate-100">
           <div className="flex items-center gap-3 min-w-0">
@@ -4410,8 +4193,8 @@ const ItineraryDisplay = ({
               const isDayLocked = !isUnlocked && dIdx >= freeVisibleCount;
               const dayBookings = dayBookingsMap.get(day.dayNumber) || [];
               return (
+                <ScrollReveal key={day.dayNumber}>
                 <ItineraryDayCard
-                  key={day.dayNumber}
                   itineraryId={itinerary.id}
                   day={day}
                   destination={itinerary.destination}
@@ -4439,6 +4222,7 @@ const ItineraryDisplay = ({
                     setIsDuffelModalOpen(true);
                   }}
                 />
+                </ScrollReveal>
               );
             })}
           </div>
@@ -4470,45 +4254,6 @@ const ItineraryDisplay = ({
             ctaLabel={`Build your own ${itinerary.destination.split(',')[0]?.trim() || 'trip'} Day 1`}
           />
 
-          {/* Widescale Stay22 Interactive Hotel Map centered on itinerary stop coordinates & dates */}
-          {(() => {
-            const focusOptions = itinerary.days
-              .map((day) => {
-                const anchor =
-                  (day.activities || []).find((a) => isValidStay22Coords(a.latitude, a.longitude)) ||
-                  day.activities?.[0];
-                if (!anchor) return null;
-                return {
-                  id: `day_${day.dayNumber}`,
-                  label: `Day ${day.dayNumber}`,
-                  locationName: `${anchor.location} (${day.theme})`,
-                  lat: anchor.latitude,
-                  lng: anchor.longitude,
-                  address: anchor.formattedAddress || `${anchor.location}, ${itinerary.destination}`,
-                  checkin: day.date || itinerary.startDate,
-                  checkout: itinerary.endDate,
-                };
-              })
-              .filter((item): item is NonNullable<typeof item> => Boolean(item));
-            const primaryFocus = focusOptions[0];
-            const tripSlug = sanitizeStay22Campaign(itinerary.destination.split(',')[0] || itinerary.id);
-            return (
-              <Stay22HotelMap
-                title={`Hotels Near Your ${itinerary.destination.split(',')[0]?.trim() || itinerary.destination} Stops`}
-                destination={itinerary.destination}
-                lat={primaryFocus?.lat}
-                lng={primaryFocus?.lng}
-                address={primaryFocus?.address || itinerary.destination}
-                checkin={itinerary.startDate}
-                checkout={itinerary.endDate}
-                focusOptions={focusOptions}
-                activeFocusId={typeof selectedMapDay === 'number' ? `day_${selectedMapDay}` : undefined}
-                mapCampaign={['whisk', 'itinerary_hotels_map', tripSlug]}
-                roamCampaign={['whisk', 'itinerary_hotels_cta', tripSlug]}
-              />
-            );
-          })()}
-          <TripEssentials destination={itinerary.destination} />
         </div>
 
         {(() => {
@@ -4672,15 +4417,15 @@ const TripPlannerForm = ({
   return (
     <div className="relative py-10 sm:py-16 md:py-24 overflow-hidden whisk-ombre-bg transition-all duration-700">
       <div className="max-w-5xl mx-auto px-4 sm:px-6 relative z-10">
-        <div className="bg-white/95 backdrop-blur-md rounded-3xl sm:rounded-[3rem] lg:rounded-[3.5rem] p-5 sm:p-10 md:p-14 shadow-2xl border-2 border-white relative">
+        <div className="whisk-frosted rounded-3xl sm:rounded-[3rem] lg:rounded-[3.5rem] p-5 sm:p-10 md:p-14 shadow-2xl border-2 border-white relative">
           <div className="mb-8 sm:mb-10 text-center">
             <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-black uppercase tracking-widest mb-3 sm:mb-4">
               <WhiskLogo size={26} />
               <span>Trip Planner</span>
             </div>
-            <h2 className="text-3xl sm:text-5xl md:text-6xl font-black mb-3 tracking-tighter text-[var(--whisk-navy)]">
+            <SectionTitle tone="pink" className="mb-3">
               Where are we headed?
-            </h2>
+            </SectionTitle>
             <p className="text-slate-500 font-medium text-sm sm:text-base md:text-lg max-w-2xl mx-auto">
               Share your destination, travel dates, and departure airport. Whisk crafts your private route.
             </p>
@@ -4926,6 +4671,7 @@ export default function App() {
     setTier,
     clearAuthError,
   } = useAuth();
+  const bookingExperience = useOptionalBookingExperience();
 
   const [currentPath, setCurrentPath] = React.useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
@@ -5090,6 +4836,17 @@ export default function App() {
   const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
   const shareMatch = currentPath.match(/^\/share\/([a-zA-Z0-9_-]{8,64})\/?$/i);
   const isShareRoute = Boolean(shareMatch);
+
+  React.useEffect(() => {
+    const enabled = Boolean(
+      itinerary?.destination &&
+        !isPreviewRoute &&
+        !isShareRoute &&
+        !viewingData
+    );
+    bookingExperience?.setBookingEnabled(enabled);
+    return () => bookingExperience?.setBookingEnabled(false);
+  }, [bookingExperience, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData]);
   const shareId = shareMatch?.[1] || '';
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
   const isDestinationsRoute = /^\/destinations\/?$/i.test(currentPath);
@@ -5145,16 +4902,19 @@ export default function App() {
 
   const handleOpenSamplePreview = React.useCallback(
     (requestedDestination?: string) => {
-      if (typeof requestedDestination === 'string' && requestedDestination.trim()) {
-        setRetainedSampleDestination(requestedDestination.trim());
-        setPlannerPrefillDestination(requestedDestination.trim());
+      const raw = typeof requestedDestination === 'string' ? requestedDestination.trim() : '';
+      const slug = raw.toLowerCase();
+      const previewSlug = slug === 'rome' || slug === 'tokyo' || slug === 'sydney' ? slug : 'sydney';
+      if (raw && previewSlug === 'sydney' && slug !== 'sydney') {
+        setRetainedSampleDestination(raw);
+        setPlannerPrefillDestination(raw);
       }
       setViewingData(null);
       setOpenedGuideFromBlog(false);
       setItinerary(null);
       setShowForm(false);
       setActiveTab('home');
-      navigateTo('/preview/sydney');
+      navigateTo(`/preview/${previewSlug}`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     },
     [navigateTo]
@@ -6825,7 +6585,7 @@ export default function App() {
 
           {/* Centered Permanent Hero Card floating over the Polaroid stack */}
           <div className="pointer-events-none absolute inset-0 z-[5000] flex items-center justify-center px-4 py-8 sm:py-12">
-            <div className="pointer-events-auto w-full max-w-[460px] text-center flex flex-col items-center bg-white/95 backdrop-blur-md p-6 sm:p-9 lg:p-10 rounded-3xl shadow-[0_28px_80px_rgba(15,23,42,0.38)] border-2 border-white">
+            <div className="pointer-events-auto w-full max-w-[460px] text-center flex flex-col items-center whisk-frosted p-6 sm:p-9 lg:p-10 rounded-3xl shadow-[0_28px_80px_rgba(15,23,42,0.38)] border-2 border-white/70">
               <WhiskLogo size={64} className="mb-3 sm:mb-4 drop-shadow-md sm:w-[72px] sm:h-[72px]" />
               {/* Vibrant Travel Icon Bar */}
               <div className="flex items-center justify-center gap-2 sm:gap-2.5 mb-4 sm:mb-5">
@@ -6866,7 +6626,7 @@ export default function App() {
           3. Editorial Fact Cards (How Whisk works + As a local...) right above the footer */}
       {!loading && !itinerary && activeTab === 'home' && (
         <>
-          <section className="relative z-10 -mt-14 sm:-mt-20 md:-mt-24 lg:-mt-28 pt-20 sm:pt-28 md:pt-32 lg:pt-36 pb-10 sm:pb-14 bg-gradient-to-b from-white/95 via-white/92 to-white/85 backdrop-blur-sm rounded-[2.25rem] sm:rounded-[3.5rem] shadow-[0_-18px_50px_rgba(15,23,42,0.12)] transition-all duration-700">
+          <section className="relative z-10 -mt-14 sm:-mt-20 md:-mt-24 lg:-mt-28 pt-20 sm:pt-28 md:pt-32 lg:pt-36 pb-10 sm:pb-14 whisk-frosted rounded-[2.25rem] sm:rounded-[3.5rem] shadow-[0_-18px_50px_rgba(15,23,42,0.12)] transition-all duration-700">
             <div className="max-w-[1150px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8 sm:space-y-10">
               {vibePreset && (
                 <div className="bg-[var(--whisk-navy)] text-white rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
@@ -6902,24 +6662,20 @@ export default function App() {
                 onSavePlace={handleSaveOrTogglePlace}
                 onSpotsDiscovered={handleSpotsDiscovered}
               />
-              <HomepageDayOnePreview onOpenSample={() => handleOpenSamplePreview()} />
+              <HomepageSampleCard onOpenSample={(slug) => handleOpenSamplePreview(slug)} />
               <DestinationSlideshow embedded />
             </div>
           </section>
           <BlogFeed 
-            posts={visibleArticles} 
+            posts={shuffledArticles} 
             totalCount={shuffledArticles.length}
-            startIndex={guideStartIndex}
-            onPrev={handlePrevGuides}
-            onNext={handleNextGuides}
             onView={handleViewPost} 
             onOpenBlogPage={handleOpenBlog}
-            hasMultiple={shuffledArticles.length > 3}
           />
           <section id="whisk-passport" aria-label="Whisk Passport subscriptions and payments" className="relative z-10 py-10 sm:py-14">
             <div id="passport-billing" className="scroll-mt-24" />
             <div className="max-w-3xl mx-auto px-4 text-center space-y-3">
-              <h2 className="text-2xl sm:text-3xl font-black text-[var(--whisk-navy)]">Passport and trip unlocks</h2>
+              <SectionTitle tone="orange">Passport and trip unlocks</SectionTitle>
               <p className="text-sm text-slate-600 font-medium">Compare free Day 1, $4.99 Single Trip Unlock, Monthly Passport Explorer, and Annual Passport Cartographer.</p>
               <a href="/pricing" className="inline-flex items-center justify-center min-h-11 px-5 rounded-2xl vibrant-gradient text-white text-xs font-bold no-underline">
                 See pricing
@@ -6934,7 +6690,7 @@ export default function App() {
          <div className="relative overflow-hidden min-h-[75vh] py-10 sm:py-16 transition-all duration-700">
            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 relative z-10 pt-4 sm:pt-10 space-y-14 sm:space-y-20">
              <div>
-               <h2 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-black mb-8 sm:mb-12 tracking-tighter text-center text-[var(--whisk-navy)]">My Saved Trips</h2>
+               <div className="mb-8 sm:mb-12 text-center"><SectionTitle tone="navy">My Saved Trips</SectionTitle></div>
                {recentTrips.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 lg:gap-10">
                     {recentTrips.map(trip => (
@@ -6958,7 +6714,7 @@ export default function App() {
                     ))}
                   </div>
                ) : (
-                  <div className="text-center py-12 sm:py-16 px-6 bg-white/95 backdrop-blur-md rounded-3xl sm:rounded-[3.5rem] border-4 border-white shadow-xl">
+                  <div className="text-center py-12 sm:py-16 px-6 whisk-frosted rounded-3xl sm:rounded-[3.5rem] border-4 border-white shadow-xl">
                     <p className="text-xl sm:text-2xl text-slate-400 font-bold mb-6 sm:mb-8">No saved trips yet!</p>
                     <button onClick={handleStartPlanning} className="vibrant-gradient text-white px-8 sm:px-12 py-4 sm:py-5 rounded-2xl sm:rounded-[2rem] font-black uppercase tracking-[0.2em] text-xs sm:text-sm shadow-xl cursor-pointer">Start Planning</button>
                   </div>

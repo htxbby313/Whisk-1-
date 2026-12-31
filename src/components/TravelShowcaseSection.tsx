@@ -2,6 +2,7 @@ import * as React from 'react';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { LANDMARK_POLAROIDS, getDestinationSrcSet } from '../data/destinationMedia';
 import { getHomepageDestinationLink } from '../data/homepageDestinations';
+import { SectionTitle } from './SectionTitle';
 
 const LOCAL_NOTES = [
   {
@@ -161,9 +162,9 @@ export const WhiskEditorialNotes: React.FC = () => (
             <p className="text-xs font-bold text-[var(--whisk-terracotta)] mb-1.5">
               How Whisk works
             </p>
-            <h2 className="text-xl md:text-2xl font-extrabold tracking-tight text-[var(--whisk-navy)] leading-snug mb-2.5">
+            <SectionTitle tone="terracotta" className="mb-2.5">
               Thoughtful travel, without the hours of research.
-            </h2>
+            </SectionTitle>
             <p className="text-sm text-slate-600 leading-relaxed">
               Skip the sponsored roundups and endless browser tabs. Share where you’re going and how you like to spend your days, and Whisk shapes a calm, well-paced itinerary around places worth your time.
             </p>
@@ -228,9 +229,9 @@ export const WhiskEditorialNotes: React.FC = () => (
         {/* As a local... Note Card */}
         <article className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 p-6 md:p-7 flex flex-col justify-center shadow-lg">
           <div className="flex items-baseline justify-between gap-4 mb-3">
-            <h3 className="text-lg md:text-xl font-extrabold tracking-tight text-[var(--whisk-navy)]">
+            <SectionTitle as="h3" tone="teal">
               As a local...
-            </h3>
+            </SectionTitle>
             <span className="text-xs text-slate-400 whitespace-nowrap shrink-0">
               Notes from the road
             </span>

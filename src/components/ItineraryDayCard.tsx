@@ -593,15 +593,6 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
                     {isSpotSaved ? <Check className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
                   </button>
                   <a
-                    href={stopHotelsUrl}
-                    target="_blank"
-                    rel="sponsored noopener noreferrer"
-                    title={`${getStay22CtaLabel('hotel')} nearby (partner link)`}
-                    className="p-1.5 rounded-lg text-slate-300 hover:text-[var(--whisk-terracotta)] hover:bg-slate-50 transition-colors"
-                  >
-                    <BedDouble className="w-4 h-4" />
-                  </a>
-                  <a
                     href={activityMapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -617,8 +608,8 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
           })}
         </ul>
 
-        {/* Single Chronological Booking Link Stepper (1 link at a time + Prev/Next arrows) */}
-        {activeBooking && (
+        {/* Booking stays in the itinerary side drawer. */}
+        {false && activeBooking && (
           <div className="mt-4 pt-4 border-t border-slate-100">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/90 rounded-2xl px-4 py-3 border border-slate-200/70">
               <div className="min-w-0 flex-1">
@@ -726,7 +717,7 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
       {/* Locked Day Overlay */}
       {isDayLocked && (
         <div className="absolute inset-0 flex items-center justify-center p-6 z-20 rounded-3xl">
-          <div className="bg-white/95 backdrop-blur-md p-6 rounded-2xl text-center shadow-xl border border-slate-200 max-w-sm">
+          <div className="whisk-frosted p-6 rounded-2xl text-center shadow-xl border border-slate-200 max-w-sm">
             <LockKeyhole className="w-8 h-8 text-[var(--whisk-terracotta)] mx-auto mb-3" />
             <h4 className="text-lg font-black text-[var(--whisk-navy)] mb-1.5 tracking-tight">
               Unlock Day {day.dayNumber}
