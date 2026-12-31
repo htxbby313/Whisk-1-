@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: 'Nanum Pen Script';
+  src: url('/fonts/nanum-pen-script.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* Brand – Vibrant Colors from Around the World */
   --whisk-terracotta: #FF3B30;  /* Marrakech Terracotta Red */
@@ -141,10 +149,11 @@ dialog::backdrop {
 }
 
 .whisk-section-title {
-  display: inline-flex;
-  align-items: center;
+  display: flex;
+  width: fit-content;
   max-width: 100%;
-  margin: 0;
+  align-items: center;
+  margin: 0.15rem 0 0;
   padding: 0.42rem 0.9rem;
   border-radius: 999px;
   font-family: Fraunces, 'Plus Jakarta Sans', sans-serif;
@@ -154,6 +163,11 @@ dialog::backdrop {
   color: #fff;
   text-wrap: balance;
   box-shadow: 0 8px 20px rgba(14, 48, 126, 0.16);
+}
+
+.text-center > .whisk-section-title,
+.text-center .whisk-section-title {
+  margin-inline: auto;
 }
 
 .whisk-section-title--pink { background: #db3975; }
@@ -168,14 +182,21 @@ dialog::backdrop {
 .whisk-section-title--terracotta { background: #d94e34; }
 
 .whisk-scroll-reveal {
-  opacity: 0;
-  transform: translate3d(0, 1rem, 0);
-  transition: opacity 0.55s ease, transform 0.55s ease;
+  opacity: 1;
+  transform: translate3d(0, 0.55rem, 0);
+  transition: transform 0.55s ease;
 }
 
 .whisk-scroll-reveal.is-visible {
-  opacity: 1;
   transform: none;
+}
+
+@media print {
+  .whisk-scroll-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -269,9 +290,9 @@ dialog::backdrop {
 .polaroid-caption {
   display: block;
   text-align: center;
-  font-family: 'Nanum Pen Script', 'Caveat', cursive;
+  font-family: 'Nanum Pen Script', cursive;
   font-weight: 400;
-  font-size: 1.15em;
+  font-size: 1.35em;
   letter-spacing: 0.02em;
   line-height: 1.05;
   margin-top: 0.35rem;
@@ -815,7 +836,7 @@ dialog.whisk-booking-checkout {
 .whisk-booking-drawer-toggle {
   position: fixed;
   right: 0.75rem;
-  bottom: 1.1rem;
+  bottom: 5.6rem;
   z-index: 41;
   display: inline-flex;
   align-items: center;
@@ -832,6 +853,10 @@ dialog.whisk-booking-checkout {
 
 body.whisk-booking-drawer-open {
   padding-right: min(24rem, 100vw);
+}
+
+body.whisk-booking-drawer-open .whisk-chat-launcher {
+  right: calc(min(24rem, 100vw) + 1.15rem);
 }
 
 .whisk-booking-mobile-open {

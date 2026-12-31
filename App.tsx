@@ -1785,7 +1785,7 @@ const BlogFeed = ({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
         <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-9 shadow-lg border border-slate-200/80 flex flex-col md:flex-row justify-between items-center md:items-end mb-7 sm:mb-10 gap-4 sm:gap-6">
           <div className="text-center md:text-left space-y-2">
-            <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em]">
+            <div className="flex items-center justify-center md:justify-start gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em]">
               <BookOpen className="w-4 h-4" /> {title}
             </div>
             <SectionTitle tone="magenta">Stories &amp; Local Guides</SectionTitle>
@@ -4672,6 +4672,7 @@ export default function App() {
     clearAuthError,
   } = useAuth();
   const bookingExperience = useOptionalBookingExperience();
+  const setBookingEnabled = bookingExperience?.setBookingEnabled;
 
   const [currentPath, setCurrentPath] = React.useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
@@ -4844,9 +4845,9 @@ export default function App() {
         !isShareRoute &&
         !viewingData
     );
-    bookingExperience?.setBookingEnabled(enabled);
-    return () => bookingExperience?.setBookingEnabled(false);
-  }, [bookingExperience, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData]);
+    setBookingEnabled?.(enabled);
+    return () => setBookingEnabled?.(false);
+  }, [setBookingEnabled, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData]);
   const shareId = shareMatch?.[1] || '';
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
   const isDestinationsRoute = /^\/destinations\/?$/i.test(currentPath);

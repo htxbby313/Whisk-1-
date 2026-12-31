@@ -12,7 +12,7 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   delayMs = 0,
 }) => {
   const ref = React.useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = React.useState(false);
+  const [visible, setVisible] = React.useState(true);
 
   React.useEffect(() => {
     const node = ref.current;
@@ -28,6 +28,9 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
       setVisible(true);
       return;
     }
+    const rect = node.getBoundingClientRect();
+    const alreadyInView = rect.top < window.innerHeight && rect.bottom > 0;
+    if (!alreadyInView) setVisible(false);
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
