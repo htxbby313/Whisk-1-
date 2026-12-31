@@ -165,9 +165,14 @@ dialog::backdrop {
   box-shadow: 0 8px 20px rgba(14, 48, 126, 0.16);
 }
 
-.text-center > .whisk-section-title,
-.text-center .whisk-section-title {
+.text-center > .whisk-section-title {
   margin-inline: auto;
+}
+
+@media (min-width: 768px) {
+  .md\:text-left > .whisk-section-title {
+    margin-inline: 0;
+  }
 }
 
 .whisk-section-title--pink { background: #db3975; }
