@@ -149,53 +149,54 @@ dialog::backdrop {
 }
 
 .whisk-section-title {
-  display: flex;
-  width: fit-content;
+  display: block;
+  width: auto;
   max-width: 100%;
-  align-items: center;
-  margin: 0.15rem 0 0;
-  padding: 0.42rem 0.9rem;
-  border-radius: 999px;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   font-family: Fraunces, 'Plus Jakarta Sans', sans-serif;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  color: #fff;
+  color: #0F172A;
   text-wrap: balance;
-  box-shadow: 0 8px 20px rgba(14, 48, 126, 0.16);
 }
 
 .text-center > .whisk-section-title {
-  margin-inline: auto;
+  text-align: center;
 }
 
-@media (min-width: 768px) {
-  .md\:text-left > .whisk-section-title {
-    margin-inline: 0;
-  }
+.whisk-section-title--pink { color: #9d1d52; }
+.whisk-section-title--magenta { color: #7a116f; }
+.whisk-section-title--purple { color: #6b2178; }
+.whisk-section-title--coral { color: #b42318; }
+.whisk-section-title--orange { color: #9a3412; }
+.whisk-section-title--teal { color: #0f5f73; }
+.whisk-section-title--blue { color: #0c4a6e; }
+.whisk-section-title--royal { color: #124b99; }
+.whisk-section-title--navy { color: #0e307e; }
+.whisk-section-title--terracotta { color: #9f2d1c; }
+
+.whisk-section-title--on-bright,
+.whisk-section-title--on-bright.whisk-section-title--pink,
+.whisk-section-title--on-bright.whisk-section-title--magenta,
+.whisk-section-title--on-bright.whisk-section-title--purple,
+.whisk-section-title--on-bright.whisk-section-title--coral,
+.whisk-section-title--on-bright.whisk-section-title--orange,
+.whisk-section-title--on-bright.whisk-section-title--teal,
+.whisk-section-title--on-bright.whisk-section-title--blue,
+.whisk-section-title--on-bright.whisk-section-title--royal,
+.whisk-section-title--on-bright.whisk-section-title--navy,
+.whisk-section-title--on-bright.whisk-section-title--terracotta {
+  color: #0F172A;
 }
 
-.whisk-section-title--pink { background: #db3975; }
-.whisk-section-title--magenta { background: #ab1a9d; }
-.whisk-section-title--purple { background: #892f9b; }
-.whisk-section-title--coral { background: #f5554c; }
-.whisk-section-title--orange { background: #f97d26; color: #0e307e; }
-.whisk-section-title--teal { background: #0aafcb; color: #0e307e; }
-.whisk-section-title--blue { background: #0c8abd; }
-.whisk-section-title--royal { background: #124b99; }
-.whisk-section-title--navy { background: #0e307e; }
-.whisk-section-title--terracotta { background: #d94e34; }
-
-.whisk-section-title--band {
-  width: 100%;
-  max-width: none;
-  margin: 0;
-  padding: 0.72rem 1rem;
-  border-radius: 1rem;
-  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
-  line-height: 1.15;
-  justify-content: flex-start;
-  text-align: left;
+.whisk-section-title--on-dark,
+.whisk-section-title--on-dark.whisk-section-title--orange {
+  color: #ffffff;
 }
 
 .whisk-scroll-reveal {

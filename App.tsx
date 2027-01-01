@@ -1803,7 +1803,7 @@ const BlogFeed = ({
               <ChevronRight className="w-4 h-4" />
             </a>
           </div>
-          <SectionTitle tone="magenta" className="whisk-section-title--band">Stories &amp; Local Guides</SectionTitle>
+          <SectionTitle tone="magenta" className="text-2xl sm:text-3xl">Stories &amp; Local Guides</SectionTitle>
           <p className="text-slate-600 text-sm sm:text-base font-medium max-w-2xl">
             Field notes and favorite corners written by Whisk and fellow travelers.
           </p>
@@ -4423,7 +4423,7 @@ const TripPlannerForm = ({
               <WhiskLogo size={26} />
               <span>Trip Planner</span>
             </div>
-            <SectionTitle tone="pink" className="mb-3">
+            <SectionTitle tone="pink" className="whisk-section-title--on-bright mb-3 text-2xl sm:text-3xl">
               Where are we headed?
             </SectionTitle>
             <p className="text-slate-500 font-medium text-sm sm:text-base md:text-lg max-w-2xl mx-auto">
@@ -6676,7 +6676,7 @@ export default function App() {
           <section id="whisk-passport" aria-label="Whisk Passport subscriptions and payments" className="relative z-10 py-10 sm:py-14">
             <div id="passport-billing" className="scroll-mt-24" />
             <div className="max-w-3xl mx-auto px-4 text-center space-y-3">
-              <SectionTitle tone="orange">Passport and trip unlocks</SectionTitle>
+              <SectionTitle tone="orange" className="whisk-section-title--on-bright text-2xl sm:text-3xl">Passport and trip unlocks</SectionTitle>
               <p className="text-sm text-slate-600 font-medium">Compare free Day 1, $4.99 Single Trip Unlock, Monthly Passport Explorer, and Annual Passport Cartographer.</p>
               <a href="/pricing" className="inline-flex items-center justify-center min-h-11 px-5 rounded-2xl vibrant-gradient text-white text-xs font-bold no-underline">
                 See pricing
@@ -6691,7 +6691,7 @@ export default function App() {
          <div className="relative overflow-hidden min-h-[75vh] py-10 sm:py-16 transition-all duration-700">
            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 relative z-10 pt-4 sm:pt-10 space-y-14 sm:space-y-20">
              <div>
-               <div className="mb-8 sm:mb-12 text-center"><SectionTitle tone="navy">My Saved Trips</SectionTitle></div>
+               <div className="mb-8 sm:mb-12 text-center"><SectionTitle tone="navy" className="whisk-section-title--on-bright text-3xl sm:text-4xl">My Saved Trips</SectionTitle></div>
                {recentTrips.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 lg:gap-10">
                     {recentTrips.map(trip => (

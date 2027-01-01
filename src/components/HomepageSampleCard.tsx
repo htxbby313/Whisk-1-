@@ -11,7 +11,7 @@ export const HomepageSampleCard: React.FC<HomepageSampleCardProps> = ({ onOpenSa
   const sample = SYDNEY_SAMPLE_ITINERARY;
   return (
     <section aria-labelledby="homepage-sample-heading" className="space-y-4">
-      <SectionTitle id="homepage-sample-heading" tone="teal">
+      <SectionTitle id="homepage-sample-heading" tone="teal" className="whisk-section-title--on-bright text-2xl sm:text-3xl">
         free one-day sample
       </SectionTitle>
       <a

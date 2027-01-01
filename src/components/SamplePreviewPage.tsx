@@ -510,7 +510,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
           </section>
 
           <section aria-labelledby="sample-next-step-heading" className="rounded-3xl bg-[var(--whisk-navy)] text-white p-6 sm:p-8 space-y-4">
-            <SectionTitle id="sample-next-step-heading" tone="orange">
+            <SectionTitle id="sample-next-step-heading" tone="orange" className="whisk-section-title--on-dark text-2xl">
               plan your own trip
             </SectionTitle>
             <p className="text-sm sm:text-base text-white/90 font-medium leading-relaxed">
