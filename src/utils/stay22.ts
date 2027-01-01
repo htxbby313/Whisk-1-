@@ -8,7 +8,7 @@
  * - Always use `/allez/roam` so Stay22 AI picks the optimal provider per category & region.
  * - Prefer `lat` + `lng` coordinates when available (skips geocoding) alongside `address` for context.
  * - Include `checkin` and `checkout` (`YYYY-MM-DD`) whenever trip dates exist.
- * - Use underscores (`_`) — never hyphens (`-`) — in `campaign` values so Stay22 reporting does not split strings.
+ * - Use underscores (`_`): never hyphens (`-`): in `campaign` values so Stay22 reporting does not split strings.
  * - URLSearchParams handles URL encoding automatically for all parameter values.
  */
 

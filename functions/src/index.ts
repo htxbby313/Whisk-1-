@@ -196,7 +196,7 @@ export const onUserProfileCreated = onDocumentCreated(
       tasks.push(
         sendTransactionalEmail({
           to: email,
-          subject: 'Welcome to Whisk — Start Planning Your Next Adventure',
+          subject: 'Welcome to Whisk: Start Planning Your Next Adventure',
           template: 'welcome',
           variables: {
             userName: displayName,
@@ -427,7 +427,7 @@ export const sendBookingConfirmation = onCall({ cors: true }, async (request) =>
 
   return sendTransactionalEmail({
     to: email,
-    subject: `Whisk Booking Confirmed – ${bookingId}`,
+    subject: `Whisk Booking Confirmed: ${bookingId}`,
     template: 'bookingConfirmation',
     variables: {
       bookingId,

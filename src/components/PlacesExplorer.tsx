@@ -109,7 +109,7 @@ export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
           setUsingGps(true);
         },
         () => {
-          setError('Location access is turned off — type any city or region below.');
+          setError('Location access is turned off: type any city or region below.');
         },
         { timeout: 6000 }
       );
@@ -266,7 +266,7 @@ export const PlacesExplorer: React.FC<PlacesExplorerProps> = ({
                     setFailedImages((prev) => ({ ...prev, [currentSpot.id]: true }));
                   }
                 }}
-                alt={`${currentSpot.name} — ${currentSpot.location}`}
+                alt={`${currentSpot.name}: ${currentSpot.location}`}
                 className="w-full h-full object-cover transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/10 pointer-events-none" />

@@ -34,7 +34,7 @@ export const WorldwidePlannerBar: React.FC<WorldwidePlannerBarProps> = ({
         {heading}
       </div>
       <p className="text-sm text-slate-600 font-medium">
-        Type any city, country, or region — Lisbon, Seoul, Patagonia, Banff — and Whisk will start a custom itinerary.
+        Type any city, country, or region, such as Lisbon, Seoul, Patagonia, or Banff, and Whisk will start a custom itinerary.
       </p>
       <div className={`flex gap-2 ${compact ? 'flex-col' : 'flex-col sm:flex-row'}`}>
         <label className="sr-only" htmlFor="whisk-worldwide-destination">

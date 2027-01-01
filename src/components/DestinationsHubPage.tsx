@@ -222,7 +222,8 @@ export const DestinationsHubPage: React.FC<DestinationsHubPageProps> = ({
             eyebrow="Featured guides"
             title="Destination field guides"
             description="Browse a featured city, then plan any other destination with Whisk."
-            tone="royal"
+            tone="navy"
+            surface="bright"
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredGuides.map((guide) => (

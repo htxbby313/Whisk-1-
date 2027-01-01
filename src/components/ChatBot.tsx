@@ -25,7 +25,7 @@ import {
 
 const INITIAL_GREETING: ChatMessage = {
   role: 'ai',
-  text: "Hey Bestie! I'm connected to live Search & Google Maps intel. Ask me for hidden cafes, multi-day routes, or fast packing tips—where are we dreaming of next?",
+  text: "Hey Bestie! I'm connected to live Search & Google Maps intel. Ask me for hidden cafes, multi-day routes, or fast packing tips. Where are we dreaming of next?",
   mode: 'standard',
 };
 

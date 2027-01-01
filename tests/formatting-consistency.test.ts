@@ -23,6 +23,7 @@ test('shared formatting tokens and components exist', () => {
   assert.match(css, /\.whisk-btn-primary\s*\{/);
   assert.match(css, /\.whisk-btn-secondary\s*\{/);
   assert.match(css, /\.whisk-section-title\s*\{[^}]*background:\s*transparent/);
+  assert.match(css, /\.whisk-section-title\s*\{[^}]*color:\s*#0e307e/);
   assert.equal(fs.existsSync(path.join(ROOT, 'src/components/SectionHeader.tsx')), true);
   assert.equal(fs.existsSync(path.join(ROOT, 'src/components/GuideCard.tsx')), true);
 });

@@ -36,7 +36,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
     <div className={`whisk-section-header${surface === 'dark' ? ' whisk-section-header--dark' : ''}${surface === 'bright' ? ' whisk-section-header--bright' : ''} ${className}`.trim()}>
       <div className="whisk-section-header-copy">
         {eyebrow ? <p className="whisk-eyebrow">{eyebrow}</p> : null}
-        <SectionTitle as={as} id={titleId} tone={tone} className={titleClass}>
+        <SectionTitle as={as} id={titleId} tone="navy" className={titleClass}>
           {title}
         </SectionTitle>
         {description ? <p className="whisk-section-desc">{description}</p> : null}

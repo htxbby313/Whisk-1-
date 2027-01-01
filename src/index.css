@@ -180,7 +180,7 @@ dialog::backdrop {
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  color: #0F172A;
+  color: #0e307e;
   text-wrap: balance;
 }
 
@@ -388,16 +388,16 @@ dialog::backdrop {
   font-size: 0.875rem;
 }
 
-.whisk-section-title--pink { color: #9d1d52; }
-.whisk-section-title--magenta { color: #7a116f; }
-.whisk-section-title--purple { color: #6b2178; }
-.whisk-section-title--coral { color: #b42318; }
-.whisk-section-title--orange { color: #9a3412; }
-.whisk-section-title--teal { color: #0f5f73; }
-.whisk-section-title--blue { color: #0c4a6e; }
-.whisk-section-title--royal { color: #124b99; }
-.whisk-section-title--navy { color: #0e307e; }
-.whisk-section-title--terracotta { color: #9f2d1c; }
+.whisk-section-title--pink,
+.whisk-section-title--magenta,
+.whisk-section-title--purple,
+.whisk-section-title--coral,
+.whisk-section-title--orange,
+.whisk-section-title--teal,
+.whisk-section-title--blue,
+.whisk-section-title--royal,
+.whisk-section-title--navy,
+.whisk-section-title--terracotta { color: #0e307e; }
 
 .whisk-section-title--on-bright,
 .whisk-section-title--on-bright.whisk-section-title--pink,

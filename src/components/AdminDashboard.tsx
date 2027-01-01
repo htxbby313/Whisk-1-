@@ -102,9 +102,9 @@ const SECTION_META: Record<AdminSection, { label: string; description: string }>
 const TIER_OPTIONS: MembershipTier[] = ['Wanderer', 'Explorer', 'Cartographer'];
 
 function formatShortDate(iso?: string): string {
-  if (!iso) return '—';
+  if (!iso) return 'n/a';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return 'n/a';
   return d.toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',

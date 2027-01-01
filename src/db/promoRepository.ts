@@ -77,7 +77,7 @@ export const STARTER_BETA_PROMO_CODES: Array<{
 }> = [
   {
     code: 'WHISK-BETA-SINGLE',
-    label: 'Beta Tester — Single Trip Unlock',
+    label: 'Beta Tester: Single Trip Unlock',
     description:
       'Unlocks a full multi-day itinerary (all days, maps, and booking links) for beta testers evaluating the Single Trip tier.',
     grantType: 'single_trip',
@@ -89,7 +89,7 @@ export const STARTER_BETA_PROMO_CODES: Array<{
   },
   {
     code: 'WHISK-BETA-EXPLORER',
-    label: 'Beta Tester — Explorer (Monthly Passport)',
+    label: 'Beta Tester: Explorer (Monthly Passport)',
     description:
       'Grants 30 days of free Explorer (Monthly Passport) access with unlimited multi-day itineraries and full unlocks.',
     grantType: 'explorer',
@@ -101,7 +101,7 @@ export const STARTER_BETA_PROMO_CODES: Array<{
   },
   {
     code: 'WHISK-BETA-CARTOGRAPHER',
-    label: 'Beta Tester — Cartographer (Annual Passport)',
+    label: 'Beta Tester: Cartographer (Annual Passport)',
     description:
       'Grants 90 days of free Cartographer (Annual Passport) access with every itinerary, guide, and unlock included.',
     grantType: 'cartographer',
@@ -113,7 +113,7 @@ export const STARTER_BETA_PROMO_CODES: Array<{
   },
   {
     code: 'WHISK-BETA-LIFETIME',
-    label: 'Completed Beta Tester — Free Lifetime Access',
+    label: 'Completed Beta Tester: Free Lifetime Access',
     description:
       'Thank-you reward for completed beta testers: permanent Cartographer-level Whisk Passport access free forever.',
     grantType: 'lifetime',
@@ -121,7 +121,7 @@ export const STARTER_BETA_PROMO_CODES: Array<{
     isLifetime: true,
     durationDays: null,
     maxRedemptions: 50,
-    notes: 'Finished beta tester perk — grants permanent free Lifetime Access. You can also mint 1-use personal Lifetime codes in Admin.',
+    notes: 'Finished beta tester perk: grants permanent free Lifetime Access. You can also mint 1-use personal Lifetime codes in Admin.',
   },
 ];
 
@@ -346,8 +346,8 @@ export async function generatePersonalLifetimeCode(input: {
   return createAdminPromoCode({
     code,
     label: safeName
-      ? `Lifetime Beta Perk — ${safeName}`
-      : 'Completed Beta Tester — Personal Lifetime Perk',
+      ? `Lifetime Beta Perk: ${safeName}`
+      : 'Completed Beta Tester: Personal Lifetime Perk',
     description:
       'Single-use free Lifetime Whisk Passport access awarded for completing the beta testing program.',
     grantType: 'lifetime',

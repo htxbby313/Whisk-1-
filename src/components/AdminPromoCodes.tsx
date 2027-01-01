@@ -61,9 +61,9 @@ const GRANT_TYPE_OPTIONS: Array<{
 ];
 
 function formatDateShort(iso?: string | null): string {
-  if (!iso) return '—';
+  if (!iso) return 'n/a';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return 'n/a';
   return d.toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -150,7 +150,7 @@ export const AdminPromoCodes: React.FC = () => {
         setCopiedCode((prev) => (prev === code ? null : prev));
       }, 2200);
     } catch {
-      setError('Could not copy automatically — highlight and copy the code manually.');
+      setError('Could not copy automatically: highlight and copy the code manually.');
     }
   };
 
@@ -396,7 +396,7 @@ export const AdminPromoCodes: React.FC = () => {
             type="text"
             value={testerName}
             onChange={(e) => setTesterName(e.target.value)}
-            placeholder="Tester name or email (optional, e.g. Alex Rivera — Feedback #12)"
+            placeholder="Tester name or email (optional, e.g. Alex Rivera: Feedback #12)"
             maxLength={120}
             className="flex-1 h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-[var(--whisk-navy)] focus:outline-none focus:ring-2 focus:ring-amber-500/25 focus:bg-white"
           />

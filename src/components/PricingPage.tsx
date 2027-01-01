@@ -70,6 +70,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
         title="What Whisk costs"
         description="Start free, unlock one trip for $4.99, or choose Monthly Passport Explorer at $9.99/month or Annual Passport Cartographer at $79.99/year. Charges appear as WHISK.TRAVEL."
         tone="navy"
+        surface="bright"
       />
 
       <section aria-label="Plan comparison" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">

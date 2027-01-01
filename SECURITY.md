@@ -1,4 +1,4 @@
-# Security Policy — Whisk
+# Security Policy: Whisk
 
 **Product:** Whisk  
 **Entity:** Coleman & Co Holdings LLC dba Whisk (Dallas, Texas)  
@@ -54,4 +54,4 @@ We consider security research conducted in good faith to be authorized. We commi
 
 ---
 
-*Last Updated: November 2026 — Coleman & Co Holdings LLC dba Whisk*
+*Last Updated: November 2026: Coleman & Co Holdings LLC dba Whisk*

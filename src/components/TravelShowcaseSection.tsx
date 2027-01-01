@@ -7,7 +7,7 @@ import { SectionHeader } from './SectionHeader';
 const LOCAL_NOTES = [
   {
     label: 'The Point of View',
-    text: 'Built by travelers tired of sponsored top-ten lists and airport-hotel recommendations—we look for the quiet places that define a neighborhood.',
+    text: 'Built by travelers tired of sponsored top-ten lists and airport-hotel recommendations. We look for the quiet places that define a neighborhood.',
   },
   {
     label: 'Travel ideas, with clear limits',
@@ -102,7 +102,7 @@ export const DestinationSlideshow: React.FC<{ embedded?: boolean }> = ({ embedde
             referrerPolicy="no-referrer"
             onError={() => setFailedIndices((prev) => ({ ...prev, [slideIndex]: true }))}
             className="w-full h-full object-cover animate-in fade-in duration-300"
-            alt={`${activeSlide.name} — ${activeSlide.region}`}
+            alt={`${activeSlide.name}: ${activeSlide.region}`}
           />
         </a>
       )}

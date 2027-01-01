@@ -85,7 +85,7 @@ export const findNearestAirport = async (coords: {
 export const generateBlogPost = async (
   itinerary: TripItinerary
 ): Promise<Omit<BlogPost, 'id' | 'imageUrl' | 'createdAt'>> => {
-  // Send only public-safe destination and search intel—never private itinerary details or personal schedule
+  // Send only public-safe destination and search intel. Never private itinerary details or personal schedule
   const publicSearchIntel = (itinerary.groundingSources || [])
     .slice(0, 8)
     .map((s) => ({

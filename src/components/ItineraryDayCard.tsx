@@ -730,7 +730,7 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
               onClick={onUnlock}
               className="w-full vibrant-gradient text-white py-2.5 px-4 rounded-xl font-bold text-xs tracking-wide cursor-pointer"
             >
-              Unlock this trip — $4.99
+              Unlock this trip: $4.99
             </button>
           </div>
         </div>

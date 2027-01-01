@@ -69,7 +69,7 @@ const PLANS: Array<{
     price: '$4.99',
     cadence: 'once',
     billingDisclosure: 'One-time payment. No subscription.',
-    ctaLabel: 'Unlock this trip — $4.99 once',
+    ctaLabel: 'Unlock this trip: $4.99 once',
     accent: 'saffron-gradient',
     savingsNote: 'Best for one trip · No subscription',
     icon: <MapPin className="w-5 h-5" />,
@@ -84,8 +84,8 @@ const PLANS: Array<{
     name: 'Monthly Passport',
     price: '$9.99',
     cadence: 'per month',
-    billingDisclosure: 'Monthly Passport — $9.99/month, renews automatically until canceled.',
-    ctaLabel: 'Choose Monthly — $9.99/mo',
+    billingDisclosure: 'Monthly Passport: $9.99/month, renews automatically until canceled.',
+    ctaLabel: 'Choose Monthly: $9.99/mo',
     accent: 'cyan-gradient',
     tierMatch: 'Explorer',
     icon: <Compass className="w-5 h-5" />,
@@ -100,8 +100,8 @@ const PLANS: Array<{
     name: 'Annual Passport',
     price: '$79.99',
     cadence: 'per year',
-    billingDisclosure: 'Annual Passport — $79.99/year, renews automatically until canceled.',
-    ctaLabel: 'Choose Annual — $79.99/yr',
+    billingDisclosure: 'Annual Passport: $79.99/year, renews automatically until canceled.',
+    ctaLabel: 'Choose Annual: $79.99/yr',
     accent: 'vibrant-gradient',
     tierMatch: 'Cartographer',
     savingsNote: 'Save $40/yr vs. monthly ($119.88/yr)',
@@ -526,7 +526,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
               <CheckCircle2 className="w-6 h-6 shrink-0" />
               <div>
                 <div className="text-sm font-extrabold">
-                  {completedEmbedded.promoCode ? 'Code applied — ' : 'Payment confirmed — '}
+                  {completedEmbedded.promoCode ? 'Code applied: ' : 'Payment confirmed: '}
                   {completedEmbedded.plan === 'Lifetime'
                     ? 'Free Lifetime Access'
                     : completedEmbedded.plan === 'Annual'
@@ -538,7 +538,7 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
                 </div>
                 <div className="text-xs text-emerald-100">
                   {completedEmbedded.isLifetime
-                    ? 'Permanent Cartographer access is unlocked on your account — thank you for beta testing Whisk.'
+                    ? 'Permanent Cartographer access is unlocked on your account: thank you for beta testing Whisk.'
                     : completedEmbedded.promoCode && completedEmbedded.accessExpiresAt
                     ? `Code ${completedEmbedded.promoCode} active through ${new Date(completedEmbedded.accessExpiresAt).toLocaleDateString()}.`
                     : completedEmbedded.promoCode

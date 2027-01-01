@@ -364,7 +364,7 @@ export const LANDMARK_POLAROIDS: PolaroidLandmark[] = [
   },
 ];
 
-// Strict city/landmark-specific keys ONLY — never broad country keys that could assign
+// Strict city/landmark-specific keys ONLY: never broad country keys that could assign
 // e.g. Taj Mahal to Goa or Eiffel Tower to Nice.
 export const DESTINATION_IMAGE_BY_KEY: Record<string, string[]> = {
   paris: [parisImg],
@@ -593,7 +593,7 @@ export function resolveVerifiedPostImage(post: {
       if (exactLocal && exactLocal === raw) {
         return raw;
       }
-      // Mismatched bundled photo — ignore it and prefer exact match or live verified fetch
+      // Mismatched bundled photo: ignore it and prefer exact match or live verified fetch
       return exactLocal;
     }
 

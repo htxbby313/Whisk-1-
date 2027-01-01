@@ -47,7 +47,7 @@ The homepage currently transfers about 9.3 MB on first load.
 ## 5. Make `/pricing` its own page
 `/pricing` currently renders the homepage and scrolls down to billing.
 - Give `/pricing` a dedicated page with its own heading and a simple comparison of the free option, the $4.99 single-trip unlock, the $9.99 monthly Passport, and the $79.99 annual Passport.
-- When the visitor has no trip, change "Unlock this trip — $4.99 once" to "Start a trip, then unlock for $4.99" and send them into trip planning.
+- When the visitor has no trip, change "Unlock this trip: $4.99 once" to "Start a trip, then unlock for $4.99" and send them into trip planning.
 - Make sure the server-rendered HTML and the page visitors see match.
 
 ## 6. Accessibility and small fixes
