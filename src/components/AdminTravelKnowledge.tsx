@@ -241,9 +241,9 @@ async function getAdminAuthHeaders(): Promise<Record<string, string>> {
 }
 
 function formatShortDate(iso?: string | null): string {
-  if (!iso) return '—';
+  if (!iso) return 'n/a';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '—';
+  if (Number.isNaN(d.getTime())) return 'n/a';
   return d.toLocaleDateString(undefined, {
     month: 'short',
     day: 'numeric',
@@ -963,7 +963,7 @@ export const AdminTravelKnowledge: React.FC<{ reviewerName?: string | null }> = 
       const statusLabel =
         LIVE_STATUS_META[lv?.status as keyof typeof LIVE_STATUS_META]?.label || 'Checked live';
       setNotice(
-        `Live check for "${entry.name}": ${statusLabel}${lv?.note ? ` — ${lv.note}` : ''}`
+        `Live check for "${entry.name}": ${statusLabel}${lv?.note ? `: ${lv.note}` : ''}`
       );
       await Promise.all([loadStats(), loadEntries()]);
     } catch (err: any) {
@@ -1033,7 +1033,7 @@ export const AdminTravelKnowledge: React.FC<{ reviewerName?: string | null }> = 
             <Database className="w-4 h-4 text-slate-400" />
           </div>
           <div className="text-3xl font-extrabold tracking-tight tabular-nums mt-2 text-[var(--whisk-navy)]">
-            {stats?.activeEntries ?? '—'}
+            {stats?.activeEntries ?? 'n/a'}
           </div>
           <div className="text-xs text-slate-500 mt-1.5 tabular-nums">
             {stats ? `${stats.bySource.seeded} starter · ${stats.bySource.auto_learned} auto-learned` : 'Loading...'}
@@ -1046,7 +1046,7 @@ export const AdminTravelKnowledge: React.FC<{ reviewerName?: string | null }> = 
             <MapPin className="w-4 h-4 text-slate-400" />
           </div>
           <div className="text-3xl font-extrabold tracking-tight tabular-nums mt-2 text-[var(--whisk-navy)]">
-            {stats?.destinationsCount ?? '—'}
+            {stats?.destinationsCount ?? 'n/a'}
           </div>
           <div className="text-xs text-slate-500 mt-1.5 tabular-nums">
             {stats ? `Across 5 travel categories` : 'Loading...'}
@@ -1059,7 +1059,7 @@ export const AdminTravelKnowledge: React.FC<{ reviewerName?: string | null }> = 
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-3xl font-extrabold tracking-tight tabular-nums mt-2 text-[var(--whisk-navy)]">
-            {stats?.verifiedCount ?? '—'}
+            {stats?.verifiedCount ?? 'n/a'}
           </div>
           <div className="text-xs text-slate-500 mt-1.5 tabular-nums">
             {stats
@@ -1074,7 +1074,7 @@ export const AdminTravelKnowledge: React.FC<{ reviewerName?: string | null }> = 
             <RefreshCw className="w-4 h-4 text-slate-400" />
           </div>
           <div className="text-3xl font-extrabold tracking-tight tabular-nums mt-2 text-[var(--whisk-navy)]">
-            {stats?.totalRecalls ?? '—'}
+            {stats?.totalRecalls ?? 'n/a'}
           </div>
           <div className="text-xs text-slate-500 mt-1.5 tabular-nums">
             {stats ? `${stats.totalDiscoveries} cumulative discoveries` : 'Loading...'}
@@ -1238,7 +1238,7 @@ export const AdminTravelKnowledge: React.FC<{ reviewerName?: string | null }> = 
                           <span className={`font-semibold ${liveMeta.textClass}`}>
                             {liveMeta.label}
                           </span>
-                          {' — '}
+                          {': '}
                           <span>{item.liveVerification.note}</span>
                         </div>
                       </div>
@@ -1684,7 +1684,7 @@ export const AdminTravelKnowledge: React.FC<{ reviewerName?: string | null }> = 
 
         {!stats?.recentRecallEvents?.length ? (
           <div className="text-xs text-slate-500 py-3">
-            No itinerary recall events logged yet—generate any trip to see live recall telemetry here.
+            No itinerary recall events logged yet. Generate any trip to see live recall telemetry here.
           </div>
         ) : (
           <div className="divide-y divide-slate-100">

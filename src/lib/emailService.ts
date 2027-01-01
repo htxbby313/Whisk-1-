@@ -515,20 +515,20 @@ export async function sendWelcomeEmail(params: {
     heading: `Your passport is ready, ${firstName}.`,
     bodyHtml: `
       <p style="margin:0 0 14px;">Hi ${safeName},</p>
-      <p style="margin:0 0 14px;">Welcome to <strong>Whisk</strong> — thoughtful, walkable day-by-day travel planning built around your dates, your pace, and the real-world spots locals actually return to.</p>
+      <p style="margin:0 0 14px;">Welcome to <strong>Whisk</strong>: thoughtful, walkable day-by-day travel planning built around your dates, your pace, and the real-world spots locals actually return to.</p>
       <p style="margin:0;">Save favorite spots directly from the homepage, explore niche seasonal experiences, and build your first custom itinerary free whenever you're ready.</p>
     `,
     ctaLabel: 'Start Planning on Whisk',
     ctaUrl: appUrl,
   });
 
-  const text = `Hi ${firstName},\n\nWelcome to Whisk (${appUrl}) — thoughtful, walkable day-by-day travel planning built around your dates, your pace, and real-world local spots.\n\nReply anytime to support@whisk.travel.\n— The Whisk Team`;
+  const text = `Hi ${firstName},\n\nWelcome to Whisk (${appUrl}): thoughtful, walkable day-by-day travel planning built around your dates, your pace, and real-world local spots.\n\nReply anytime to support@whisk.travel.\nThe Whisk Team`;
 
   return dispatchEmail({
     to: params.to,
     fromAlias: 'hello',
     replyTo: WHISK_EMAIL_ALIASES.support.address,
-    subject: params.isTest ? '[Test] Welcome to Whisk — Your Passport Is Ready' : 'Welcome to Whisk — Your Passport Is Ready',
+    subject: params.isTest ? '[Test] Welcome to Whisk: Your Passport Is Ready' : 'Welcome to Whisk: Your Passport Is Ready',
     html,
     text,
     template: params.isTest ? 'test' : 'welcome',
@@ -550,7 +550,7 @@ export async function sendPaymentReceiptEmail(params: {
 
   const html = wrapEditorialEmailLayout({
     eyebrow: 'Whisk Passport Receipt',
-    heading: `Payment confirmed — ${params.planName}`,
+    heading: `Payment confirmed: ${params.planName}`,
     bodyHtml: `
       <p style="margin:0 0 16px;">Thank you for upgrading with Whisk! Your account has been unlocked and is ready for your next trip.</p>
       <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:14px;padding:16px;margin-bottom:16px;">
@@ -573,15 +573,15 @@ export async function sendPaymentReceiptEmail(params: {
     ctaUrl: appUrl,
   });
 
-  const text = `Payment confirmed — ${params.planName}\n\nAmount Paid: ${params.amountFormatted}\nReference: ${params.sessionId || 'Verified via Stripe'}\n\nYour Whisk Passport is active now at ${appUrl}. Manage billing anytime or reply to support@whisk.travel.`;
+  const text = `Payment confirmed: ${params.planName}\n\nAmount Paid: ${params.amountFormatted}\nReference: ${params.sessionId || 'Verified via Stripe'}\n\nYour Whisk Passport is active now at ${appUrl}. Manage billing anytime or reply to support@whisk.travel.`;
 
   return dispatchEmail({
     to: params.to,
     fromAlias: 'billing',
     replyTo: WHISK_EMAIL_ALIASES.support.address,
     subject: params.isTest
-      ? `[Test] Whisk Passport Receipt — ${params.planName}`
-      : `Whisk Passport Receipt — ${params.planName}`,
+      ? `[Test] Whisk Passport Receipt: ${params.planName}`
+      : `Whisk Passport Receipt: ${params.planName}`,
     html,
     text,
     template: params.isTest ? 'test' : 'receipt',
@@ -666,7 +666,7 @@ export async function sendDay1ItineraryEmail(params: {
       ${unlockCopy}
       <p style="margin:0;">Partner hotel maps on Whisk may earn a commission if you book, at no extra cost to you.</p>
     `,
-    ctaLabel: params.unlocked ? 'Open your itinerary' : 'Unlock this trip — $4.99 once',
+    ctaLabel: params.unlocked ? 'Open your itinerary' : 'Unlock this trip: $4.99 once',
     ctaUrl: params.unlocked ? appUrl : unlockUrl,
   });
 
@@ -675,7 +675,7 @@ export async function sendDay1ItineraryEmail(params: {
     params.unlocked
       ? `Open Whisk: ${appUrl}`
       : `Unlock every remaining day for $4.99 once, or save $40/yr with Annual Passport: ${unlockUrl}`
-  }\n\n— The Whisk Team`;
+  }\n\nThe Whisk Team`;
 
   return dispatchEmail({
     to: params.to,
@@ -719,7 +719,7 @@ export async function sendGuidePlannerEmail(params: {
     ctaUrl: plannerUrl,
   });
 
-  const text = `Here is the Whisk guide you asked for: ${title}\n${guideUrl}\n\nBuild your custom ${city} itinerary free: ${plannerUrl}\nDay 1 is free on a Whisk account.\n\n— The Whisk Team`;
+  const text = `Here is the Whisk guide you asked for: ${title}\n${guideUrl}\n\nBuild your custom ${city} itinerary free: ${plannerUrl}\nDay 1 is free on a Whisk account.\n\nThe Whisk Team`;
 
   return dispatchEmail({
     to: params.to,
@@ -773,7 +773,7 @@ export async function sendAdminTestEmail(params: {
     to: params.to,
     fromAlias: params.fromAlias,
     replyTo: WHISK_EMAIL_ALIASES.support.address,
-    subject: `Test Email from ${aliasInfo.address} — Whisk`,
+    subject: `Test Email from ${aliasInfo.address}: Whisk`,
     html,
     text,
     template: 'test',

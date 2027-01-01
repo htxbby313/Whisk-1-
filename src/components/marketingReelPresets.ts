@@ -325,7 +325,7 @@ export function buildAutoReelPrompts(
       soundscapeSummary: soundscape.shortSummary,
       cinematographyPrompt:
         `Bring this exact ${dest} travel photograph gently to life as a calm, museum-grade 35mm cinema frame: ` +
-        `preserve the exact landmark architecture and composition while adding subtle, realistic natural motion—soft clouds drifting, warm sunlight shimmering across water or stone, gentle breeze stirring foliage, and tiny distant lights twinkling. ` +
+        `preserve the exact landmark architecture and composition while adding subtle, realistic natural motion. Soft clouds drifting, warm sunlight shimmering across water or stone, gentle breeze stirring foliage, and tiny distant lights twinkling. ` +
         `${soundscape.audioDirective} ` +
         LUXURY_CINEMA_GUARDRAILS,
       suggestedCaption: `Wish you were here: ${dest} ✨\n\nFrom postcard dream to walkable Boarding Pass in 30 seconds at whisk.travel · @whisk.travel\n\n${hashtags}`,

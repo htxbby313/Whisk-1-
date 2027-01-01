@@ -167,14 +167,14 @@ Use Google Search Grounding to perform TWO tasks for Destination: "${destination
 
 ${categoryConstraint}
 
-TASK 1 — REAL-TIME VERIFICATION OF INTERNAL DATABASE ENTRIES:
+TASK 1: REAL-TIME VERIFICATION OF INTERNAL DATABASE ENTRIES:
 ${
   dbVerificationList
     ? `Verify the current real-world operating status, hours/seasonal notes, and official website of these internal database entries:\n${dbVerificationList}`
     : 'No existing internal database entries matched; return an empty "verifiedInternal" array.'
 }
 
-TASK 2 — EXTERNAL LIVE DISCOVERY:
+TASK 2: EXTERNAL LIVE DISCOVERY:
 Find up to 5 real-world, currently operating experiences, venues, airlines/transit links, hotels, parks, or local tips outside the list above that strongly match the destination and query.
 
 Return strict JSON matching the schema:

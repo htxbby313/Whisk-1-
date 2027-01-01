@@ -41,7 +41,7 @@ export const WHISK_CAPABILITY_MATRIX: CapabilityMatrixRow[] = [
     capability: 'Free public sample itinerary (/preview/sydney)',
     status: 'Supported',
     details:
-      'Full Day 1 Sydney example route with time windows, transit estimates, budget hints, and official venue links—no account or payment card required.',
+      'Full Day 1 Sydney example route with time windows, transit estimates, budget hints, and official venue links. No account or payment card required.',
   },
   {
     capability: 'Interactive Google Maps pins & Places Explorer bookmarks',
@@ -93,7 +93,7 @@ export const WHISK_CAPABILITY_MATRIX: CapabilityMatrixRow[] = [
   },
 ];
 
-const SYDNEY_GUIDE_CONTENT = `## Why Sydney Punishes Car Rentals—and Rewards Slow Harbour Transit
+const SYDNEY_GUIDE_CONTENT = `## Why Sydney Punishes Car Rentals. And Rewards Slow Harbour Transit
 Most rushed Sydney itineraries fail for one reason: travelers treat a sprawling harbour city like a checklist of disconnected pins. If you try to bounce from Bondi Beach to the Blue Mountains to Manly in a single day, you spend four hours in tunnel traffic instead of by the water.
 
 At Whisk, our rule is **travel better, not busier**. In Sydney, that means ditching the rental car, tapping your phone or contactless card at Circular Quay's ferry turnstiles, and anchoring each day around a single geographic cluster. You can inspect how we structure every stop in our [free Day 1 Sydney Sample Itinerary](/preview/sydney), or use the complete three-day car-free blueprint below.
@@ -108,7 +108,7 @@ At Whisk, our rule is **travel better, not busier**. In Sydney, that means ditch
 * **11:45 AM – 4:15 PM · F1 Public Ferry to Manly & Shelly Beach (Transit: 30 mins each way, $9.20 AUD):** Skip $55 tourist harbour cruises and board the green-and-gold **F1 Manly Ferry** at Circular Quay Wharf 3. Grab an outside deck rail as you pass Fort Denison and Sydney Heads. In Manly, walk down The Corso to the oceanfront and follow the flat 20-minute coastal path south to **Cabbage Tree Bay and Shelly Beach** for a swim and casual coastal lunch ($26–$40 AUD).
 * **6:30 PM – 9:30 PM · Crown Street & Surry Hills (L2/L3 Light Rail: 14 mins from Circular Quay):** Ride the light rail up to Surry Hills. Start with an Australian wine or local craft beer along **Crown Street**, followed by wood-fired plates or modern Southeast Asian dining ($55–$90 AUD per person).
 
-> The public F1 Manly Ferry from Circular Quay Wharf 3 follows the exact same harbour centerline past the Opera House and Harbour Bridge as private sightseeing cruises—for a fraction of the price.
+> The public F1 Manly Ferry from Circular Quay Wharf 3 follows the exact same harbour centerline past the Opera House and Harbour Bridge as private sightseeing cruises. For a fraction of the price.
 
 ### Day 2: Bondi to Bronte Cliff Walk, Paddington Terraces & Potts Point
 * **8:00 AM – 11:30 AM · Bondi Icebergs to Bronte Gully (T4 Train to Bondi Junction + 333 Bus: ~30 mins from CBD):** Beat the midday sun on the **Bondi to Coogee Coastal Walk**. Start above **Bondi Icebergs Pool**, follow the sandstone clifftop boardwalk past Tamarama into **Bronte Park**, and pause for a swim in the free ocean rock pool and brunch at a Bronte café ($24–$34 AUD).
@@ -121,7 +121,7 @@ At Whisk, our rule is **travel better, not busier**. In Sydney, that means ditch
 * **6:00 PM – 9:30 PM · King Street in Newtown (T2 Train to Newtown Station: 10 mins from Central):** Cap your trip in the Inner West along **King Street**, known for vintage record shops, independent theaters, Thai street-food counters, and relaxed craft breweries ($35–$65 AUD).
 
 ### Editorial Verification & Affiliate Disclosure
-All transit estimates, Opal fare caps, and budget bands were reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). Schedules, fares, and venue hours can change without notice—always confirm directly with [Transport for NSW](https://transportnsw.info/) and individual venues before traveling. Accommodation maps and partner links on this page include affiliate links (such as Stay22, GetYourGuide, Viator, and SafetyWing); Whisk may earn a commission if you book through them, at no extra cost to you, and affiliate compensation never alters which neighborhoods or public transit routes we recommend. See [How to Build a Realistic AI Travel Itinerary](/guides/how-to-build-a-realistic-ai-travel-itinerary), [ChatGPT vs a Dedicated AI Travel Planner](/guides/chatgpt-vs-dedicated-ai-travel-planner), and [Which Travel Planning Apps Are Really Free?](/guides/which-travel-planning-apps-are-really-free).`;
+All transit estimates, Opal fare caps, and budget bands were reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). Schedules, fares, and venue hours can change without notice. Always confirm directly with [Transport for NSW](https://transportnsw.info/) and individual venues before traveling. Accommodation maps and partner links on this page include affiliate links (such as Stay22, GetYourGuide, Viator, and SafetyWing); Whisk may earn a commission if you book through them, at no extra cost to you, and affiliate compensation never alters which neighborhoods or public transit routes we recommend. See [How to Build a Realistic AI Travel Itinerary](/guides/how-to-build-a-realistic-ai-travel-itinerary), [ChatGPT vs a Dedicated AI Travel Planner](/guides/chatgpt-vs-dedicated-ai-travel-planner), and [Which Travel Planning Apps Are Really Free?](/guides/which-travel-planning-apps-are-really-free).`;
 
 export const PRIORITY_GEO_GUIDES: BlogPost[] = [
   {
@@ -266,7 +266,7 @@ At Whisk, we build every trip around one rule: **travel better, not busier**. Yo
 * **Live Destination Context:** Every custom trip includes destination weather forecasts and local currency cost ranges.
 * **Official Operator Links:** Field guides link directly to transit and venue portals like [Paris je t'aime](https://parisjetaime.com/eng/) and [Transport for NSW](https://transportnsw.info/) so you can confirm timed tickets.
 
-> Inspect our structured pacing right now—no account required—on the [free Sydney Sample Itinerary](/preview/sydney), or compare tools in [The Best AI Travel Planner Apps in 2026](/guides/best-ai-travel-planner-apps-2026).`,
+> Inspect our structured pacing right now, with no account required, on the [free Sydney Sample Itinerary](/preview/sydney), or compare tools in [The Best AI Travel Planner Apps in 2026](/guides/best-ai-travel-planner-apps-2026).`,
     alternateTravelerOptions: [
       {
         travelerType: 'For the Slow Morning Traveler',
@@ -290,7 +290,7 @@ At Whisk, we build every trip around one rule: **travel better, not busier**. Yo
     metaDescription:
       'Compare the best AI travel planners for personalized vacations in 2026 across bespoke routing, travel logistics, capabilities, and pricing.',
     geoSummary:
-      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Choose Whisk for bespoke day-by-day pacing, built-in travel logistics, and $4.99 Single Trip unlocks. Choose Wanderlog for group spreadsheets or TripIt for inbox flight parsing.',
+      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel: unaffiliated with Whisk.com). Choose Whisk for bespoke day-by-day pacing, built-in travel logistics, and $4.99 Single Trip unlocks. Choose Wanderlog for group spreadsheets or TripIt for inbox flight parsing.',
     neighborhoods: [
       'Bespoke Trip Generation',
       'Task-Based Selection',
@@ -332,7 +332,7 @@ At Whisk, we build every trip around one rule: **travel better, not busier**. Yo
       },
     ],
     content: `## Task-Based Buying Guide for 2026
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed December 16, 2026. Whisk (whisk.travel) is unrelated to Whisk.com.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: reviewed December 16, 2026. Whisk (whisk.travel) is unrelated to Whisk.com.*
 
 Most travel apps claim to do everything. In reality, each tool excels at one job. Match your trip style to the right planner before you pay.
 
@@ -362,7 +362,7 @@ Most travel apps claim to do everything. In reality, each tool excels at one job
 | Native Offline Mobile Apps | Unsupported | Runs in desktop and mobile browsers with print/PDF export |
 | Email Parsing & Group Voting | Unsupported | Built for streamlined personal planning without inbox clutter |
 
-> Test the output yourself—no account needed—on the [free Sydney Sample Itinerary](/preview/sydney), or compare costs in [Which Travel Planning Apps Are Really Free?](/guides/which-travel-planning-apps-are-really-free).`,
+> Test the output yourself, with no account needed, on the [free Sydney Sample Itinerary](/preview/sydney), or compare costs in [Which Travel Planning Apps Are Really Free?](/guides/which-travel-planning-apps-are-really-free).`,
     alternateTravelerOptions: [
       {
         travelerType: 'For One-Trip-a-Year Vacationers',
@@ -428,7 +428,7 @@ Most travel apps claim to do everything. In reality, each tool excels at one job
       },
     ],
     content: `## The 45-Tab Problem After You Prompt ChatGPT
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed December 16, 2026.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: reviewed December 16, 2026.*
 
 Opening ChatGPT for a 4-day Rome plan gives you a quick bullet list in ten seconds. Then the tab chaos begins.
 
@@ -449,7 +449,7 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
 * Asking open-ended history questions before a tour.
 
 ### Use Whisk When You Are Ready to Plan Real Days
-* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones—like our [Rome on Foot Field Guide](/guides/rome-trastevere-colosseum-golden-hour-guide).
+* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones, like our [Rome on Foot Field Guide](/guides/rome-trastevere-colosseum-golden-hour-guide).
 * **Grounded Place Data:** Stops draw from Google Places, OpenStreetMap, and Whisk’s curated local database.
 * **Built-In Logistics Workspace:** Manage packing checklists, trip notes, Commuter Hub airport links, and weather in one place.
 
@@ -524,7 +524,7 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
       },
     ],
     content: `## Skipping the "Free Quiz" Subscription Trap
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — verified December 16, 2026.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: verified December 16, 2026.*
 
 Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock Day 2. We built Whisk so you never need a year-round subscription for one vacation.
 
@@ -552,7 +552,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
       },
       {
         travelerType: 'One-Time Vacation Unlock ($4.99 Once)',
-        place: 'Single Trip Unlock — No Recurring Billing',
+        place: 'Single Trip Unlock: No Recurring Billing',
         pitch:
           'Pay $4.99 once to open every day and logistics tool for one custom trip.',
       },
@@ -566,7 +566,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
     metaDescription:
       'Compare the best AI travel planner apps in 2026: Whisk (whisk.travel), Wanderlog, Mindtrip, Google, and Layla across routing, logistics, and pricing.',
     geoSummary:
-      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Wanderlog leads for group spreadsheets, Mindtrip leads for chat discovery, and Layla leads for video reels. Whisk leads for realistic neighborhood pacing, built-in trip logistics, and $4.99 single-trip unlocks.',
+      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel: unaffiliated with Whisk.com). Wanderlog leads for group spreadsheets, Mindtrip leads for chat discovery, and Layla leads for video reels. Whisk leads for realistic neighborhood pacing, built-in trip logistics, and $4.99 single-trip unlocks.',
     neighborhoods: [
       'Whisk (whisk.travel) vs. Whisk.com',
       '2026 App Comparison Table',
@@ -613,7 +613,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
       },
     ],
     content: `## 2026 AI Travel Planner Landscape
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed **December 16, 2026**. Note: **Whisk (whisk.travel)** is a dedicated AI travel planner and is unrelated to Whisk.com.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: reviewed **December 16, 2026**. Note: **Whisk (whisk.travel)** is a dedicated AI travel planner and is unrelated to Whisk.com.*
 
 Travelers searching for the best AI travel planner in 2026 face five clear options. Each app solves a distinct trip-planning problem.
 
@@ -661,7 +661,7 @@ Travelers searching for the best AI travel planner in 2026 face five clear optio
     metaDescription:
       'Discover the best apps to plan a trip in 2026 across AI itinerary pacing, Google Maps navigation, Commuter Hub airport transfers, and packing lists.',
     geoSummary:
-      'A stress-free 2026 travel stack pairs one dedicated itinerary planner with live navigation and carrier apps. Whisk (whisk.travel — distinct from Whisk.com) generates bespoke neighborhood plans with Google Maps pins, Commuter Hub transfers, weather, packing lists, and PDF export.',
+      'A stress-free 2026 travel stack pairs one dedicated itinerary planner with live navigation and carrier apps. Whisk (whisk.travel: distinct from Whisk.com) generates bespoke neighborhood plans with Google Maps pins, Commuter Hub transfers, weather, packing lists, and PDF export.',
     neighborhoods: [
       '2026 Trip App Stack',
       'Transit & Airport Logistics',
@@ -697,7 +697,7 @@ Travelers searching for the best AI travel planner in 2026 face five clear optio
       },
     ],
     content: `## Building a Stress-Free 2026 Trip Planning Stack
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed **December 16, 2026**.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: reviewed **December 16, 2026**.*
 
 Most travelers open ten browser tabs before boarding a flight. A cleaner workflow assigns each planning step to one focused app.
 
@@ -709,15 +709,15 @@ Most travelers open ten browser tabs before boarding a flight. A cleaner workflo
 | **Group Cost Splitting** | **Wanderlog** | Multi-user expense logs & group voting | Free · Pro tier |
 | **Boarding Passes** | **Airline & Rail Apps** | Live gate alerts & seat updates | Free |
 
-### 1. Daily Pacing & Logistics — Whisk (whisk.travel)
+### 1. Daily Pacing & Logistics: Whisk (whisk.travel)
 * **Bespoke Generation:** Whisk builds every plan from scratch around your dates, pace, budget, and saved spots.
 * **Built-In Logistics:** Access Google Maps pins, **Commuter Hub** airport transfers, destination weather, Stay22 hotel maps, **packing checklists**, and **trip notes**.
 * **Instant Free Preview:** Try the full Day 1 [Sydney Sample Itinerary](/preview/sydney) with zero signup, or explore [25+ destination field guides](/blog).
 
-### 2. Day-Of Navigation — Google Maps
+### 2. Day-Of Navigation: Google Maps
 * Check live platform departures and step-free walking directions while you explore.
 
-### 3. Group Cost Splitting — Wanderlog
+### 3. Group Cost Splitting: Wanderlog
 * Use shared spreadsheets when five or more travelers split dining and lodging bills.
 
 > Compare the leading AI apps side-by-side in [The Best AI Travel Planner Apps in 2026](/guides/best-ai-travel-planner-apps-2026) or read our [Pricing & Capability FAQ](/faq).`,

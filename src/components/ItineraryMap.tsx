@@ -1033,7 +1033,7 @@ export const ItineraryMap: React.FC<ItineraryMapProps> = ({
         } else {
           // Allow user retry if no pins came back
           delete hydratedTripIdsRef.current[itinerary.id];
-          setGeocodeError('Could not pin these stops yet — tap Retry to try again.');
+          setGeocodeError('Could not pin these stops yet: tap Retry to try again.');
         }
       }
     } catch (err: any) {

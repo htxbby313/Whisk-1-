@@ -61,7 +61,7 @@ export const HomepageDayExample: React.FC<HomepageDayExampleProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
                 <div className="flex items-center gap-2 text-xs font-bold text-[var(--whisk-navy)]">
                   <Compass className="w-4 h-4 text-[var(--whisk-terracotta)]" />
-                  <span>Morning, Afternoon &amp; Evening — one walkable loop</span>
+                  <span>Morning, Afternoon &amp; Evening: one walkable loop</span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
                   <ShieldCheck className="w-3.5 h-3.5 text-slate-400" />

@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { ArrowRight, Compass, MapPin, Search, Shuffle } from 'lucide-react';
+import { Compass, Search, Shuffle } from 'lucide-react';
 import {
   buildPlannerHref,
   destinationSearchHaystack,
@@ -16,6 +16,8 @@ import { listAllDestinationGuides } from '../data/homepageDestinations';
 const DESTINATION_GUIDES = listAllDestinationGuides();
 import { buildGuidePath } from '../utils/guideUrls';
 import { WorldwidePlannerBar } from './WorldwidePlannerBar';
+import { GuideCard } from './GuideCard';
+import { SectionHeader } from './SectionHeader';
 
 interface DestinationsHubPageProps {
   onBackHome: () => void;
@@ -77,7 +79,7 @@ export const DestinationsHubPage: React.FC<DestinationsHubPageProps> = ({
   };
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 space-y-8 animate-in fade-in duration-500">
+    <main className="whisk-page animate-in fade-in duration-500">
       <button
         type="button"
         onClick={onBackHome}
@@ -110,7 +112,7 @@ export const DestinationsHubPage: React.FC<DestinationsHubPageProps> = ({
             <button
               type="button"
               onClick={() => onStartPlanning()}
-              className="vibrant-gradient text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md hover:opacity-95 transition-opacity cursor-pointer"
+              className="whisk-btn whisk-btn-primary"
             >
               Plan a trip free
             </button>
@@ -121,7 +123,7 @@ export const DestinationsHubPage: React.FC<DestinationsHubPageProps> = ({
                 event.preventDefault();
                 onOpenSamplePreview();
               }}
-              className="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold no-underline"
+              className="whisk-btn whisk-btn-secondary"
             >
               See a live sample itinerary
             </a>
@@ -134,7 +136,7 @@ export const DestinationsHubPage: React.FC<DestinationsHubPageProps> = ({
         Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
       </p>
 
-      <section aria-label="Destination filters" className="bg-white rounded-3xl border border-slate-200/80 p-4 sm:p-5 space-y-4">
+      <section aria-label="Destination filters" className="whisk-card p-4 sm:p-5 space-y-4">
         <div className="flex flex-col lg:flex-row gap-3 lg:items-center">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -215,66 +217,42 @@ export const DestinationsHubPage: React.FC<DestinationsHubPageProps> = ({
       </section>
 
       {filteredGuides.length > 0 ? (
-        <section aria-label="Featured destination guides" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <section aria-label="Featured destination guides" className="space-y-4">
+          <SectionHeader
+            eyebrow="Featured guides"
+            title="Destination field guides"
+            description="Browse a featured city, then plan any other destination with Whisk."
+            tone="navy"
+            surface="bright"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredGuides.map((guide) => (
-            <article
+            <GuideCard
               key={guide.slug}
-              className="group overflow-hidden bg-white rounded-3xl border border-slate-200/80 shadow-sm"
-            >
-              <div className="relative h-48 overflow-hidden">
-                <img
-                  src={getDestinationPublicImage(guide.imageKey)}
-                  srcSet={getDestinationPublicImageSrcSet(guide.imageKey)}
-                  sizes="(max-width: 640px) 100vw, 33vw"
-                  alt={guide.imageAlt}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-                />
-                <span className="absolute left-3 top-3 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/55 text-white text-[11px] font-bold">
-                  <MapPin className="w-3 h-3" />
-                  {guide.destination}
-                </span>
-              </div>
-              <div className="p-5 space-y-3">
-                <div className="flex flex-wrap gap-1.5">
-                  <span className="px-2 py-1 rounded-lg bg-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                    {guide.region}
-                  </span>
-                  <span className="px-2 py-1 rounded-lg bg-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                    {guide.daysLabel}
-                  </span>
-                  <span className="px-2 py-1 rounded-lg bg-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-600">
-                    {guide.transitStyle}
-                  </span>
-                </div>
-                <h2 className="text-lg font-black text-[var(--whisk-navy)] leading-snug">{guide.title}</h2>
-                <p className="text-sm text-slate-600 leading-relaxed">{guide.highlights.join(' · ')}</p>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
-                  <a
-                    href={buildGuidePath(guide.slug)}
-                    onClick={(event) => {
-                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                      event.preventDefault();
-                      onOpenGuide(guide.slug);
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[var(--whisk-navy)] text-white text-xs font-bold no-underline"
-                  >
-                    Read Guide <ArrowRight className="w-3.5 h-3.5" />
-                  </a>
-                  <a
-                    href={buildPlannerHref(guide.destination)}
-                    onClick={(event) => {
-                      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                      event.preventDefault();
-                      onStartPlanning(guide.destination);
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-slate-200 text-[var(--whisk-terracotta)] text-xs font-bold no-underline"
-                  >
-                    Plan {guide.city} Trip
-                  </a>
-                </div>
-              </div>
-            </article>
+              href={buildGuidePath(guide.slug)}
+              title={guide.title}
+              description={guide.highlights.join(' · ')}
+              imageSrc={getDestinationPublicImage(guide.imageKey)}
+              imageSrcSet={getDestinationPublicImageSrcSet(guide.imageKey)}
+              imageAlt={guide.imageAlt}
+              destination={guide.destination}
+              onOpen={() => onOpenGuide(guide.slug)}
+              footer={
+                <a
+                  href={buildPlannerHref(guide.destination)}
+                  onClick={(event) => {
+                    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    onStartPlanning(guide.destination);
+                  }}
+                  className="whisk-btn whisk-btn-secondary"
+                >
+                  Plan {guide.city} trip
+                </a>
+              }
+            />
           ))}
+          </div>
         </section>
       ) : (
         <div className="bg-white rounded-3xl p-8 text-center border border-slate-200/80 space-y-3">

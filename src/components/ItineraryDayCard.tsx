@@ -392,7 +392,7 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
               Day {day.dayNumber}
               {dateLabel ? ` · ${dateLabel}` : ''}
             </div>
-            <h2 className="text-lg sm:text-xl font-black text-[var(--whisk-navy)] tracking-tight leading-snug truncate">
+            <h2 className="whisk-section-title whisk-section-title--navy truncate">
               {day.theme}
             </h2>
           </div>
@@ -730,7 +730,7 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
               onClick={onUnlock}
               className="w-full vibrant-gradient text-white py-2.5 px-4 rounded-xl font-bold text-xs tracking-wide cursor-pointer"
             >
-              Unlock this trip — $4.99
+              Unlock this trip: $4.99
             </button>
           </div>
         </div>

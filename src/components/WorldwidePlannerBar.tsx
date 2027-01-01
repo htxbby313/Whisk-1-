@@ -34,7 +34,7 @@ export const WorldwidePlannerBar: React.FC<WorldwidePlannerBarProps> = ({
         {heading}
       </div>
       <p className="text-sm text-slate-600 font-medium">
-        Type any city, country, or region — Lisbon, Seoul, Patagonia, Banff — and Whisk will start a custom itinerary.
+        Type any city, country, or region, such as Lisbon, Seoul, Patagonia, or Banff, and Whisk will start a custom itinerary.
       </p>
       <div className={`flex gap-2 ${compact ? 'flex-col' : 'flex-col sm:flex-row'}`}>
         <label className="sr-only" htmlFor="whisk-worldwide-destination">
@@ -50,7 +50,7 @@ export const WorldwidePlannerBar: React.FC<WorldwidePlannerBarProps> = ({
         />
         <button
           type="submit"
-          className="vibrant-gradient text-white px-5 h-12 rounded-2xl text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          className="whisk-btn whisk-btn-primary whitespace-nowrap"
         >
           <Plane className="w-3.5 h-3.5" />
           Plan this trip

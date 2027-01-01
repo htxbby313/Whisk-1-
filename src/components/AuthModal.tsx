@@ -211,7 +211,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     subtitle ||
     (mode === 'reset'
       ? 'Enter the email address on your account and we will send a reset link.'
-      : 'Choose Google, Apple, Email, or a Whisk Username — whichever suits you best.');
+      : 'Choose Google, Apple, Email, or a Whisk Username: whichever suits you best.');
 
   return (
     <NativeDialog

@@ -2,6 +2,7 @@ import * as React from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { MembershipTier } from '../../types';
 import { LegalDocId } from '../legal/catalog';
+import { SectionHeader } from './SectionHeader';
 const SubscriptionPaymentSection = React.lazy(() =>
   import('./SubscriptionPaymentSection').then((module) => ({
     default: module.SubscriptionPaymentSection,
@@ -62,23 +63,19 @@ export const PricingPage: React.FC<PricingPageProps> = ({
   const hasTrip = Boolean(itineraryId);
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 space-y-8">
-      <header className="space-y-3 max-w-3xl">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--whisk-terracotta)]">
-          Whisk pricing
-        </p>
-        <h1 className="text-3xl sm:text-5xl font-black text-[var(--whisk-navy)] tracking-tight">
-          What Whisk costs
-        </h1>
-        <p className="text-sm sm:text-base text-slate-600 font-medium leading-relaxed">
-          Start free, unlock one trip for $4.99, or choose Monthly Passport Explorer at $9.99/month
-          or Annual Passport Cartographer at $79.99/year. Charges appear as WHISK.TRAVEL.
-        </p>
-      </header>
+    <main className="whisk-page">
+      <SectionHeader
+        as="h1"
+        eyebrow="Whisk pricing"
+        title="What Whisk costs"
+        description="Start free, unlock one trip for $4.99, or choose Monthly Passport Explorer at $9.99/month or Annual Passport Cartographer at $79.99/year. Charges appear as WHISK.TRAVEL."
+        tone="navy"
+        surface="bright"
+      />
 
       <section aria-label="Plan comparison" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
         {TIERS.map((tier) => (
-          <article key={tier.name} className="bg-white rounded-3xl border border-slate-200 p-5 space-y-2">
+          <article key={tier.name} className="whisk-card p-5 space-y-2">
             <h2 className="text-sm font-black text-[var(--whisk-navy)]">{tier.name}</h2>
             <p className="text-xl font-black text-[var(--whisk-navy)]">{tier.price}</p>
             <p className="text-xs text-slate-600 leading-relaxed">{tier.detail}</p>
@@ -94,7 +91,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({
           <button
             type="button"
             onClick={onStartTrip}
-            className="vibrant-gradient text-white px-5 py-3 rounded-2xl text-xs font-bold cursor-pointer"
+            className="whisk-btn whisk-btn-primary"
           >
             Start a trip, then unlock for $4.99
           </button>

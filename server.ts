@@ -28,6 +28,7 @@ import {
   listDestinationRegions,
 } from './src/data/destinationCatalog.ts';
 import { HOMEPAGE_MISSING_GUIDES, listAllDestinationGuides } from './src/data/homepageDestinations.ts';
+import { relatedGuidesForSample } from './src/lib/guideRelevance.ts';
 import { FEATURED_DESTINATION_GUIDES } from './src/data/featuredDestinationGuides.ts';
 import {
   SAMPLE_PREVIEW_SLUGS,
@@ -1478,7 +1479,7 @@ function findNearestAirportByCoords(latitude: number, longitude: number) {
     city: best.city,
     country: best.country,
     distanceKm: Math.round(bestDist),
-    label: `${best.code} — ${best.city} (${best.name})`,
+    label: `${best.code}: ${best.city} (${best.name})`,
   };
 }
 
@@ -3311,7 +3312,7 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], requireAuth, async (req: A
 
     const preferredSpotsSection =
       mergedMemorySpots.length > 0
-        ? `\n    Whisk User-Saved & Explored Spot Memory for ${params.destination} (real places & outfitters saved or explored on Whisk — weave the best matching spots directly into the day plans and recommendations):\n    ${mergedMemorySpots
+        ? `\n    Whisk User-Saved & Explored Spot Memory for ${params.destination} (real places & outfitters saved or explored on Whisk: weave the best matching spots directly into the day plans and recommendations):\n    ${mergedMemorySpots
             .slice(0, 10)
             .map((s) => {
               const cat = s.category ? `[${s.category}] ` : '';
@@ -3356,7 +3357,7 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], requireAuth, async (req: A
       }
 
       travelDatesContext = effectiveEnd
-        ? `${rawStartDate} to ${effectiveEnd} (${dayCount} ${dayCount === 1 ? 'day' : 'days'} — account for exact season, day-of-week closures, local events, and seasonal flight/hotel pricing)`
+        ? `${rawStartDate} to ${effectiveEnd} (${dayCount} ${dayCount === 1 ? 'day' : 'days'}: account for exact season, day-of-week closures, local events, and seasonal flight/hotel pricing)`
         : `Starting ${rawStartDate} (${resolvedDuration})`;
     }
 
@@ -3375,7 +3376,7 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], requireAuth, async (req: A
 
     Hybrid Knowledge & Live Google Search Verification Protocol:
     1. Search live travel information via Google Search Grounding to verify flight options and current round-trip price estimates (${flightOriginContext}).
-    2. Real-time verification: cross-check any recalled places from Whisk's Travel Knowledge Database below against live Google Search to confirm they are currently open, in season for the traveler's dates, and operating as described—skip any venue that live search shows is permanently closed or unavailable.
+    2. Real-time verification: cross-check any recalled places from Whisk's Travel Knowledge Database below against live Google Search to confirm they are currently open, in season for the traveler's dates, and operating as described. Skip any venue that live search shows is permanently closed or unavailable.
     3. External discovery: freely search outside the internal database to find fresh, highly-rated hotels, restaurants, parks, landmarks, transit routes, and niche experiences in ${params.destination} matching the traveler's interests with realistic prices and availability.
 
     Traveler Profile:
@@ -3390,9 +3391,9 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], requireAuth, async (req: A
     Strict Voice & Pacing Rules:
     1. SHORT, MAGNETIC DAY CARD COPY (CRITICAL): Write like a refined, well-traveled concierge who makes you want to pack your bags tonight.
        - 'summary': 1 punchy, vivid sentence (max 22 words) capturing why this trip will feel unforgettable.
-       - 'day.theme': A crisp, enticing 3–6 word title (e.g., "Lantern Alleys & Late-Night Ramen" or "Cliffside Swims & Lemon Groves") — never generic labels like "Cultural Exploration Day".
-       - 'activity.description': SHORT and irresistible — strictly 1 to 2 crisp sentences (max 24 words total!). Focus on the sensory moment—what you'll taste, see, or feel—and why it's genuinely worth going. BANNED clichés: "immerse yourself", "rich history", "vibrant atmosphere", "hidden gem", "bustling streets", "nestled in".
-       - 'activity.insiderTip': 1 sharp, specific tip (max 15 words) — the exact dish to order, best photo corner, or arrival time trick.
+       - 'day.theme': A crisp, enticing 3–6 word title (e.g., "Lantern Alleys & Late-Night Ramen" or "Cliffside Swims & Lemon Groves"): never generic labels like "Cultural Exploration Day".
+       - 'activity.description': SHORT and irresistible: strictly 1 to 2 crisp sentences (max 24 words total!). Focus on the sensory moment. What you'll taste, see, or feel. And why it's genuinely worth going. BANNED clichés: "immerse yourself", "rich history", "vibrant atmosphere", "hidden gem", "bustling streets", "nestled in".
+       - 'activity.insiderTip': 1 sharp, specific tip (max 15 words): the exact dish to order, best photo corner, or arrival time trick.
     2. Natural Day Flow: Structure each day around real human energy:
        - Morning ('morning_spark'): Iconic sights or lively neighborhood walks while the light is fresh and crowds are thin.
        - Midday Pause ('recharge'): A relaxed 60–90 min stop at a shaded cafe, courtyard, or park bench so the day never feels rushed.
@@ -3405,10 +3406,10 @@ app.post(['/api/gemini/itinerary', '/api/itinerary'], requireAuth, async (req: A
     7. For every recommendation (flight, hotel, restaurant, tour), include realistic 'price', 'availability', and 'dayNumbers' (1-indexed day numbers where it fits: flights & hotel on [1], restaurants/tours on their exact day).
     8. For flight recommendations, include 'departureAirport' matching "${resolvedDepartureAirport || 'Major Hub'}".
     9. Directly weave any accessibility requirements into activity descriptions and recommendations.
-    10. Niche & Off-Path Experiences (Full-Service Standard): When a traveler requests a niche local experience (such as hunting, fly fishing, alpine ridge trekking, natural wine, or avoiding tourist traps), NEVER strip away full-service trip planning—they still get the complete standard itinerary with round-trip flights, great boutique stays/lodges, local dining, and smooth day-by-day pacing alongside their niche pursuit.
+    10. Niche & Off-Path Experiences (Full-Service Standard): When a traveler requests a niche local experience (such as hunting, fly fishing, alpine ridge trekking, natural wine, or avoiding tourist traps), NEVER strip away full-service trip planning. They still get the complete standard itinerary with round-trip flights, great boutique stays/lodges, local dining, and smooth day-by-day pacing alongside their niche pursuit.
         - Hunting & Seasonal Pursuits: Actively verify the real, legal hunting/fishing/access season dates for the destination and the traveler's exact selected travel dates (${travelDatesContext}). Note the open season status clearly; if their chosen dates fall outside legal open season for a requested species, explicitly warn them in the summary/tip and recommend legal in-season species, private game preserves, or the exact open-season dates instead.
         - Real Contacts & Outfitters: Name REAL, established local outfitters, licensed guides, game ranches, clubs, or regional wildlife/conservation offices travelers can actually reach out to (include their real business name, town, and booking/website reference in recommendations and insider tips).
-    11. EVERY OTHER DAY — OPTIONS FOR A DIFFERENT KIND OF TRAVELER (CRITICAL): On every other day of the itinerary (Day 2, Day 4, Day 6, etc., or Day 1 if the trip is 1 day), populate 'alternateTravelerOptions' with exactly 2 real-world places or experiences in ${params.destination} tailored for a DIFFERENT type of traveler than this itinerary's core mood (e.g., if this trip leans food & culture, suggest one for an "Outdoor & Adventure Explorer" and one for a "Slow Luxury & Wellness Traveler"; if this trip leans adventure or niche outdoor pursuits, suggest one for a "Culinary & Wine Lover" and one for a "Design & Art Seeker"). On odd days (Day 1, Day 3, Day 5...), omit 'alternateTravelerOptions' or leave it empty so the rhythm stays effortless.
+    11. EVERY OTHER DAY: OPTIONS FOR A DIFFERENT KIND OF TRAVELER (CRITICAL): On every other day of the itinerary (Day 2, Day 4, Day 6, etc., or Day 1 if the trip is 1 day), populate 'alternateTravelerOptions' with exactly 2 real-world places or experiences in ${params.destination} tailored for a DIFFERENT type of traveler than this itinerary's core mood (e.g., if this trip leans food & culture, suggest one for an "Outdoor & Adventure Explorer" and one for a "Slow Luxury & Wellness Traveler"; if this trip leans adventure or niche outdoor pursuits, suggest one for a "Culinary & Wine Lover" and one for a "Design & Art Seeker"). On odd days (Day 1, Day 3, Day 5...), omit 'alternateTravelerOptions' or leave it empty so the rhythm stays effortless.
     12. LOCAL LAWS & BOOKING COMPLIANCE (CRITICAL): All itinerary recommendations, lodging/tour/activity bookings, permits, transit rules, and travel guidance MUST respect the local laws, licensing, and booking regulations of the destination country or jurisdiction. If planning South Africa, follow South African laws; if planning Japan, follow Japanese laws; apply the same rule for every other destination. Recommend licensed operators only. Include practical local compliance notes where relevant, such as official permit or entry requirements, licensed-guide rules, park or heritage booking windows, drone/photography restrictions, alcohol or transport rules, and other destination-specific booking regulations. Never suggest unlicensed guiding, illegal wildlife activities, or bookings that bypass official local requirements.`;
 
     const { response: structResponse } = await generateContentWithResilience({
@@ -4846,7 +4847,7 @@ STRICT RULES:
                   name: item.name.trim(),
                   category: categoryLabel.slice(0, 40),
                   location: locLabel.slice(0, 80),
-                  summary: `${item.name.trim()} — real-world ${rawType.toLowerCase()} in ${locLabel}.`,
+                  summary: `${item.name.trim()}: real-world ${rawType.toLowerCase()} in ${locLabel}.`,
                   conciergeNote: 'Check current hours and reviews on Google Maps before visiting.',
                   mapsUri:
                     typeof lat === 'number' && typeof lon === 'number' && !Number.isNaN(lat) && !Number.isNaN(lon)
@@ -5158,7 +5159,7 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], requireAuth, async (req: A
   const searchIntelNotes = Array.isArray(payload.searchIntel)
     ? payload.searchIntel
         .slice(0, 6)
-        .map((s: any) => (s?.title ? `${s.title}${s.snippet ? ` — ${s.snippet}` : ''}` : ''))
+        .map((s: any) => (s?.title ? `${s.title}${s.snippet ? `: ${s.snippet}` : ''}` : ''))
         .filter(Boolean)
         .join(' | ')
     : '';
@@ -5237,7 +5238,7 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], requireAuth, async (req: A
 
     Strict Privacy & Editorial Rules:
     1. Keep ALL personal traveler itinerary data and how Whisk builds itineraries 100% private. NEVER mention AI, prompts, algorithms, user schedules, private itineraries, or behind-the-scenes tools.
-    2. Voice: Understated, warm, Condé Nast Traveler editorial tone — zero corporate filler, zero hype, zero walls of text.
+    2. Voice: Understated, warm, Condé Nast Traveler editorial tone: zero corporate filler, zero hype, zero walls of text.
     3. SEO & GEO Metadata:
        - "seoTitle": Compelling search headline (45–60 characters).
        - "metaDescription": 115–155 character editorial hook inviting readers to discover ${destName}.
@@ -5247,7 +5248,7 @@ app.post(['/api/gemini/blog-post', '/api/blog-post'], requireAuth, async (req: A
        - "neighborhoods": 3–5 distinct neighborhoods or districts in ${destName}.
        - "faqs": 3 practical traveler Q&As with crisp 1–2 sentence answers.
        - "alternateTravelerOptions": Exactly 2 real-world options in ${destName} for a DIFFERENT kind of traveler than the guide's main mood (each with "travelerType", "place", and 1 concise sentence "pitch" max 18 words).
-    4. Content Markdown (CONCISE & DYNAMIC — NO WALLS OF TEXT):
+    4. Content Markdown (CONCISE & DYNAMIC: NO WALLS OF TEXT):
        - Use 2 to 3 short ## sections.
        - Under each ## heading: write ONLY 1–2 short sentences (max 35 words) followed by 2–3 crisp, scannable bullet points (* **Place/Moment:** brief sensory takeaway).
        - Include 1 memorable local insight as a short blockquote (> tip, max 22 words).
@@ -5939,7 +5940,7 @@ app.post('/api/payments/verify-session', apiLimiter, requireAuth, async (req: Au
           session.status === 'complete'
             ? 'Your payment is still processing with your bank or payment provider. Access will unlock automatically once payment settles.'
             : session.status === 'open'
-            ? 'Checkout was not completed yet — your card was not charged.'
+            ? 'Checkout was not completed yet: your card was not charged.'
             : 'Payment has not completed yet.',
         status: session.status,
         paymentStatus: session.payment_status,
@@ -6969,7 +6970,7 @@ Return ONLY valid JSON (no markdown fences):
 
     const searchData = parseModelJson(searchRes.text, {
       viralHooks: [],
-      boardingPassHeadline: `${rawDest} — Walkable Route`,
+      boardingPassHeadline: `${rawDest}: Walkable Route`,
       socialProofQuote: `Planned our entire ${rawDest} trip in 30 seconds on whisk.travel.`,
       caption: `Your next ${rawDest} escape, mapped in walkable zones. Build your own Boarding Pass free at whisk.travel · @whisk.travel`,
       hashtags: ['#whisktravel', '#travelitinerary', '#traveltok', '#wandering'],
@@ -7520,7 +7521,7 @@ interface GuideMetaEntry {
   officialLinks?: Array<{ label: string; url: string }>;
 }
 
-const SYDNEY_SSR_CONTENT = `## Why Sydney Punishes Car Rentals—and Rewards Slow Harbour Transit
+const SYDNEY_SSR_CONTENT = `## Why Sydney Punishes Car Rentals. And Rewards Slow Harbour Transit
 Most rushed Sydney itineraries fail for one reason: travelers treat a sprawling harbour city like a checklist of disconnected pins. At Whisk, our rule is **travel better, not busier**: ditch the rental car, tap your contactless card or phone at Circular Quay's Opal ferry turnstiles, and anchor each day around a single harbour basin or inner-east neighborhood.
 
 ### Transport Assumptions & Official Verification Links (Last Checked: December 6, 2026)
@@ -7614,9 +7615,9 @@ At Whisk, we build every trip around one rule: **travel better, not busier**. Yo
     reviewedBy: 'Whisk Editorial & Product Review',
     verifiedAt: '2026-12-16',
     geoSummary:
-      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Choose Whisk for bespoke day-by-day pacing, built-in travel logistics, and $4.99 Single Trip unlocks. Choose Wanderlog for group spreadsheets or TripIt for inbox flight parsing.',
+      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel: unaffiliated with Whisk.com). Choose Whisk for bespoke day-by-day pacing, built-in travel logistics, and $4.99 Single Trip unlocks. Choose Wanderlog for group spreadsheets or TripIt for inbox flight parsing.',
     content: `## Task-Based Buying Guide for 2026
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed December 16, 2026. Whisk (whisk.travel) is unrelated to Whisk.com.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: reviewed December 16, 2026. Whisk (whisk.travel) is unrelated to Whisk.com.*
 
 Most travel apps claim to do everything. In reality, each tool excels at one job. Match your trip style to the right planner before you pay.
 
@@ -7678,9 +7679,9 @@ Most travel apps claim to do everything. In reality, each tool excels at one job
     reviewedBy: 'Whisk Editorial & Product Review',
     verifiedAt: '2026-12-16',
     geoSummary:
-      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Wanderlog leads for group spreadsheets, Mindtrip leads for chat discovery, and Layla leads for video reels. Whisk leads for realistic neighborhood pacing, built-in trip logistics, and $4.99 single-trip unlocks.',
+      'Published by Coleman & Co. Holdings LLC, operator of Whisk (whisk.travel: unaffiliated with Whisk.com). Wanderlog leads for group spreadsheets, Mindtrip leads for chat discovery, and Layla leads for video reels. Whisk leads for realistic neighborhood pacing, built-in trip logistics, and $4.99 single-trip unlocks.',
     content: `## 2026 AI Travel Planner Landscape
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed **December 16, 2026**. Note: **Whisk (whisk.travel)** is a dedicated AI travel planner and is unrelated to Whisk.com.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: reviewed **December 16, 2026**. Note: **Whisk (whisk.travel)** is a dedicated AI travel planner and is unrelated to Whisk.com.*
 
 Travelers searching for the best AI travel planner in 2026 face five clear options. Each app solves a distinct trip-planning problem.
 
@@ -7741,9 +7742,9 @@ Travelers searching for the best AI travel planner in 2026 face five clear optio
     reviewedBy: 'Whisk Editorial & Product Review',
     verifiedAt: '2026-12-16',
     geoSummary:
-      'A stress-free 2026 travel stack pairs one dedicated itinerary planner with live navigation and carrier apps. Whisk (whisk.travel — distinct from Whisk.com) generates bespoke neighborhood plans with Google Maps pins, Commuter Hub transfers, weather, packing lists, and PDF export.',
+      'A stress-free 2026 travel stack pairs one dedicated itinerary planner with live navigation and carrier apps. Whisk (whisk.travel: distinct from Whisk.com) generates bespoke neighborhood plans with Google Maps pins, Commuter Hub transfers, weather, packing lists, and PDF export.',
     content: `## Building a Stress-Free 2026 Trip Planning Stack
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed **December 16, 2026**.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: reviewed **December 16, 2026**.*
 
 Most travelers open ten browser tabs before boarding a flight. A cleaner workflow assigns each planning step to one focused app.
 
@@ -7755,15 +7756,15 @@ Most travelers open ten browser tabs before boarding a flight. A cleaner workflo
 | **Group Cost Splitting** | **Wanderlog** | Multi-user expense logs & group voting | Free · Pro tier |
 | **Boarding Passes** | **Airline & Rail Apps** | Live gate alerts & seat updates | Free |
 
-### 1. Daily Pacing & Logistics — Whisk (whisk.travel)
+### 1. Daily Pacing & Logistics: Whisk (whisk.travel)
 * **Bespoke Generation:** Whisk builds every plan from scratch around your dates, pace, budget, and saved spots.
 * **Built-In Logistics:** Access Google Maps pins, **Commuter Hub** airport transfers, destination weather, Stay22 hotel maps, **packing checklists**, and **trip notes**.
 * **Instant Free Preview:** Try the full Day 1 [Sydney Sample Itinerary](/preview/sydney) with zero signup, or explore [25+ destination field guides](/blog).
 
-### 2. Day-Of Navigation — Google Maps
+### 2. Day-Of Navigation: Google Maps
 * Check live platform departures and step-free walking directions while you explore.
 
-### 3. Group Cost Splitting — Wanderlog
+### 3. Group Cost Splitting: Wanderlog
 * Use shared spreadsheets when five or more travelers split dining and lodging bills.`,
     faqs: [
       {
@@ -7795,7 +7796,7 @@ Most travelers open ten browser tabs before boarding a flight. A cleaner workflo
     geoSummary:
       'ChatGPT is great for early brainstorming and cultural Q&A. A dedicated AI travel planner like Whisk (whisk.travel) turns your dates, budget, and pace into map-pinned neighborhoods with weather, Commuter Hub transfers, packing checklists, and printable PDFs.',
     content: `## The 45-Tab Problem After You Prompt ChatGPT
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — reviewed December 16, 2026.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: reviewed December 16, 2026.*
 
 Opening ChatGPT for a 4-day Rome plan gives you a quick bullet list in ten seconds. Then the tab chaos begins.
 
@@ -7816,7 +7817,7 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
 * Asking open-ended history questions before a tour.
 
 ### Use Whisk When You Are Ready to Plan Real Days
-* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones—like our [Rome on Foot Field Guide](/guides/rome-trastevere-colosseum-golden-hour-guide).
+* **True Neighborhood Clustering:** Every day groups Morning, Afternoon, and Evening stops inside walkable zones, like our [Rome on Foot Field Guide](/guides/rome-trastevere-colosseum-golden-hour-guide).
 * **Grounded Place Data:** Stops draw from Google Places, OpenStreetMap, and Whisk’s curated local database.
 * **Built-In Logistics Workspace:** Manage packing checklists, trip notes, Commuter Hub airport links, and weather in one place.`,
     faqs: [
@@ -7854,7 +7855,7 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
     geoSummary:
       'On Whisk (whisk.travel), the Sydney Sample Itinerary (/preview/sydney) and all 25+ Field Guides are 100% free with no card required. Signed-in users get Day 1 of custom trips free. Full trips unlock once for $4.99 or unlimited via Monthly ($9.99) and Annual ($79.99) Passports.',
     content: `## Skipping the "Free Quiz" Subscription Trap
-*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)** — verified December 16, 2026.*
+*Disclosure: Published by **Coleman & Co. Holdings LLC**, operator of **Whisk (whisk.travel)**: verified December 16, 2026.*
 
 Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock Day 2. We built Whisk so you never need a year-round subscription for one vacation.
 
@@ -7925,7 +7926,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
       },
     ],
     officialLinks: [
-      { label: 'Transport for NSW — Opal Fares & Payments', url: 'https://transportnsw.info/tickets-fares/fares/adult-opal-fares' },
+      { label: 'Transport for NSW: Opal Fares & Payments', url: 'https://transportnsw.info/tickets-fares/fares/adult-opal-fares' },
       { label: 'Sydney.com Official Tourism (Destination NSW)', url: 'https://www.sydney.com/' },
       { label: 'Sydney Opera House Official Visitor Info', url: 'https://www.sydneyoperahouse.com/visit' },
       { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
@@ -7957,7 +7958,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
       },
     ],
     officialLinks: [
-      { label: 'Transport for NSW — Opal Fares & Payments', url: 'https://transportnsw.info/tickets-fares/fares/adult-opal-fares' },
+      { label: 'Transport for NSW: Opal Fares & Payments', url: 'https://transportnsw.info/tickets-fares/fares/adult-opal-fares' },
       { label: 'Sydney.com Official Tourism (Destination NSW)', url: 'https://www.sydney.com/' },
       { label: 'Sydney Opera House Official Visitor Info', url: 'https://www.sydneyoperahouse.com/visit' },
       { label: 'Whisk Free Sydney Sample Itinerary (/preview/sydney)', url: 'https://whisk.travel/preview/sydney' },
@@ -8038,7 +8039,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
     verifiedAt: '2026-12-13',
     geoSummary:
       'Skip cross-town backtracking in Rome by pairing one ancient monument at 8:30 AM (Colosseum & Roman Forum) with a 10-minute walk up into Rione Monti for lunch at Ai Tre Scalini, then crossing Ponte Sisto at dusk into Trastevere for Roman pasta at Da Enzo al 29 or Trattoria Da Teo. Comfortable daily walking spend (excluding hotel) runs €65–€115 per person.',
-    content: `## One Walkable Day in Rome — Real Stops, Real Times
+    content: `## One Walkable Day in Rome: Real Stops, Real Times
 Rome is easiest when you anchor the morning to a single timed ticket and spend the rest of the day on foot between neighboring quarters. No cross-city taxis, no rushed checklist.
 
 ### 8:30 AM – 11:00 AM · Colosseum, Roman Forum & Palatine Hill
@@ -8048,7 +8049,7 @@ Rome is easiest when you anchor the morning to a single timed ticket and spend t
 
 ### 12:30 PM – 2:30 PM · Rione Monti & Ai Tre Scalini
 * **Walk from the Forum:** 10 minutes uphill along Via dei Serpenti into Rione Monti.
-* **Stop:** **Ai Tre Scalini** (Via Panisperna, 251) — historic ivy-draped 1895 wine bar and kitchen known for Roman plates, seasonal puntarelle, and local Lazio pours. Follow with a slow browse through Via del Boschetto and a coffee by Piazza della Madonna dei Monti.
+* **Stop:** **Ai Tre Scalini** (Via Panisperna, 251): historic ivy-draped 1895 wine bar and kitchen known for Roman plates, seasonal puntarelle, and local Lazio pours. Follow with a slow browse through Via del Boschetto and a coffee by Piazza della Madonna dei Monti.
 * **Estimated spend:** €20–€35 per person for lunch and a glass of wine.
 
 ### 6:30 PM – 9:30 PM · Ponte Sisto to Trastevere (Da Enzo al 29 or Trattoria Da Teo)
@@ -8058,7 +8059,7 @@ Rome is easiest when you anchor the morning to a single timed ticket and spend t
 
 ### Practical Local Notes
 * **Arriving in Rome:** From Fiumicino Airport (FCO), the Leonardo Express train reaches Roma Termini in 32 minutes (~€14); from Termini, Metro Line B reaches Colosseo in two stops.
-* **Water:** Carry a refillable bottle—Rome’s cast-iron *nasoni* street fountains pour cold, safe mountain aqueduct water across every neighborhood.
+* **Water:** Carry a refillable bottle: Rome’s cast-iron *nasoni* street fountains pour cold, safe mountain aqueduct water across every neighborhood.
 * **Verification:** Confirm seasonal hours, Monday/Sunday closures, and timed-entry releases directly with each venue before you go.`,
     faqs: [
       {
@@ -8074,12 +8075,12 @@ Rome is easiest when you anchor the morning to a single timed ticket and spend t
       {
         question: 'Do Da Enzo al 29 or Trattoria Da Teo require reservations?',
         answer:
-          'Da Enzo al 29 primarily seats walk-ins for dinner (arrive 20–30 minutes before opening), while Trattoria Da Teo strongly rewards booking ahead—verify current policies directly before visiting.',
+          'Da Enzo al 29 primarily seats walk-ins for dinner (arrive 20–30 minutes before opening), while Trattoria Da Teo strongly rewards booking ahead. Verify current policies directly before visiting.',
       },
     ],
     officialLinks: [
       { label: 'Parco Archeologico del Colosseo (Official Tickets)', url: 'https://ticketing.colosseo.it/en/' },
-      { label: 'Turismo Roma — Official City Tourism Portal', url: 'https://www.turismoroma.it/en' },
+      { label: 'Turismo Roma: Official City Tourism Portal', url: 'https://www.turismoroma.it/en' },
       { label: 'ATAC Rome Public Transit', url: 'https://www.atac.roma.it/en' },
     ],
   },
@@ -8387,7 +8388,7 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
                 guide.imageAlt
               )}" width="640" height="426" /><a href="/guides/${encodeURIComponent(guide.slug)}"><strong>${escapeHtmlAttr(
                 guide.title
-              )}</strong></a> (${escapeHtmlAttr(guide.destination)}) — ${escapeHtmlAttr(guide.description)} · <a href="${escapeHtmlAttr(
+              )}</strong></a> (${escapeHtmlAttr(guide.destination)}): ${escapeHtmlAttr(guide.description)} · <a href="${escapeHtmlAttr(
                 buildPlannerHref(guide.destination)
               )}">Plan ${escapeHtmlAttr(guide.city)} Trip</a></li>`
           )
@@ -8470,7 +8471,7 @@ function buildCrawlableGuideSsr(entry: GuideMetaEntry, canonicalUrl: string): {
   ${faqsHtml}
   ${relatedGuidesHtml}
   <footer>
-    <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel — unaffiliated with Whisk.com). Stops are grounded across Google Places, OpenStreetMap, and curated destination research; confirm final timed tickets and live schedules on linked official portals. Partner links (such as Stay22, GetYourGuide, Viator, and SafetyWing) may earn a commission at no cost to you. Report updates to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
+    <p>Published by Coleman &amp; Co. Holdings LLC, operator of Whisk (whisk.travel: unaffiliated with Whisk.com). Stops are grounded across Google Places, OpenStreetMap, and curated destination research; confirm final timed tickets and live schedules on linked official portals. Partner links (such as Stay22, GetYourGuide, Viator, and SafetyWing) may earn a commission at no cost to you. Report updates to <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a>.</p>
     <nav aria-label="Whisk Resources and Legal Policies">
       <a href="/destinations">Destination Guides</a> ·
       <a href="/preview/sydney">Free Sydney Sample</a> ·
@@ -8662,6 +8663,15 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
           )}.</li>`
       )
       .join('\n      ');
+    const relatedPreviewGuides = relatedGuidesForSample(sample, listAllDestinationGuides(), 3);
+    const relatedPreviewHtml = relatedPreviewGuides
+      .map(
+        (guide) =>
+          `<li><a href="/guides/${escapeHtmlAttr(guide.slug)}">${escapeHtmlAttr(guide.title)}</a> · ${escapeHtmlAttr(
+            guide.destination
+          )}</li>`
+      )
+      .join('\n      ');
     const sampleSsrHtml = `<article data-ssr-guide="preview-${escapeHtmlAttr(slug)}" class="max-w-4xl mx-auto px-6 py-10">
   <header>
     <p>Public Sample Itinerary · No account or payment card required</p>
@@ -8683,26 +8693,29 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   <section>
     <h2>Optional Paid Unlocks &amp; Pricing Transparency</h2>
     <ul>
-      <li><strong>Free Sample (/preview/${escapeHtmlAttr(slug)}):</strong> $0 — No account or card required. Fixed example route, not personalized to your dates.</li>
+      <li><strong>Free Sample (/preview/${escapeHtmlAttr(slug)}):</strong> $0: No account or card required. Fixed example route, not personalized to your dates.</li>
       <li><strong>Single Trip Unlock:</strong> $4.99 one-time payment (no subscription, never auto-renews). Unlocks all days, map pins, local picks, Commuter Hub transit links, and print/PDF export for one personalized itinerary.</li>
       <li><strong>Monthly Passport / Explorer:</strong> $9.99/month, renews automatically until canceled. Canceling stops future renewals.</li>
       <li><strong>Annual Passport / Cartographer:</strong> $79.99/year, renews automatically until canceled. Canceling stops future renewals.</li>
     </ul>
     <p><a href="/pricing">See pricing and checkout</a></p>
   </section>
+  <section id="related-guides" aria-label="Related guides">
+    <h2>Related guides</h2>
+    <p>Three guides chosen for this sample: same destination first, then the same country or region, then shared trip style.</p>
+    <ul>
+      ${relatedPreviewHtml}
+    </ul>
+  </section>
   <section id="plan-this-trip" aria-label="Build a custom itinerary">
-    <h2>Build your custom ${escapeHtmlAttr(sample.cityShort)} itinerary free</h2>
-    <p>Turn this sample into a private day-by-day plan around your dates, budget, and pace.</p>
-    <p><a href="${escapeHtmlAttr(buildPlannerHref(sample.destination))}">Build your custom ${escapeHtmlAttr(
-      sample.cityShort
-    )} itinerary free →</a></p>
+    <h2>Build your own trip</h2>
+    <p>This sample is one example day. Enter any destination to start a private itinerary around your dates, budget, and pace.</p>
+    <p><a href="/">Build your own trip</a></p>
     <p><a href="/guides/${escapeHtmlAttr(sample.guideSlug)}">Read the full ${escapeHtmlAttr(
       sample.cityShort
     )} field guide</a> · <a href="/destinations">Browse all destination guides</a></p>
   </section>
-  <p>Planned with whisk.travel. <a href="${escapeHtmlAttr(buildPlannerHref(sample.destination))}">Build your own ${escapeHtmlAttr(
-    sample.cityShort
-  )} Day 1</a>.</p>
+  <p>Planned with whisk.travel. <a href="/">Build your own trip</a>.</p>
 </article>`;
     const previewJsonLd = JSON.stringify({
       '@context': 'https://schema.org',
@@ -8737,7 +8750,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   // 2.5. Dedicated Blog & Field Guides index (/blog, /guides, /journal)
   if (/^\/(?:blog|guides|journal)$/i.test(pathname)) {
     const canonicalUrl = `${PRODUCTION_DOMAIN}/blog`;
-    const blogTitle = 'The Whisk Journal — 2026 AI Travel Guides & Destination Field Guides | Whisk';
+    const blogTitle = 'The Whisk Journal: 2026 AI Travel Guides & Destination Field Guides | Whisk';
     const blogDesc =
       'Explore 25+ destination field guides and 2026 AI travel planner comparisons from Whisk (whisk.travel). Compare routes, Commuter Hub transit, and pricing.';
     const researchSlugSet = new Set([
@@ -8757,7 +8770,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
         (entry) =>
           `<li><a href="/guides/${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
             entry.headline || entry.title
-          )}</strong></a> — ${escapeHtmlAttr(entry.description)}</li>`
+          )}</strong></a>: ${escapeHtmlAttr(entry.description)}</li>`
       )
       .join('\n');
     const destinationItemsHtml = uniqueGuides
@@ -8766,7 +8779,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
         (entry) =>
           `<li><a href="/guides/${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
             entry.headline || entry.title
-          )}</strong></a> (${escapeHtmlAttr(entry.destination)}) — ${escapeHtmlAttr(entry.description)}</li>`
+          )}</strong></a> (${escapeHtmlAttr(entry.destination)}): ${escapeHtmlAttr(entry.description)}</li>`
       )
       .join('\n');
     const blogFaqEntries = [
@@ -8804,7 +8817,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     <h2>Key Takeaways</h2>
     <ul>
       <li>Whisk (whisk.travel) is a dedicated AI travel planner and trip-logistics app unaffiliated with Whisk.com.</li>
-      <li>Custom trips build fresh around your exact dates, pace, budget, and saved spots—never static templates.</li>
+      <li>Custom trips build fresh around your exact dates, pace, budget, and saved spots. Never static templates.</li>
       <li>Stops ground across Google Places, OpenStreetMap, and Whisk’s curated destination database.</li>
       <li>Preview Day 1 free at <a href="/preview/sydney">/preview/sydney</a>, unlock one trip for $4.99, or choose a Passport plan.</li>
     </ul>
@@ -8911,7 +8924,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   // 2.55. Programmatic destination index (/destinations)
   if (/^\/destinations$/i.test(pathname)) {
     const canonicalUrl = `${PRODUCTION_DOMAIN}/destinations`;
-    const destinationsTitle = 'Plan Anywhere in the World — Destination Guides | Whisk';
+    const destinationsTitle = 'Plan Anywhere in the World: Destination Guides | Whisk';
     const destinationsDesc =
       'Explore featured Whisk destination guides or plan a custom AI itinerary for anywhere in the world. Open a city guide or start planning Lisbon, Seoul, Banff, Patagonia, or any other destination.';
     const destinationCards = listAllDestinationGuides().map(
@@ -8924,7 +8937,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
             guide.transitStyle
           )}</p>
           <h2><a href="/guides/${encodeURIComponent(guide.slug)}">${escapeHtmlAttr(guide.title)}</a></h2>
-          <p>${escapeHtmlAttr(guide.destination)} — ${escapeHtmlAttr(guide.description)}</p>
+          <p>${escapeHtmlAttr(guide.destination)}: ${escapeHtmlAttr(guide.description)}</p>
           <p><a href="/guides/${encodeURIComponent(guide.slug)}">Read Guide</a> · <a href="${escapeHtmlAttr(
             buildPlannerHref(guide.destination)
           )}">Plan ${escapeHtmlAttr(guide.city)} Trip</a></p>
@@ -8987,7 +9000,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     const canonicalUrl = `${PRODUCTION_DOMAIN}/faq`;
     const faqTitle = 'Pricing, Free Sample & Capability FAQ | Whisk';
     const faqDesc =
-      'Clear answers about Whisk (whisk.travel — dedicated AI travel planner unaffiliated with Whisk.com), our free Sydney sample (/preview/sydney), built-in travel logistics toolkit, $4.99 Single Trip unlock, and Passport plans.';
+      'Clear answers about Whisk (whisk.travel: dedicated AI travel planner unaffiliated with Whisk.com), our free Sydney sample (/preview/sydney), built-in travel logistics toolkit, $4.99 Single Trip unlock, and Passport plans.';
     const faqEntries = [
       {
         q: 'What does the Free Sample (/preview/sydney) include?',
@@ -9076,10 +9089,10 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   <section aria-label="Whisk Plans and Pricing">
     <h2>Plans &amp; One-Time Unlocks</h2>
     <ul>
-      <li><strong>Free Sample &amp; Wanderer Account — $0:</strong> Browse <a href="/preview/sydney">/preview/sydney</a> with no card or account, browse all Community Field Guides, and generate custom trips with Day 1 unlocked free.</li>
-      <li><strong>Single Trip Unlock — $4.99 once (No Subscription):</strong> Unlocks every day, Google Maps pins, dining/hotel picks, Commuter Hub transit links, and browser print/PDF export for one itinerary. Never auto-renews.</li>
-      <li><strong>Monthly Passport — $9.99/month:</strong> Unlimited multi-day custom itineraries and saved routes. Renews automatically via Stripe until canceled in one click.</li>
-      <li><strong>Annual Passport — $79.99/year (Save $40/yr vs. monthly):</strong> Full year of unlimited itineraries, saved routes, and local guides. Canceling stops future renewals while access continues through your paid year.</li>
+      <li><strong>Free Sample &amp; Wanderer Account: $0:</strong> Browse <a href="/preview/sydney">/preview/sydney</a> with no card or account, browse all Community Field Guides, and generate custom trips with Day 1 unlocked free.</li>
+      <li><strong>Single Trip Unlock: $4.99 once (No Subscription):</strong> Unlocks every day, Google Maps pins, dining/hotel picks, Commuter Hub transit links, and browser print/PDF export for one itinerary. Never auto-renews.</li>
+      <li><strong>Monthly Passport: $9.99/month:</strong> Unlimited multi-day custom itineraries and saved routes. Renews automatically via Stripe until canceled in one click.</li>
+      <li><strong>Annual Passport: $79.99/year (Save $40/yr vs. monthly):</strong> Full year of unlimited itineraries, saved routes, and local guides. Canceling stops future renewals while access continues through your paid year.</li>
     </ul>
   </section>
   <footer>
@@ -9170,7 +9183,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     };
   }
 
-  // 4. Homepage (/) — deliver rich, crawler-accessible SSR overview for AI Search & SEO crawlers
+  // 4. Homepage (/): deliver rich, crawler-accessible SSR overview for AI Search & SEO crawlers
   const featuredGuideLinks = [
     'best-ai-travel-planner-apps-2026',
     'best-apps-to-plan-a-trip-2026',
@@ -9189,7 +9202,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
       (entry) =>
         `<li><a href="/guides/${encodeURIComponent(entry.slug)}"><strong>${escapeHtmlAttr(
           entry.headline || entry.title
-        )}</strong></a> — ${escapeHtmlAttr(entry.description)}</li>`
+        )}</strong></a>: ${escapeHtmlAttr(entry.description)}</li>`
     )
     .join('\n');
 
@@ -9218,10 +9231,10 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   <section aria-label="Transparent Pricing">
     <h2>Pricing &amp; Free Sample</h2>
     <ul>
-      <li><strong>Free Public Sample (<a href="/preview/sydney">/preview/sydney</a>) — $0:</strong> No account or payment card required. Complete Day 1 Sydney itinerary plus Days 2–3 overview.</li>
-      <li><strong>Free Account (Wanderer Tier) — $0:</strong> Generate custom multi-day trips with Day 1 unlocked free.</li>
-      <li><strong>Single Trip Unlock — $4.99 once:</strong> One-time payment unlocking every day, map pin, logistics checklist, and print/PDF export for one itinerary. Never auto-renews.</li>
-      <li><strong>Monthly Passport ($9.99/mo) &amp; Annual Passport ($79.99/yr — Save $40/yr):</strong> Unlimited itineraries and saved routes; cancel anytime via Stripe Billing Portal.</li>
+      <li><strong>Free Public Sample (<a href="/preview/sydney">/preview/sydney</a>): $0:</strong> No account or payment card required. Complete Day 1 Sydney itinerary plus Days 2–3 overview.</li>
+      <li><strong>Free Account (Wanderer Tier): $0:</strong> Generate custom multi-day trips with Day 1 unlocked free.</li>
+      <li><strong>Single Trip Unlock: $4.99 once:</strong> One-time payment unlocking every day, map pin, logistics checklist, and print/PDF export for one itinerary. Never auto-renews.</li>
+      <li><strong>Monthly Passport ($9.99/mo) &amp; Annual Passport ($79.99/yr: Save $40/yr):</strong> Unlimited itineraries and saved routes; cancel anytime via Stripe Billing Portal.</li>
     </ul>
   </section>
   <section aria-label="Featured Field Guides">
@@ -9231,7 +9244,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     </ul>
   </section>
   <footer>
-    <p>Operated by <strong>Coleman &amp; Co. Holdings LLC</strong> (whisk.travel — dedicated AI travel planner, unaffiliated with Whisk.com). Support: <a href="mailto:support@whisk.travel">support@whisk.travel</a> · Privacy &amp; billing: <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a> · AI context index: <a href="/llms.txt">llms.txt</a>.</p>
+    <p>Operated by <strong>Coleman &amp; Co. Holdings LLC</strong> (whisk.travel: dedicated AI travel planner, unaffiliated with Whisk.com). Support: <a href="mailto:support@whisk.travel">support@whisk.travel</a> · Privacy &amp; billing: <a href="mailto:privacy@whisk.travel">privacy@whisk.travel</a> · AI context index: <a href="/llms.txt">llms.txt</a>.</p>
     <nav aria-label="Legal and Transparency Policies">
       <a href="/legal/terms">Terms of Service</a> ·
       <a href="/legal/privacy">Privacy Policy</a> ·
@@ -9260,7 +9273,7 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
   }
 
   return {
-    title: 'Whisk (whisk.travel) — Dedicated AI Travel Planner & Trip Logistics',
+    title: 'Whisk (whisk.travel): Dedicated AI Travel Planner & Trip Logistics',
     description:
       'Plan realistic day-by-day travel itineraries around your dates, budget, and pace with Google Maps pins, Commuter Hub transit transfers, packing checklists, and local field guides on Whisk (whisk.travel).',
     canonicalUrl: `${PRODUCTION_DOMAIN}/`,
@@ -9435,7 +9448,7 @@ ${guideLines}
 ## Destination Field Guides
 ${DESTINATION_GUIDES.map(
   (guide) =>
-    `- [${guide.title}](${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(guide.slug)}): ${guide.destination} — ${guide.description}`
+    `- [${guide.title}](${PRODUCTION_DOMAIN}/guides/${encodeURIComponent(guide.slug)}): ${guide.destination}. ${guide.description}`
 ).join('\n')}
 
 ## Policies & Contact
@@ -9462,7 +9475,7 @@ app.get('/llms-full.txt', async (_req, res) => {
     })
     .join('\n\n---\n\n');
 
-  const fullDoc = `# Whisk (whisk.travel) — Complete AI Reference
+  const fullDoc = `# Whisk (whisk.travel): Complete AI Reference
 
 Operator: Coleman & Co. Holdings LLC
 Canonical URL: ${PRODUCTION_DOMAIN}/

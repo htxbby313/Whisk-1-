@@ -603,7 +603,7 @@ export const StoryExporterModal: React.FC<StoryExporterModalProps> = ({
       ctx.lineTo(innerX + innerW, cursorY);
       ctx.stroke();
 
-      // 7. Highlighted Stops (3 airy, readable rows — zero clutter!)
+      // 7. Highlighted Stops (3 airy, readable rows: zero clutter!)
       cursorY += 54;
       ctx.fillStyle = theme.accent;
       ctx.font = '800 20px "Plus Jakarta Sans", system-ui, sans-serif';

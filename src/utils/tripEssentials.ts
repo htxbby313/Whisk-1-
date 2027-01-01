@@ -117,7 +117,7 @@ export function renderTripEssentialsSsrHtml(
           partner.id === 'airalo' && partner.envGated
             ? 'noopener noreferrer'
             : 'sponsored noopener noreferrer'
-        }">${escapeHtml(partner.label)}</a> — ${escapeHtml(partner.description)}</li>`
+        }">${escapeHtml(partner.label)}</a>: ${escapeHtml(partner.description)}</li>`
     )
     .join('');
   return `<section id="trip-essentials" aria-label="Trip Essentials partner links"><h2>Trip Essentials for ${escapeHtml(

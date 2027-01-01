@@ -179,7 +179,7 @@ const PRESET_CAMPAIGNS: PresetCampaign[] = [
     duration: '4 Days',
     cabinLabel: 'Bespoke',
     viralHook: 'Santorini sunset views without fighting 500 tourists.',
-    socialProofQuote: 'Whisk routed us to Imerovigli and Pyrgos—best caldera dinner of our lives.',
+    socialProofQuote: 'Whisk routed us to Imerovigli and Pyrgos. Best caldera dinner of our lives.',
     anchorSpots: [
       { name: 'Fira to Imerovigli Rim Walk', subtitle: 'Caldera · 8 AM shade-free ridge' },
       { name: 'Ammoudi Bay Sea Steps', subtitle: 'Below Oia · Volcanic cove swim' },
@@ -768,7 +768,7 @@ export const AdminMarketingStudio: React.FC<AdminMarketingStudioProps> = ({
         rawFootageUrl: rawFootageUrl || finished.videoBlobUrl,
         fileExtension: finished.fileExtension,
         interactionId: null,
-        caption: `${spec.viralHook}\n\n${slides.map((s) => `• ${s.name} — ${s.region}`).join('\n')}\n\nYour walkable route + shareable Boarding Pass at whisk.travel\n\n#whisktravel #polaroidtravel #luxurytravel #${spec.destLabel.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+        caption: `${spec.viralHook}\n\n${slides.map((s) => `• ${s.name}: ${s.region}`).join('\n')}\n\nYour walkable route + shareable Boarding Pass at whisk.travel\n\n#whisktravel #polaroidtravel #luxurytravel #${spec.destLabel.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
         hasStudioOutro: true,
         createdAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       };
@@ -2826,7 +2826,7 @@ export const AdminMarketingStudio: React.FC<AdminMarketingStudioProps> = ({
                 >
                   {CHAT_MODEL_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
-                      {opt.label} — {opt.note}
+                      {opt.label}: {opt.note}
                     </option>
                   ))}
                 </select>

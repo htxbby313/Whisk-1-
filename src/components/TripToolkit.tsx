@@ -338,7 +338,7 @@ export const TripToolkit: React.FC<TripToolkitProps> = ({
 
           {packingItems.length === 0 ? (
             <p className="text-center py-6 text-sm text-slate-400 font-medium">
-              No packing items yet—add your own or tap <strong>Bestie Suggest</strong> for tailored essentials!
+              No packing items yet. Add your own or tap <strong>Bestie Suggest</strong> for tailored essentials!
             </p>
           ) : (
             <div className="grid sm:grid-cols-2 gap-3">

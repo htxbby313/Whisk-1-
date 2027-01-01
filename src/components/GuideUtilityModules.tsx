@@ -2,7 +2,7 @@ import * as React from 'react';
 import { AlertTriangle, Camera, Clock, Scale, Wallet } from 'lucide-react';
 import { buildGuideCallouts, parseGuideTimedBlocks } from '../lib/guideModules';
 import { BookableStop } from './BookableStop';
-import { SectionTitle } from './SectionTitle';
+import { SectionHeader } from './SectionHeader';
 import { ScrollReveal } from './ScrollReveal';
 
 interface GuideUtilityModulesProps {
@@ -25,17 +25,13 @@ export const GuideUtilityModules: React.FC<GuideUtilityModulesProps> = ({
   const callouts = buildGuideCallouts({ destination, content, geoSummary });
   return (
     <section aria-labelledby="guide-modules-heading" className="space-y-5">
-      <div className="space-y-2">
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--whisk-terracotta)]">
-          Timed plan
-        </p>
-        <SectionTitle id="guide-modules-heading" tone="orange">
-          {city} in morning, lunch, afternoon, dinner, and evening blocks
-        </SectionTitle>
-        <p className="text-sm text-slate-600 font-medium">
-          Place names, walking times, and the booking rules that usually sit in separate tabs.
-        </p>
-      </div>
+      <SectionHeader
+        titleId="guide-modules-heading"
+        eyebrow="Timed plan"
+        title={`${city} in morning, lunch, afternoon, dinner, and evening blocks`}
+        description="Place names, walking times, and the booking rules that usually sit in separate tabs."
+        tone="orange"
+      />
 
       {photos.length > 0 && (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-2">

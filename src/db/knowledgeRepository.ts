@@ -632,12 +632,12 @@ export function formatRecalledKnowledgeForPrompt(
         .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : v}`)
         .join(', ');
       const metaStr = metaEntries ? ` | Details: ${metaEntries}` : '';
-      return `  - ${item.name}${price}${trustTag} — ${item.summary.slice(0, 170)}${tip}${metaStr}`;
+      return `  - ${item.name}${price}${trustTag}: ${item.summary.slice(0, 170)}${tip}${metaStr}`;
     });
     sections.push(`${CATEGORY_LABELS[cat]}:\n${lines.join('\n')}`);
   }
 
-  return `\n    Whisk Travel Knowledge Database Recall for ${destination} (structured memory across airlines/transit, stays, dining, parks/landmarks, and seasonal tips — weave the best matches into flights, hotels, daily stops, and insider guidance while prioritizing Editor-reviewed and Source-checked entries):\n    ${sections.join('\n    ')}`;
+  return `\n    Whisk Travel Knowledge Database Recall for ${destination} (structured memory across airlines/transit, stays, dining, parks/landmarks, and seasonal tips: weave the best matches into flights, hotels, daily stops, and insider guidance while prioritizing Editor-reviewed and Source-checked entries):\n    ${sections.join('\n    ')}`;
 }
 
 export async function listTravelKnowledge(filters: KnowledgeListFilters = {}) {

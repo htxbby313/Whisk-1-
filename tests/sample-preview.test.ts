@@ -30,7 +30,10 @@ test('homepage and sample page keep booking off the public sample', () => {
   const samplePage = fs.readFileSync(path.join(process.cwd(), 'src/components/SamplePreviewPage.tsx'), 'utf8');
   assert.match(app, /HomepageSampleCard/);
   assert.match(samplePage, /Photos and credits/);
-  assert.match(samplePage, /plan your own trip/);
+  assert.match(samplePage, /Plan your own trip/);
   assert.match(samplePage, /placeholder="Where to\?"/);
+  assert.match(samplePage, /relatedGuidesForSample\(sample, listAllDestinationGuides\(\), 3\)/);
+  assert.match(samplePage, /Build your own trip/);
+  assert.doesNotMatch(samplePage, /Plan this \{sample\.cityShort\} trip/);
   assert.doesNotMatch(samplePage, /Find Hotels Nearby/);
 });

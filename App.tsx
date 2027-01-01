@@ -102,6 +102,7 @@ import { HomepageTripIntake } from './src/components/HomepageTripIntake';
 import { HeroRotatingHeadline } from './src/components/HeroRotatingHeadline';
 import { HomepageSampleCard } from './src/components/HomepageSampleCard';
 import { SectionTitle } from './src/components/SectionTitle';
+import { SectionHeader } from './src/components/SectionHeader';
 import { ScrollReveal } from './src/components/ScrollReveal';
 import { polaroidCaptionStyle } from './src/lib/polaroidCaption';
 import { useOptionalBookingExperience } from './src/context/BookingExperienceContext';
@@ -189,7 +190,7 @@ const MapsQuotaBanner = () => (
 );
 
 function getUniqueTravelImage(destination: string, uniqueSeed?: string): string {
-  // ONLY return an exact bundled destination match — never assign an unrelated city's photo
+  // ONLY return an exact bundled destination match: never assign an unrelated city's photo
   return getExactDestinationImage(destination, uniqueSeed) || '';
 }
 
@@ -319,7 +320,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
         answer: "Rue Cler in the 7th arrondissement and Rue des Martyrs in the 9th remain lively neighborhood market streets with independent bakeries and sidewalk espresso bars."
       }
     ],
-    content: `## Why the Left Bank Still Wins Sunset\nEvery traveler pictures the Eiffel Tower, yet Paris reveals its best rhythm a few blocks away on tiled market lanes and corner zinc bars.\n\n### Morning Market Loop\n* Pick up warm croissants along **Rue Cler** before tour buses arrive.\n* Cross toward the **Musée Rodin** garden for quiet sculptures beneath blooming chestnuts.\n* Grab an afternoon espresso around **Place Furstenberg** in Saint-Germain.\n\n> Skip elevator queues at peak noon—golden hour from the Seine embankments gives you open skies, street music, and classic Parisian rooftops.`,
+    content: `## Why the Left Bank Still Wins Sunset\nEvery traveler pictures the Eiffel Tower, yet Paris reveals its best rhythm a few blocks away on tiled market lanes and corner zinc bars.\n\n### Morning Market Loop\n* Pick up warm croissants along **Rue Cler** before tour buses arrive.\n* Cross toward the **Musée Rodin** garden for quiet sculptures beneath blooming chestnuts.\n* Grab an afternoon espresso around **Place Furstenberg** in Saint-Germain.\n\n> Skip elevator queues at peak noon. Golden hour from the Seine embankments gives you open skies, street music, and classic Parisian rooftops.`,
     alternateTravelerOptions: [
       {
         travelerType: "For the Active Explorer",
@@ -395,7 +396,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
         answer: "Ravello sits high above the sea with Villa Cimbrone's Terrace of Infinity and noticeably calmer afternoon breezes than beach-level towns."
       }
     ],
-    content: `## Beat Coastal Traffic by Taking the Water\nThe Amalfi Coast rewards travelers who trade bumper-to-bumper highway tarmac for saltwater ferries and stone lemon staircases.\n\n### High-Low Coastal Strategy\n* Take the **first 9 AM ferry** into Positano harbor for beach swims before day-trippers dock.\n* Stroll next door from Amalfi town into peaceful **Atrani** via the whitewashed pedestrian tunnel.\n* Climb up to **Ravello** after 4 PM for cooler alpine-meets-sea panoramas.\n\n> Always pack linen shirts and grippy sandals—the coast's best vistas sit at the top of centuries-old limestone stairs.`,
+    content: `## Beat Coastal Traffic by Taking the Water\nThe Amalfi Coast rewards travelers who trade bumper-to-bumper highway tarmac for saltwater ferries and stone lemon staircases.\n\n### High-Low Coastal Strategy\n* Take the **first 9 AM ferry** into Positano harbor for beach swims before day-trippers dock.\n* Stroll next door from Amalfi town into peaceful **Atrani** via the whitewashed pedestrian tunnel.\n* Climb up to **Ravello** after 4 PM for cooler alpine-meets-sea panoramas.\n\n> Always pack linen shirts and grippy sandals. The coast's best vistas sit at the top of centuries-old limestone stairs.`,
     alternateTravelerOptions: [
       {
         travelerType: "For the Trail Runner & Hiker",
@@ -426,7 +427,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
     faqs: [
       {
         question: "How long does the Fira to Oia caldera hike take?",
-        answer: "Expect 2.5 to 3.5 hours at a relaxed photo pace along cobbled paths and pumice ridge trails with zero shade—start before 8:30 AM and carry water."
+        answer: "Expect 2.5 to 3.5 hours at a relaxed photo pace along cobbled paths and pumice ridge trails with zero shade. Start before 8:30 AM and carry water."
       },
       {
         question: "Where can you see the Santorini sunset without heavy Oia crowds?",
@@ -506,10 +507,10 @@ const INITIAL_ARTICLES: BlogPost[] = [
       },
       {
         question: "Is Zermatt accessible without a rental car?",
-        answer: "Yes—Zermatt is strictly car-free and connected seamlessly via Swiss SBB trains from Zurich, Geneva, and Brig straight into town."
+        answer: "Yes: Zermatt is strictly car-free and connected seamlessly via Swiss SBB trains from Zurich, Geneva, and Brig straight into town."
       }
     ],
-    content: `## Crisp Air & Granite Peaks in Car-Free Zermatt\nWith electric shuttles gliding past centuries-old larch barns, Zermatt blends effortless Swiss rail precision with wild high-alpine trails.\n\n### Peak Day Blueprint\n* Catch **sunrise on Kirchbrücke** before bakeries pull warm Nussgipfel from the oven.\n* Ascend via **Gornergrat Bahn** and hike down past **Riffelsee** mirror pools.\n* Break for sun-terrace rösti in the hillside hamlet of **Findeln** facing the Matterhorn east face.\n\n> Layer up even in July—temperatures above 2,800 meters shift fast between bright alpine sun and glacial breezes.`,
+    content: `## Crisp Air & Granite Peaks in Car-Free Zermatt\nWith electric shuttles gliding past centuries-old larch barns, Zermatt blends effortless Swiss rail precision with wild high-alpine trails.\n\n### Peak Day Blueprint\n* Catch **sunrise on Kirchbrücke** before bakeries pull warm Nussgipfel from the oven.\n* Ascend via **Gornergrat Bahn** and hike down past **Riffelsee** mirror pools.\n* Break for sun-terrace rösti in the hillside hamlet of **Findeln** facing the Matterhorn east face.\n\n> Layer up even in July. Temperatures above 2,800 meters shift fast between bright alpine sun and glacial breezes.`,
     imageUrl: LANDMARK_POLAROIDS[5].url,
     destination: "Swiss Alps, Switzerland",
     isPublished: true,
@@ -536,10 +537,10 @@ const INITIAL_ARTICLES: BlogPost[] = [
       },
       {
         question: "Do Da Enzo al 29 or Trattoria Da Teo take reservations?",
-        answer: "Da Enzo al 29 mainly seats dinner walk-ins (arrive 20–30 minutes before opening), while Trattoria Da Teo rewards booking ahead—always confirm current hours directly before visiting."
+        answer: "Da Enzo al 29 mainly seats dinner walk-ins (arrive 20–30 minutes before opening), while Trattoria Da Teo rewards booking ahead. Always confirm current hours directly before visiting."
       }
     ],
-    content: `## One Walkable Day in Rome — Real Stops, Real Times\nRome feels effortless when you anchor the morning to a single timed ticket and spend the rest of the day on foot between neighboring quarters.\n\n### 8:30 AM – 11:00 AM · Colosseum, Roman Forum & Palatine Hill\n* **Where:** Piazza del Colosseo, 1 (Metro Line B: Colosseo)\n* **Why early:** First timed entry beats midday heat and peak crowds. Reserve directly on **ticketing.colosseo.it** rather than street resellers.\n* **Estimated spend:** ~€18 standard 24-hour combined ticket (confirm current pricing and opening times on colosseo.it).\n\n### 12:30 PM – 2:30 PM · Rione Monti & Ai Tre Scalini\n* **Walk from the Forum:** 10 minutes uphill along Via dei Serpenti into Rione Monti.\n* **Stop:** **Ai Tre Scalini** (Via Panisperna, 251) — ivy-draped 1895 wine bar and kitchen for seasonal Roman plates and Lazio pours, followed by a slow browse along Via del Boschetto and espresso by Piazza della Madonna dei Monti.\n* **Estimated spend:** €20–€35 per person for lunch and wine.\n\n### 6:30 PM – 9:30 PM · Ponte Sisto to Trastevere (Da Enzo al 29 or Trattoria Da Teo)\n* **Walk or Tram:** 25-minute sunset stroll across pedestrian **Ponte Sisto** into Trastevere (or Tram 8 across the Tiber).\n* **Dinner:** Arrive just before opening at **Da Enzo al 29** (Via dei Vascellari, 29) for carciofi alla giudia and tonnarelli cacio e pepe, or book ahead at **Trattoria Da Teo** (Piazza dei Ponziani, 7A) on a quiet leafy square.\n* **Estimated spend:** €28–€48 per person with wine.\n\n> From Fiumicino Airport (FCO), the Leonardo Express train reaches Roma Termini in 32 minutes (~€14). Carry a refillable bottle—Rome's cast-iron nasoni street fountains pour cold mountain water year-round.`,
+    content: `## One Walkable Day in Rome: Real Stops, Real Times\nRome feels effortless when you anchor the morning to a single timed ticket and spend the rest of the day on foot between neighboring quarters.\n\n### 8:30 AM – 11:00 AM · Colosseum, Roman Forum & Palatine Hill\n* **Where:** Piazza del Colosseo, 1 (Metro Line B: Colosseo)\n* **Why early:** First timed entry beats midday heat and peak crowds. Reserve directly on **ticketing.colosseo.it** rather than street resellers.\n* **Estimated spend:** ~€18 standard 24-hour combined ticket (confirm current pricing and opening times on colosseo.it).\n\n### 12:30 PM – 2:30 PM · Rione Monti & Ai Tre Scalini\n* **Walk from the Forum:** 10 minutes uphill along Via dei Serpenti into Rione Monti.\n* **Stop:** **Ai Tre Scalini** (Via Panisperna, 251): ivy-draped 1895 wine bar and kitchen for seasonal Roman plates and Lazio pours, followed by a slow browse along Via del Boschetto and espresso by Piazza della Madonna dei Monti.\n* **Estimated spend:** €20–€35 per person for lunch and wine.\n\n### 6:30 PM – 9:30 PM · Ponte Sisto to Trastevere (Da Enzo al 29 or Trattoria Da Teo)\n* **Walk or Tram:** 25-minute sunset stroll across pedestrian **Ponte Sisto** into Trastevere (or Tram 8 across the Tiber).\n* **Dinner:** Arrive just before opening at **Da Enzo al 29** (Via dei Vascellari, 29) for carciofi alla giudia and tonnarelli cacio e pepe, or book ahead at **Trattoria Da Teo** (Piazza dei Ponziani, 7A) on a quiet leafy square.\n* **Estimated spend:** €28–€48 per person with wine.\n\n> From Fiumicino Airport (FCO), the Leonardo Express train reaches Roma Termini in 32 minutes (~€14). Carry a refillable bottle: Rome's cast-iron nasoni street fountains pour cold mountain water year-round.`,
     imageUrl: LANDMARK_POLAROIDS[6].url,
     destination: "Rome, Italy",
     isPublished: true,
@@ -565,7 +566,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
         answer: "Circuit 2 (Classic Circuit) and the upper terrace routes of Circuit 1 include the iconic Guardhouse overlook framing Huayna Picchu."
       }
     ],
-    content: `## High Andes to Misty Cloud Forest\nTracing the Urubamba River from stone Inca fortress towns down into subtropical orchid canyons is one of South America's great rail journeys.\n\n### Sacred Valley Blueprint\n* Base in **Ollantaytambo** to explore original Inca water channels and terraced granaries.\n* Ride the morning **Urubamba valley train** beneath towering granite peaks.\n* Enter **Machu Picchu** on either the first dawn bus or the calmer 2 PM afternoon entry.\n\n> Book official circuit tickets at least 6 to 8 weeks ahead—daily entry caps are strictly enforced by sector.`,
+    content: `## High Andes to Misty Cloud Forest\nTracing the Urubamba River from stone Inca fortress towns down into subtropical orchid canyons is one of South America's great rail journeys.\n\n### Sacred Valley Blueprint\n* Base in **Ollantaytambo** to explore original Inca water channels and terraced granaries.\n* Ride the morning **Urubamba valley train** beneath towering granite peaks.\n* Enter **Machu Picchu** on either the first dawn bus or the calmer 2 PM afternoon entry.\n\n> Book official circuit tickets at least 6 to 8 weeks ahead. Daily entry caps are strictly enforced by sector.`,
     imageUrl: LANDMARK_POLAROIDS[7].url,
     destination: "Machu Picchu, Peru",
     isPublished: true,
@@ -617,7 +618,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
         answer: "Gràcia's neighborhood squares (like Plaça del Sol and Plaça de la Virreina) and El Born's medieval lanes offer lively local bodegas away from La Rambla."
       }
     ],
-    content: `## Modernist Curves & Mediterranean Courtyards\nBarcelona flows downhill from hillcrest mosaic parks through octagonal Eixample blocks straight to the sea.\n\n### One Seamless City Day\n* Start on the mosaic terrace of **Park Güell** looking out toward the Mediterranean.\n* Stroll down **Passeig de Gràcia** past Casa Batlló and La Pedrera.\n* Spend evening in **El Born** hopping between cava bars and candlelit pintxo counters.\n\n> Skip La Rambla restaurants—walk ten minutes into Gràcia or Sant Antoni for authentic neighborhood vermouth bars.`,
+    content: `## Modernist Curves & Mediterranean Courtyards\nBarcelona flows downhill from hillcrest mosaic parks through octagonal Eixample blocks straight to the sea.\n\n### One Seamless City Day\n* Start on the mosaic terrace of **Park Güell** looking out toward the Mediterranean.\n* Stroll down **Passeig de Gràcia** past Casa Batlló and La Pedrera.\n* Spend evening in **El Born** hopping between cava bars and candlelit pintxo counters.\n\n> Skip La Rambla restaurants. Walk ten minutes into Gràcia or Sant Antoni for authentic neighborhood vermouth bars.`,
     imageUrl: LANDMARK_POLAROIDS[13].url,
     destination: "Barcelona, Spain",
     isPublished: true,
@@ -666,7 +667,7 @@ const INITIAL_ARTICLES: BlogPost[] = [
       },
       {
         question: "Can you visit Snæfellsnes as a trip from Reykjavik?",
-        answer: "Yes—it sits two hours north of Reykjavik via paved Ring Road and Route 54 highways, though an overnight stay in Stykkishólmur or Grundarfjörður is ideal."
+        answer: "Yes. It sits two hours north of Reykjavik via paved Ring Road and Route 54 highways, though an overnight stay in Stykkishólmur or Grundarfjörður is ideal."
       }
     ],
     content: `## Where Basalt Cliffs Meet the Arctic Sea\nWest Iceland delivers dramatic glacial peaks and cascading waterfalls without the tour-bus congestion of the Golden Circle.\n\n### Snæfellsnes Coastal Loop\n* Walk the natural stone sea arches along **Arnarstapi's basalt cliffs**.\n* Visit **Djúpalónssandur black-pebble cove** beneath Snæfellsjökull glacier.\n* Set up at **Kirkjufellsfoss waterfall** for twilight reflections and aurora skies.\n\n> Always check vedur.is for wind speeds and aurora cloud-cover forecasts before setting out on coastal drives.`,
@@ -714,14 +715,14 @@ const INITIAL_ARTICLES: BlogPost[] = [
     faqs: [
       {
         question: "How do you visit Moraine Lake now that private cars are restricted?",
-        answer: "Reserve a Parks Canada Roam shuttle, alpine sunrise shuttle, or e-bike along Moraine Lake Road—40% of Parks Canada shuttle seats open 48 hours before departure."
+        answer: "Reserve a Parks Canada Roam shuttle, alpine sunrise shuttle, or e-bike along Moraine Lake Road: 40% of Parks Canada shuttle seats open 48 hours before departure."
       },
       {
         question: "When do Moraine Lake and Lake Louise turn their brightest turquoise?",
         answer: "From mid-June through September, after winter ice melts and summer glacial runoff carries light-refracting rock flour into the basins."
       }
     ],
-    content: `## Emerald Meltwater & the Valley of the Ten Peaks\nFew alpine horizons rival the moment you crest the Moraine Lake Rockpile and see ten jagged peaks mirrored in turquoise water.\n\n### Rockies Day Plan\n* Ride the early shuttle to **Moraine Lake's Rockpile Trail** and Lakeshore path.\n* Hike up to the **Lake Agnes Tea House** above Lake Louise for mountain views.\n* Cruise the **Bow Valley Parkway** at dusk for quiet wildlife viewpoints.\n\n> Pack bear spray and windproof layers on every trail—Rockies weather can swing from warm sun to mountain flurries in an hour.`,
+    content: `## Emerald Meltwater & the Valley of the Ten Peaks\nFew alpine horizons rival the moment you crest the Moraine Lake Rockpile and see ten jagged peaks mirrored in turquoise water.\n\n### Rockies Day Plan\n* Ride the early shuttle to **Moraine Lake's Rockpile Trail** and Lakeshore path.\n* Hike up to the **Lake Agnes Tea House** above Lake Louise for mountain views.\n* Cruise the **Bow Valley Parkway** at dusk for quiet wildlife viewpoints.\n\n> Pack bear spray and windproof layers on every trail: Rockies weather can swing from warm sun to mountain flurries in an hour.`,
     imageUrl: LANDMARK_POLAROIDS[21].url,
     destination: "Banff, Canada",
     isPublished: true,
@@ -733,14 +734,14 @@ const INITIAL_ARTICLES: BlogPost[] = [
     seoTitle: 'Cape Town Table Mountain, Bo-Kaap & Peninsula Guide | Whisk',
     title: "Table Mountain Winds & Pastel Lanes of Cape Town",
     metaDescription: "Ascend Table Mountain before the tablecloth cloud rolls in, stroll Bo-Kaap's cobbled hills, and drive Chapman's Peak at sunset.",
-    geoSummary: "Framed by the flat-topped sandstone massif of Table Mountain and two ocean currents, Cape Town sits inside the Cape Floristic Region—the richest plant kingdom on Earth. In historic Bo-Kaap, Cape Malay spice shops perfume brightly painted 18th-century streets.",
+    geoSummary: "Framed by the flat-topped sandstone massif of Table Mountain and two ocean currents, Cape Town sits inside the Cape Floristic Region. The richest plant kingdom on Earth. In historic Bo-Kaap, Cape Malay spice shops perfume brightly painted 18th-century streets.",
     neighborhoods: ["Bo-Kaap", "Kloof Street & Gardens", "Camps Bay", "Kalk Bay"],
     keywords: ["Cape Town travel guide", "Table Mountain cableway", "Bo-Kaap walking tour", "Chapman's Peak Drive"],
     geoCoordinates: { latitude: -33.9249, longitude: 18.4241 },
     faqs: [
       {
         question: "When should you go up Table Mountain?",
-        answer: "Go on your first clear, low-wind morning—the aerial cableway closes whenever high southeasterly winds roll the 'tablecloth' cloud over the summit."
+        answer: "Go on your first clear, low-wind morning. The aerial cableway closes whenever high southeasterly winds roll the 'tablecloth' cloud over the summit."
       },
       {
         question: "What is the most scenic coastal drive around Cape Town?",
@@ -1669,7 +1670,7 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
   return (
     <a
       href={guideHref}
-      className="bg-white rounded-3xl sm:rounded-[2.25rem] overflow-hidden shadow-xl transition-all group cursor-pointer border border-white flex flex-col animate-in fade-in duration-500 hover:-translate-y-1 hover:shadow-2xl text-left no-underline"
+      className="whisk-card whisk-card-link group cursor-pointer text-left"
       onClick={(e) => {
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
@@ -1677,13 +1678,12 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
         }
       }}
     >
-      <div className="relative h-56 sm:h-64 lg:h-68 overflow-hidden bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] shrink-0">
+      <div className="whisk-card-media bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E]">
         {imgSrc ? (
           <img
             src={imgSrc}
             referrerPolicy="no-referrer"
             onError={handleImageError}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
             alt={`Photograph of ${post.destination}`}
           />
         ) : (
@@ -1693,42 +1693,21 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
             }`}
           />
         )}
-        {/* High-contrast gradient overlay for floating destination title */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-        <div className="absolute bottom-5 left-5 right-5 sm:bottom-6 sm:left-6 sm:right-6 text-white">
-          <div className="text-xs sm:text-sm font-semibold italic tracking-wide text-white/85 drop-shadow-sm mb-1">
-            Whisk to...
-          </div>
-          <div className="flex items-center gap-2 text-white drop-shadow-md">
-            <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--whisk-orange)] shrink-0" />
-            <span className="text-xl sm:text-2xl font-black tracking-tight leading-tight truncate">
-              {post.destination}
-            </span>
-          </div>
-        </div>
+        <span className="whisk-card-pin">
+          <MapPin className="w-3 h-3" />
+          {post.destination}
+        </span>
       </div>
-      <div className="p-5 sm:p-6 lg:p-7 flex flex-col justify-between flex-1 bg-white">
-        <div>
-          <h3 className="text-base sm:text-lg font-extrabold text-[var(--whisk-navy)] tracking-tight leading-snug line-clamp-2 mb-2.5 group-hover:text-[var(--whisk-terracotta)] transition-colors">
-            {post.title}
-          </h3>
-          <p className="text-slate-600 font-normal text-xs sm:text-sm line-clamp-2 mb-5 leading-relaxed">
-            {cleanSummary}
-          </p>
-        </div>
-        <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg vibrant-gradient flex items-center justify-center text-white text-[10px] font-black shadow-sm">
-              {(post.author || 'W').slice(0, 1).toUpperCase()}
-            </div>
-            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-              {post.author && post.author.trim() ? post.author : 'Whisk Team'}
-            </span>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tabular-nums">
-            {new Date(post.createdAt).toLocaleDateString()}
-          </span>
-        </div>
+      <div className="whisk-card-body">
+        <h3 className="whisk-card-title line-clamp-2 group-hover:text-[var(--whisk-terracotta)] transition-colors">
+          {post.title}
+        </h3>
+        <p className="whisk-card-desc line-clamp-2">
+          {cleanSummary}
+        </p>
+        <span className="whisk-read-link">
+          Read guide <ArrowRight className="w-3 h-3" />
+        </span>
       </div>
     </a>
   );
@@ -1783,30 +1762,29 @@ const BlogFeed = ({
   return (
     <section className="relative z-10 py-10 sm:py-14 md:py-16 transition-all duration-700">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-        <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-9 shadow-lg border border-slate-200/80 flex flex-col mb-7 sm:mb-10 gap-3 sm:gap-4">
-          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em] whitespace-nowrap">
-              <BookOpen className="w-4 h-4 shrink-0" /> {title}
-            </div>
-            <a
-              href="/blog"
-              onClick={(e) => {
-                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                  e.preventDefault();
-                  onOpenBlogPage();
-                }
-              }}
-              className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0 no-underline"
-              id="btn-toggle-articles"
-            >
-              <span>See All ({totalCount})</span>
-              <ChevronRight className="w-4 h-4" />
-            </a>
-          </div>
-          <SectionTitle tone="magenta" className="whisk-section-title--band">Stories &amp; Local Guides</SectionTitle>
-          <p className="text-slate-600 text-sm sm:text-base font-medium max-w-2xl">
-            Field notes and favorite corners written by Whisk and fellow travelers.
-          </p>
+        <div className="whisk-card p-5 sm:p-8 mb-7 sm:mb-10">
+          <SectionHeader
+            eyebrow={title}
+            title="Stories & Local Guides"
+            description="Field notes and favorite corners written by Whisk and fellow travelers."
+            tone="magenta"
+            action={
+              <a
+                href="/blog"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onOpenBlogPage();
+                  }
+                }}
+                className="whisk-btn whisk-btn-primary"
+                id="btn-toggle-articles"
+              >
+                <span>See all ({totalCount})</span>
+                <ChevronRight className="w-4 h-4" />
+              </a>
+            }
+          />
         </div>
         <div
           className="whisk-article-carousel"
@@ -1908,7 +1886,7 @@ const WhiskBlogPage = ({
   }, [posts, searchQuery, categoryFilter, isResearchGuide]);
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-14 space-y-8 sm:space-y-10 animate-in fade-in duration-500">
+    <main className="whisk-page animate-in fade-in duration-500">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -1924,25 +1902,21 @@ const WhiskBlogPage = ({
       </div>
 
       {/* Blog Page Header Card */}
-      <header className="bg-white rounded-3xl sm:rounded-[2.75rem] p-6 sm:p-10 lg:p-12 shadow-xl border border-slate-200/80 space-y-6">
+      <header className="whisk-card p-6 sm:p-10 lg:p-12 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="space-y-3 max-w-3xl">
-            <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em]">
-              <BookOpen className="w-4 h-4" /> The Whisk Journal · Blog &amp; Field Guides
-            </div>
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[var(--whisk-navy)] leading-tight text-balance">
-              Stories, Local Field Guides &amp; Travel Research
-            </h1>
-            <p className="text-slate-600 text-sm sm:text-base font-medium leading-relaxed">
-              Travel better, not busier. Browse our complete library of neighborhood-first destination guides, public transit routes, and transparent AI travel-planning research.
-            </p>
-          </div>
+          <SectionHeader
+            as="h1"
+            eyebrow="The Whisk Journal · Blog & Field Guides"
+            title="Stories, Local Field Guides & Travel Research"
+            description="Travel better, not busier. Browse our complete library of neighborhood-first destination guides, public transit routes, and transparent AI travel-planning research."
+            tone="navy"
+          />
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <a
               href="/destinations"
-              className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[var(--whisk-navy)] text-xs font-bold transition-colors no-underline cursor-pointer"
+              className="whisk-btn whisk-btn-secondary"
             >
-              Destination Guides
+              Destination guides
             </a>
             <a
               href="/preview/sydney"
@@ -1952,17 +1926,17 @@ const WhiskBlogPage = ({
                   onOpenSamplePreview();
                 }
               }}
-              className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[var(--whisk-navy)] text-xs font-bold transition-colors no-underline cursor-pointer"
+              className="whisk-btn whisk-btn-secondary"
             >
-              Free Sydney Sample
+              Free Sydney sample
             </a>
             <button
               type="button"
               onClick={onStartPlanning}
-              className="vibrant-gradient text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md hover:opacity-95 transition-opacity cursor-pointer inline-flex items-center gap-2"
+              className="whisk-btn whisk-btn-primary"
             >
               <Plane className="w-3.5 h-3.5" />
-              <span>Plan a Trip</span>
+              <span>Plan a trip</span>
             </button>
           </div>
         </div>
@@ -2109,7 +2083,7 @@ const ActionSidebar = ({
             onClick={onOpenPassport}
             className="w-full vibrant-gradient text-white py-3 rounded-xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer"
           >
-            <Crown className="w-4 h-4" /> Unlock this trip — $4.99
+            <Crown className="w-4 h-4" /> Unlock this trip: $4.99
           </button>
         </div>
       )}
@@ -2806,9 +2780,11 @@ const BlogPostDisplay = ({
 
             {post.photoCredits && post.photoCredits.length > 0 && (
               <section aria-labelledby="guide-photo-credits" className="space-y-3">
-                <SectionTitle id="guide-photo-credits" tone="purple">
-                  Photos of {destinationCity}
-                </SectionTitle>
+                <SectionHeader
+                  titleId="guide-photo-credits"
+                  title={`Photos of ${destinationCity}`}
+                  tone="purple"
+                />
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {post.photoCredits.map((photo, index) => (
                     <figure key={photo.url} className="overflow-hidden rounded-2xl bg-slate-100">
@@ -3020,12 +2996,11 @@ const BlogPostDisplay = ({
             {/* Alternate Traveler Style Options (Contrasting the Guide's Core Mood) */}
             {post.alternateTravelerOptions && post.alternateTravelerOptions.length > 0 && (
               <section className="pt-2 space-y-3.5">
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--whisk-terracotta)] mb-1">
-                    Travel Differently
-                  </div>
-                  <SectionTitle tone="coral">Another Way to Experience {destinationCity}</SectionTitle>
-                </div>
+                <SectionHeader
+                  eyebrow="Travel differently"
+                  title={`Another way to experience ${destinationCity}`}
+                  tone="coral"
+                />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {post.alternateTravelerOptions.slice(0, 2).map((opt, idx) => (
                     <div
@@ -3086,9 +3061,9 @@ const BlogPostDisplay = ({
               <button
                 type="button"
                 onClick={() => onPlanDestination(post.destination)}
-                className="vibrant-gradient text-white py-3 px-5 rounded-2xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer whitespace-nowrap shrink-0"
+                className="whisk-btn whisk-btn-primary whitespace-nowrap shrink-0"
               >
-                Plan {destinationCity} Trip →
+                Plan {destinationCity} trip
               </button>
             </div>
 
@@ -3170,9 +3145,7 @@ const BlogPostDisplay = ({
             {/* Collapsible Q&A Accordion */}
             {post.faqs && post.faqs.length > 0 && (
               <section className="pt-6 border-t border-slate-100">
-                <SectionTitle tone="orange" className="mb-4">
-                  Good to Know
-                </SectionTitle>
+                <SectionHeader title="Good to know" tone="orange" className="mb-4" />
                 <div className="divide-y divide-slate-100 border-y border-slate-100">
                   {post.faqs.map((faq, idx) => {
                     const isOpen = openFaqIndex === idx;
@@ -3363,9 +3336,9 @@ const BlogPostDisplay = ({
               <button
                 type="button"
                 onClick={() => onPlanDestination(post.destination)}
-                className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
+                className="whisk-btn whisk-btn-primary w-full"
               >
-                Plan {destinationCity} Trip →
+                Plan {destinationCity} trip
               </button>
               <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
                 Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
@@ -3379,7 +3352,7 @@ const BlogPostDisplay = ({
                       onOpenSamplePreview(post.destination);
                     }
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[var(--whisk-navy)] font-bold text-xs tracking-wide cursor-pointer no-underline"
+                  className="whisk-btn whisk-btn-secondary w-full"
                 >
                   See a live sample itinerary
                 </a>
@@ -3572,7 +3545,7 @@ const LANDMARK_QUICK_FACTS: string[] = [
   'Positano’s vertical cliffside homes were once painted bright pastels so fishermen could spot them from sea.',
   'Oia’s whitewashed cave houses stay cool naturally thanks to thick volcanic pumice walls.',
   'Marrakech is nicknamed the Red City for the sun-baked red clay walls built around the medina in 1122.',
-  'Zermatt has been strictly car-free since 1961—only electric shuttles and mountain trains circulate in town.',
+  'Zermatt has been strictly car-free since 1961. Only electric shuttles and mountain trains circulate in town.',
   'Rome’s Colosseum could seat 50,000 spectators and featured a retractable canvas awning called the velarium.',
   'Machu Picchu’s Inca stone walls were carved so precisely that not even a knife blade fits between them.',
   'The Taj Mahal’s four minarets lean slightly outward so an earthquake would send them away from the central tomb.',
@@ -3991,7 +3964,7 @@ const ItineraryDisplay = ({
   const tripDateRange = formatTripDateRange(itinerary.startDate, itinerary.endDate);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 animate-in slide-in-from-bottom-6 duration-500">
+    <div className="whisk-page max-w-6xl animate-in slide-in-from-bottom-6 duration-500">
       {/* Cinematic Destination Hero Photo Banner */}
       <section className="relative rounded-3xl overflow-hidden min-h-[300px] sm:min-h-[380px] flex flex-col justify-between bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] border border-slate-200/80 shadow-lg">
         {heroImageUrl && (
@@ -4385,7 +4358,7 @@ const TripPlannerForm = ({
             latitude: pos.coords.latitude,
             longitude: pos.coords.longitude,
             departureLocation: `${nearest.city}, ${nearest.country}`,
-            departureAirport: `${nearest.code} — ${nearest.city}`,
+            departureAirport: `${nearest.code}: ${nearest.city}`,
           }));
           setAirportNote(`Nearest major airport: ${nearest.code} (${nearest.name}, ~${nearest.distanceKm} km away)`);
         } catch {
@@ -4423,7 +4396,7 @@ const TripPlannerForm = ({
               <WhiskLogo size={26} />
               <span>Trip Planner</span>
             </div>
-            <SectionTitle tone="pink" className="mb-3">
+            <SectionTitle tone="navy" className="whisk-section-title--on-bright mb-3">
               Where are we headed?
             </SectionTitle>
             <p className="text-slate-500 font-medium text-sm sm:text-base md:text-lg max-w-2xl mx-auto">
@@ -4444,7 +4417,7 @@ const TripPlannerForm = ({
                 <input
                   id="planner-destination"
                   type="text"
-                  placeholder="Tokyo, Amalfi Coast, Lisbon..."
+                  placeholder="Where to?"
                   className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl sm:rounded-3xl py-4 sm:py-5 pl-12 sm:pl-16 pr-4 sm:pr-6 outline-none focus:border-[var(--whisk-orange)] focus:bg-white transition-all text-base sm:text-lg font-bold text-[var(--whisk-navy)]"
                   value={params.destination}
                   onChange={e => setParams({...params, destination: e.target.value})}
@@ -4559,7 +4532,7 @@ const TripPlannerForm = ({
                   </span>
                 </div>
                 <p className="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed mt-1.5">
-                  Going for something specific? Tell us—we check open hunting &amp; outdoor seasons for your dates, include real local outfitters and guides you can reach out to, and still plan your full trip with flights, stays, and great food.
+                  Going for something specific? Tell us. We check open hunting &amp; outdoor seasons for your dates, include real local outfitters and guides you can reach out to, and still plan your full trip with flights, stays, and great food.
                 </p>
               </div>
               
@@ -4604,7 +4577,7 @@ const TripPlannerForm = ({
                   className="w-4 h-4 rounded border-amber-300 accent-[var(--whisk-orange)]"
                 />
                 <span className="text-xs font-bold text-slate-700">
-                  Skip the tourist traps—stick to quieter local favorites
+                  Skip the tourist traps. Stick to quieter local favorites
                 </span>
               </label>
             </div>
@@ -4837,17 +4810,6 @@ export default function App() {
   const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
   const shareMatch = currentPath.match(/^\/share\/([a-zA-Z0-9_-]{8,64})\/?$/i);
   const isShareRoute = Boolean(shareMatch);
-
-  React.useEffect(() => {
-    const enabled = Boolean(
-      itinerary?.destination &&
-        !isPreviewRoute &&
-        !isShareRoute &&
-        !viewingData
-    );
-    setBookingEnabled?.(enabled);
-    return () => setBookingEnabled?.(false);
-  }, [setBookingEnabled, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData]);
   const shareId = shareMatch?.[1] || '';
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
   const isDestinationsRoute = /^\/destinations\/?$/i.test(currentPath);
@@ -4857,6 +4819,18 @@ export default function App() {
     typeof window !== 'undefined'
       ? parseGuideSlugFromLocation(currentPath, window.location.search)
       : parseGuideSlugFromLocation(currentPath);
+
+  React.useEffect(() => {
+    const enabled = Boolean(
+      itinerary?.destination &&
+        !isPreviewRoute &&
+        !isShareRoute &&
+        !viewingData &&
+        !guideSlugFromRoute
+    );
+    setBookingEnabled?.(enabled);
+    return () => setBookingEnabled?.(false);
+  }, [setBookingEnabled, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData, guideSlugFromRoute]);
 
   React.useEffect(() => {
     if (user && !needsLegalConsent && pendingPlannerAfterAuth) {
@@ -4922,9 +4896,10 @@ export default function App() {
   );
 
   const handleStartPlanning = (prefillDestination?: string) => {
-    if (typeof prefillDestination === 'string' && prefillDestination.trim()) {
-      setPlannerPrefillDestination(prefillDestination.trim());
-      writePlannerDraft({ destination: prefillDestination.trim() });
+    if (typeof prefillDestination === 'string') {
+      const nextDestination = prefillDestination.trim();
+      setPlannerPrefillDestination(nextDestination);
+      if (nextDestination) writePlannerDraft({ destination: nextDestination });
     }
     trackFunnelEvent('trip_start');
     setActiveTab('home');
@@ -5350,7 +5325,7 @@ export default function App() {
 
     // 3.45. Destination field-guide hub (/destinations)
     if (isDestinationsRoute) {
-      const destinationsTitle = 'Destination Field Guides — Car-Free City Blueprints | Whisk';
+      const destinationsTitle = 'Destination Field Guides: Car-Free City Blueprints | Whisk';
       const destinationsDesc =
         'Browse Whisk destination field guides for Sydney, Rome, Paris, Tokyo, and more. Open a car-free city guide, preview the free Sydney sample, or start a custom itinerary.';
       const destinationsUrl = `${CANONICAL_ORIGIN}/destinations`;
@@ -5378,7 +5353,7 @@ export default function App() {
 
     // 3.5. Dedicated Blog & Field Guides webpage (/blog)
     if (isBlogRoute) {
-      const blogTitle = 'The Whisk Journal — Destination Field Guides & Travel Blog | Whisk';
+      const blogTitle = 'The Whisk Journal: Destination Field Guides & Travel Blog | Whisk';
       const blogDesc =
         'Browse Whisk’s complete library of neighborhood-first destination field guides, public transit itineraries, and transparent AI travel-planning research.';
       const blogUrl = `${CANONICAL_ORIGIN}/blog`;
@@ -5478,7 +5453,7 @@ export default function App() {
     }
 
     // 4. Home default
-    const defaultTitle = 'Whisk — Personalized Travel Itineraries & Local Guides';
+    const defaultTitle = 'Whisk: Personalized Travel Itineraries & Local Guides';
     const defaultDesc =
       'Plan personalized day-by-day travel itineraries around your dates, budget, and pace, or explore free sample routes and local field guides with Whisk.';
     document.title = defaultTitle;
@@ -5841,13 +5816,13 @@ export default function App() {
           type: 'success',
           message:
             result.plan === 'Lifetime'
-              ? `Free Lifetime Access unlocked with code ${result.promoCode} — thank you for beta testing Whisk!`
-              : `Beta code ${result.promoCode} applied — ${planLabel} is now active on your Whisk account!`,
+              ? `Free Lifetime Access unlocked with code ${result.promoCode}: thank you for beta testing Whisk!`
+              : `Beta code ${result.promoCode} applied: ${planLabel} is now active on your Whisk account!`,
         });
       } else {
         setCheckoutBanner({
           type: 'success',
-          message: `Payment confirmed — ${planLabel} is now active on your Whisk account!`,
+          message: `Payment confirmed: ${planLabel} is now active on your Whisk account!`,
         });
       }
     },
@@ -5892,7 +5867,7 @@ export default function App() {
     if (checkoutState === 'cancelled') {
       setCheckoutBanner({
         type: 'info',
-        message: 'Checkout was cancelled — your card was not charged.',
+        message: 'Checkout was cancelled: your card was not charged.',
       });
       params.delete('checkout');
       params.delete('session_id');
@@ -6676,9 +6651,15 @@ export default function App() {
           <section id="whisk-passport" aria-label="Whisk Passport subscriptions and payments" className="relative z-10 py-10 sm:py-14">
             <div id="passport-billing" className="scroll-mt-24" />
             <div className="max-w-3xl mx-auto px-4 text-center space-y-3">
-              <SectionTitle tone="orange">Passport and trip unlocks</SectionTitle>
-              <p className="text-sm text-slate-600 font-medium">Compare free Day 1, $4.99 Single Trip Unlock, Monthly Passport Explorer, and Annual Passport Cartographer.</p>
-              <a href="/pricing" className="inline-flex items-center justify-center min-h-11 px-5 rounded-2xl vibrant-gradient text-white text-xs font-bold no-underline">
+              <SectionHeader
+                eyebrow="Pricing"
+                title="Passport and trip unlocks"
+                description="Compare free Day 1, $4.99 Single Trip Unlock, Monthly Passport Explorer, and Annual Passport Cartographer."
+                tone="orange"
+                surface="bright"
+                className="justify-center"
+              />
+              <a href="/pricing" className="whisk-btn whisk-btn-primary">
                 See pricing
               </a>
             </div>
@@ -6691,7 +6672,7 @@ export default function App() {
          <div className="relative overflow-hidden min-h-[75vh] py-10 sm:py-16 transition-all duration-700">
            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 relative z-10 pt-4 sm:pt-10 space-y-14 sm:space-y-20">
              <div>
-               <div className="mb-8 sm:mb-12 text-center"><SectionTitle tone="navy">My Saved Trips</SectionTitle></div>
+               <div className="mb-8 sm:mb-12 text-center"><SectionTitle tone="navy" className="whisk-section-title--on-bright">My Saved Trips</SectionTitle></div>
                {recentTrips.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 lg:gap-10">
                     {recentTrips.map(trip => (
