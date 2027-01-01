@@ -50,7 +50,7 @@ export const WorldwidePlannerBar: React.FC<WorldwidePlannerBarProps> = ({
         />
         <button
           type="submit"
-          className="vibrant-gradient text-white px-5 h-12 rounded-2xl text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+          className="whisk-btn whisk-btn-primary whitespace-nowrap"
         >
           <Plane className="w-3.5 h-3.5" />
           Plan this trip

@@ -18,7 +18,7 @@ export const PlannedWithWhiskStamp: React.FC<PlannedWithWhiskStampProps> = ({
       <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">{PLANNED_WITH_STAMP}</p>
       <a
         href={ctaHref}
-        className="inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-[var(--whisk-navy)] text-white text-xs font-bold no-underline"
+        className="whisk-btn whisk-btn-primary"
       >
         {ctaLabel || `Build your own ${city} Day 1`}
       </a>

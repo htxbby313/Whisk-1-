@@ -392,7 +392,7 @@ export const ItineraryDayCard: React.FC<ItineraryDayCardProps> = ({
               Day {day.dayNumber}
               {dateLabel ? ` · ${dateLabel}` : ''}
             </div>
-            <h2 className="text-lg sm:text-xl font-black text-[var(--whisk-navy)] tracking-tight leading-snug truncate">
+            <h2 className="whisk-section-title whisk-section-title--navy truncate">
               {day.theme}
             </h2>
           </div>

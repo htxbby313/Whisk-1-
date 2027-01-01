@@ -2,10 +2,8 @@ import * as React from 'react';
 import {
   ArrowLeft,
   ArrowRight,
-  Calendar,
   Clock,
   Compass,
-  CreditCard,
   ExternalLink,
   Info,
   Lock,
@@ -18,12 +16,15 @@ import { getDestinationCardBackdrop, getExactDestinationImage } from '../data/de
 import { LegalDocId } from '../legal/catalog';
 import { getVerificationDisplay } from '../utils/verificationLabels';
 import { RelatedGuides } from './RelatedGuides';
+import { listAllDestinationGuides } from '../data/homepageDestinations';
+import { relatedGuidesForSample } from '../lib/guideRelevance';
 import { SavePlanEmailCapture } from './SavePlanEmailCapture';
 import { GroupChatShareButton } from './GroupChatShareButton';
 import { PlannedWithWhiskStamp } from './PlannedWithWhiskStamp';
 import { trackFunnelEvent } from '../lib/funnelClient';
 import { buildPreviewShareUrl } from '../lib/shareLinks';
 import { SectionTitle } from './SectionTitle';
+import { SectionHeader } from './SectionHeader';
 import { ScrollReveal } from './ScrollReveal';
 
 interface SamplePreviewPageProps {
@@ -59,7 +60,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
   }, [sample.slug]);
 
   const heroBackdrop = getDestinationCardBackdrop(sample.destination);
-  const targetDestination = (retainedDestination || '').trim() || sample.destination;
+  const openGlobalPlanner = () => onStartPersonalizedPlanner('');
   const showingFallbackForOtherDestination =
     Boolean(retainedDestination) &&
     retainedDestination!.trim().toLowerCase() !== sample.destination.toLowerCase() &&
@@ -70,7 +71,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
   });
 
   return (
-    <main className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12">
+    <main className="whisk-page max-w-4xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -164,13 +165,13 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
 
           <section aria-label={`${sample.cityShort} planning snapshot`} className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-              <SectionTitle as="h2" tone="navy" className="text-sm">
+              <SectionTitle as="h2" tone="navy" className="whisk-section-title--compact">
                 Local laws and rules
               </SectionTitle>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{sample.localLawNote}</p>
             </article>
             <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-              <SectionTitle as="h2" tone="coral" className="text-sm">
+              <SectionTitle as="h2" tone="coral" className="whisk-section-title--compact">
                 What to confirm first
               </SectionTitle>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
@@ -182,7 +183,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
               </p>
             </article>
             <article className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2">
-              <SectionTitle as="h2" tone="teal" className="text-sm">
+              <SectionTitle as="h2" tone="teal" className="whisk-section-title--compact">
                 Budget snapshot
               </SectionTitle>
               <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">{sample.budgetBand}</p>
@@ -198,26 +199,20 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
             </div>
             <button
               type="button"
-              onClick={() =>
-                isAuthenticated
-                  ? onStartPersonalizedPlanner(targetDestination)
-                  : onCreateFreeAccount(targetDestination)
-              }
-              className="vibrant-gradient text-white px-5 py-3 rounded-2xl text-xs font-bold cursor-pointer"
+              onClick={openGlobalPlanner}
+              className="whisk-btn whisk-btn-primary"
             >
-              Plan this {sample.cityShort} trip
+              Build your own trip
             </button>
           </div>
 
           <section aria-labelledby="sample-day-heading" className="space-y-5">
-            <div className="space-y-2">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--whisk-terracotta)]">
-                Complete example day
-              </p>
-              <SectionTitle id="sample-day-heading" tone="orange">
-                {sample.dayTitle}
-              </SectionTitle>
-            </div>
+            <SectionHeader
+              titleId="sample-day-heading"
+              eyebrow="Complete example day"
+              title={sample.dayTitle}
+              tone="orange"
+            />
 
             <div className="space-y-5">
               {sample.stops.map((stop, index) => {
@@ -321,13 +316,16 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
           </section>
 
           <section aria-labelledby="sample-photo-credits" className="space-y-2">
-            <SectionTitle id="sample-photo-credits" tone="purple">
-              Photos and credits
-            </SectionTitle>
+            <SectionHeader titleId="sample-photo-credits" title="Photos and credits" tone="purple" />
             <p className="text-sm text-slate-600 leading-relaxed">{sample.photoCreditNote}</p>
           </section>
 
-          <RelatedGuides currentSlug={sample.guideSlug} />
+          <RelatedGuides
+            currentSlug={sample.guideSlug}
+            heading="Related guides"
+            description="Three guides chosen for this sample: same destination first, then the same country or region, then shared trip style."
+            guides={relatedGuidesForSample(sample, listAllDestinationGuides(), 3)}
+          />
 
           <SavePlanEmailCapture
             destination={sample.destination}
@@ -337,25 +335,21 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
 
           <PlannedWithWhiskStamp
             destination={sample.destination}
-            ctaHref={`/?destination=${encodeURIComponent(targetDestination)}`}
+            ctaHref="/"
+            ctaLabel="Build your own trip"
           />
 
           <section
             aria-labelledby="remaining-days-heading"
             className="rounded-3xl bg-slate-50 border border-slate-200/90 p-6 sm:p-8 space-y-6"
           >
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[var(--whisk-terracotta)]">
-                <Calendar className="w-4 h-4" /> Multi-day personalized planning
-              </div>
-              <SectionTitle id="remaining-days-heading" tone="royal">
-                Want the full trip built around you?
-              </SectionTitle>
-              <p className="text-sm sm:text-base text-slate-600 font-medium max-w-3xl leading-relaxed">
-                This sample shows one day in {sample.cityShort}. Enter your destination, dates, budget, and pace to
-                generate a custom itinerary for <strong>{targetDestination}</strong> or any destination worldwide.
-              </p>
-            </div>
+            <SectionHeader
+              titleId="remaining-days-heading"
+              eyebrow="Multi-day personalized planning"
+              title="Want the full trip built around you?"
+              description="This sample shows one example day. Enter any destination, dates, budget, and pace to generate a custom itinerary for wherever you are headed."
+              tone="royal"
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {sample.remainingDaysOutline.map((day) => (
@@ -374,16 +368,16 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <h3 className="text-lg sm:text-xl font-black text-[var(--whisk-navy)]">
-                      Ready to personalize {targetDestination}?
+                      ready to plan your own trip?
                     </h3>
                     <p className="text-sm text-slate-600 font-medium">
-                      Your destination is prefilled. Choose your dates, budget, and pace next. No automatic charge.
+                      enter any destination, then choose your dates, budget, and pace. no automatic charge.
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => onStartPersonalizedPlanner(targetDestination)}
-                    className="vibrant-gradient text-white px-7 py-4 rounded-2xl font-bold text-sm tracking-wide shadow-[var(--shadow-orange)] hover:opacity-95 transition-opacity cursor-pointer inline-flex items-center justify-center gap-2 shrink-0"
+                    onClick={openGlobalPlanner}
+                    className="whisk-btn whisk-btn-primary shrink-0"
                   >
                     <span>Build my free preview</span>
                     <ArrowRight className="w-4 h-4" />
@@ -394,16 +388,16 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                   <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => onCreateFreeAccount(targetDestination)}
-                      className="vibrant-gradient text-white px-7 py-4 rounded-2xl font-bold text-sm tracking-wide shadow-[var(--shadow-orange)] hover:opacity-95 transition-opacity cursor-pointer inline-flex items-center justify-center gap-2"
+                      onClick={openGlobalPlanner}
+                      className="whisk-btn whisk-btn-primary"
                     >
                       <span>Create a free account to plan my trip</span>
                       <ArrowRight className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => onSignInExisting(targetDestination)}
-                      className="px-5 py-3.5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[var(--whisk-navy)] font-bold text-sm transition-colors cursor-pointer"
+                      onClick={() => onSignInExisting('')}
+                      className="whisk-btn whisk-btn-secondary"
                     >
                       Already have an account? Sign in
                     </button>
@@ -417,13 +411,12 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
           </section>
 
           <section aria-labelledby="sample-pricing-heading" className="space-y-4 pt-2 border-t border-slate-100">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-slate-500">
-              <CreditCard className="w-4 h-4 text-[var(--whisk-terracotta)]" />
-              Optional paid unlocks
-            </div>
-            <SectionTitle id="sample-pricing-heading" tone="magenta">
-              Clear pricing before checkout
-            </SectionTitle>
+            <SectionHeader
+              titleId="sample-pricing-heading"
+              eyebrow="Optional paid unlocks"
+              title="Clear pricing before checkout"
+              tone="magenta"
+            />
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-2">
                 <div className="text-sm font-black text-[var(--whisk-navy)]">Single Trip Unlock · $4.99 once</div>
@@ -432,7 +425,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                 </p>
                 <a
                   href="/pricing"
-                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-xl bg-[var(--whisk-navy)] text-white text-xs font-bold no-underline"
+                  className="whisk-btn whisk-btn-primary"
                 >
                   Start a trip, then unlock for $4.99
                 </a>
@@ -444,7 +437,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                 </p>
                 <a
                   href="/pricing"
-                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-slate-200 text-[var(--whisk-navy)] text-xs font-bold no-underline"
+                  className="whisk-btn whisk-btn-secondary"
                 >
                   See Monthly Passport
                 </a>
@@ -456,7 +449,7 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                 </p>
                 <a
                   href="/pricing"
-                  className="inline-flex items-center justify-center min-h-11 px-4 rounded-xl border border-slate-200 text-[var(--whisk-navy)] text-xs font-bold no-underline"
+                  className="whisk-btn whisk-btn-secondary"
                 >
                   See Annual Passport
                 </a>
@@ -510,21 +503,25 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
           </section>
 
           <section aria-labelledby="sample-next-step-heading" className="rounded-3xl bg-[var(--whisk-navy)] text-white p-6 sm:p-8 space-y-4">
-            <SectionTitle id="sample-next-step-heading" tone="orange" className="whisk-section-title--on-dark text-2xl">
-              plan your own trip
-            </SectionTitle>
-            <p className="text-sm sm:text-base text-white/90 font-medium leading-relaxed">
-              This sample is a fixed day in {sample.cityShort}. Type a destination to start a private itinerary around your dates.
-            </p>
+            <SectionHeader
+              titleId="sample-next-step-heading"
+              title="Plan your own trip"
+              description="This sample is one example day. Type any destination to start a private itinerary around your dates."
+              tone="orange"
+              surface="dark"
+            />
             <form
               className="flex flex-col sm:flex-row gap-2"
               onSubmit={(event) => {
                 event.preventDefault();
                 const form = event.currentTarget;
                 const input = form.elements.namedItem('sample-destination') as HTMLInputElement | null;
-                const next = (input?.value || '').trim() || sample.destination;
-                if (isAuthenticated) onStartPersonalizedPlanner(next);
-                else onCreateFreeAccount(next);
+                const next = (input?.value || '').trim();
+                if (!next) {
+                  input?.focus();
+                  return;
+                }
+                onStartPersonalizedPlanner(next);
               }}
             >
               <label htmlFor="sample-destination" className="sr-only">
@@ -534,13 +531,13 @@ export const SamplePreviewPage: React.FC<SamplePreviewPageProps> = ({
                 id="sample-destination"
                 name="sample-destination"
                 type="text"
-                defaultValue={targetDestination}
+                defaultValue=""
                 placeholder="Where to?"
                 className="flex-1 min-h-12 rounded-2xl bg-white px-4 text-[var(--whisk-navy)] font-semibold placeholder:text-slate-400"
               />
               <button
                 type="submit"
-                className="vibrant-gradient text-white px-5 py-3 rounded-2xl text-sm font-bold cursor-pointer"
+                className="whisk-btn whisk-btn-primary"
               >
                 Go
               </button>

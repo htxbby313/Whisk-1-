@@ -28,6 +28,7 @@ import {
   listDestinationRegions,
 } from './src/data/destinationCatalog.ts';
 import { HOMEPAGE_MISSING_GUIDES, listAllDestinationGuides } from './src/data/homepageDestinations.ts';
+import { relatedGuidesForSample } from './src/lib/guideRelevance.ts';
 import { FEATURED_DESTINATION_GUIDES } from './src/data/featuredDestinationGuides.ts';
 import {
   SAMPLE_PREVIEW_SLUGS,
@@ -8662,6 +8663,15 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
           )}.</li>`
       )
       .join('\n      ');
+    const relatedPreviewGuides = relatedGuidesForSample(sample, listAllDestinationGuides(), 3);
+    const relatedPreviewHtml = relatedPreviewGuides
+      .map(
+        (guide) =>
+          `<li><a href="/guides/${escapeHtmlAttr(guide.slug)}">${escapeHtmlAttr(guide.title)}</a> · ${escapeHtmlAttr(
+            guide.destination
+          )}</li>`
+      )
+      .join('\n      ');
     const sampleSsrHtml = `<article data-ssr-guide="preview-${escapeHtmlAttr(slug)}" class="max-w-4xl mx-auto px-6 py-10">
   <header>
     <p>Public Sample Itinerary · No account or payment card required</p>
@@ -8690,19 +8700,22 @@ async function resolveRouteMetadata(req: express.Request): Promise<{
     </ul>
     <p><a href="/pricing">See pricing and checkout</a></p>
   </section>
+  <section id="related-guides" aria-label="Related guides">
+    <h2>Related guides</h2>
+    <p>Three guides chosen for this sample: same destination first, then the same country or region, then shared trip style.</p>
+    <ul>
+      ${relatedPreviewHtml}
+    </ul>
+  </section>
   <section id="plan-this-trip" aria-label="Build a custom itinerary">
-    <h2>Build your custom ${escapeHtmlAttr(sample.cityShort)} itinerary free</h2>
-    <p>Turn this sample into a private day-by-day plan around your dates, budget, and pace.</p>
-    <p><a href="${escapeHtmlAttr(buildPlannerHref(sample.destination))}">Build your custom ${escapeHtmlAttr(
-      sample.cityShort
-    )} itinerary free →</a></p>
+    <h2>Build your own trip</h2>
+    <p>This sample is one example day. Enter any destination to start a private itinerary around your dates, budget, and pace.</p>
+    <p><a href="/">Build your own trip</a></p>
     <p><a href="/guides/${escapeHtmlAttr(sample.guideSlug)}">Read the full ${escapeHtmlAttr(
       sample.cityShort
     )} field guide</a> · <a href="/destinations">Browse all destination guides</a></p>
   </section>
-  <p>Planned with whisk.travel. <a href="${escapeHtmlAttr(buildPlannerHref(sample.destination))}">Build your own ${escapeHtmlAttr(
-    sample.cityShort
-  )} Day 1</a>.</p>
+  <p>Planned with whisk.travel. <a href="/">Build your own trip</a>.</p>
 </article>`;
     const previewJsonLd = JSON.stringify({
       '@context': 'https://schema.org',

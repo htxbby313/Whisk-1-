@@ -1,5 +1,6 @@
 import * as React from 'react';
 import { Mail } from 'lucide-react';
+import { SectionHeader } from './SectionHeader';
 
 interface SavePlanEmailCaptureProps {
   destination: string;
@@ -68,17 +69,16 @@ export const SavePlanEmailCapture: React.FC<SavePlanEmailCaptureProps> = ({
       aria-labelledby={`${inputId}-heading`}
       className="rounded-3xl border border-slate-200 bg-[#faf8f5] p-5 sm:p-6 space-y-4"
     >
-      <div className="space-y-1">
-        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--whisk-terracotta)]">
-          Keep this plan
-        </p>
-        <h2 id={`${inputId}-heading`} className="text-xl sm:text-2xl font-black text-[var(--whisk-navy)] tracking-tight">
-          {heading}
-        </h2>
-        <p id={hintId} className="text-sm text-slate-600 font-medium leading-relaxed">
-          We will send the timed {city} stops, transit, and costs. No countdown, and you can unsubscribe anytime.
-        </p>
-      </div>
+      <SectionHeader
+        titleId={`${inputId}-heading`}
+        eyebrow="Keep this plan"
+        title={heading}
+        description={`We will send the timed ${city} stops, transit, and costs. No countdown, and you can unsubscribe anytime.`}
+        tone="navy"
+      />
+      <p id={hintId} className="sr-only">
+        We will send the timed {city} stops, transit, and costs. No countdown, and you can unsubscribe anytime.
+      </p>
 
       <form
         action="/api/leads/save-plan"
@@ -117,7 +117,7 @@ export const SavePlanEmailCapture: React.FC<SavePlanEmailCaptureProps> = ({
         <button
           type="submit"
           disabled={submitting}
-          className="sm:self-end min-h-12 px-5 rounded-2xl bg-[var(--whisk-navy)] text-white text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-70"
+          className="whisk-btn whisk-btn-primary sm:self-end disabled:opacity-70"
         >
           <Mail className="w-4 h-4" />
           {submitting ? 'Saving…' : 'Email me this plan'}

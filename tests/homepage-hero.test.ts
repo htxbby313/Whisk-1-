@@ -53,7 +53,7 @@ test('homepage hero keeps polaroids and simplifies title plus destination input'
   assert.doesNotMatch(css, /\.whisk-section-title--magenta\s*\{\s*background:/);
   assert.match(css, /\.text-center > \.whisk-section-title/);
   assert.doesNotMatch(css, /\.text-center \.whisk-section-title/);
-  assert.match(app, /See All/);
+  assert.match(app, /See all/);
   assert.doesNotMatch(app, /Previous field guides/);
   assert.match(app, /HomepageSampleCard/);
   assert.doesNotMatch(app, /HomepageDayOnePreview/);

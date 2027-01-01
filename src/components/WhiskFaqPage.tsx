@@ -1,11 +1,9 @@
 import * as React from 'react';
 import {
   BookOpen,
-  CheckCircle2,
   ChevronDown,
   ChevronLeft,
   Compass,
-  CreditCard,
   HelpCircle,
   Mail,
   Plane,
@@ -13,6 +11,7 @@ import {
 } from 'lucide-react';
 import { WHISK_CAPABILITY_MATRIX } from '../data/priorityGeoArticles';
 import { LegalDocId } from '../legal/catalog';
+import { SectionHeader } from './SectionHeader';
 
 export interface FaqItem {
   category: 'pricing' | 'planning' | 'trust';
@@ -113,7 +112,7 @@ export const WhiskFaqPage: React.FC<WhiskFaqPageProps> = ({
   }, [activeCategory]);
 
   return (
-    <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-14 space-y-8 sm:space-y-10 animate-in fade-in duration-500">
+    <main className="whisk-page animate-in fade-in duration-500">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -129,19 +128,15 @@ export const WhiskFaqPage: React.FC<WhiskFaqPageProps> = ({
       </div>
 
       {/* Hero Header */}
-      <header className="bg-white rounded-3xl sm:rounded-[2.75rem] p-6 sm:p-10 lg:p-12 shadow-xl border border-slate-200/80 space-y-6">
+      <header className="whisk-card p-6 sm:p-10 lg:p-12 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="space-y-3 max-w-3xl">
-            <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em]">
-              <HelpCircle className="w-4 h-4" /> Whisk Help &amp; Transparency
-            </div>
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[var(--whisk-navy)] leading-tight text-balance">
-              Pricing, Free Sample &amp; Capability FAQ
-            </h1>
-            <p className="text-slate-600 text-sm sm:text-base font-medium leading-relaxed">
-              Clear answers about what is free, how one-time unlocks and Passport renewals work, what Whisk supports today, and how we handle privacy and affiliate links.
-            </p>
-          </div>
+          <SectionHeader
+            as="h1"
+            eyebrow="Whisk Help & Transparency"
+            title="Pricing, Free Sample & Capability FAQ"
+            description="Clear answers about what is free, how one-time unlocks and Passport renewals work, what Whisk supports today, and how we handle privacy and affiliate links."
+            tone="navy"
+          />
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <a
               href="/preview/sydney"
@@ -151,7 +146,7 @@ export const WhiskFaqPage: React.FC<WhiskFaqPageProps> = ({
                   onOpenSamplePreview();
                 }
               }}
-              className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[var(--whisk-navy)] text-xs font-bold transition-colors no-underline cursor-pointer inline-flex items-center gap-1.5"
+              className="whisk-btn whisk-btn-secondary"
             >
               <Compass className="w-3.5 h-3.5" />
               <span>Free Sydney Sample</span>
@@ -159,7 +154,7 @@ export const WhiskFaqPage: React.FC<WhiskFaqPageProps> = ({
             <button
               type="button"
               onClick={onStartPlanning}
-              className="vibrant-gradient text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md hover:opacity-95 transition-opacity cursor-pointer inline-flex items-center gap-2"
+              className="whisk-btn whisk-btn-primary"
             >
               <Plane className="w-3.5 h-3.5" />
               <span>Plan a Trip</span>
@@ -196,40 +191,41 @@ export const WhiskFaqPage: React.FC<WhiskFaqPageProps> = ({
 
       {/* Pricing Snapshot Strip */}
       <section aria-label="Whisk pricing summary" className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-md space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-700">
-            <CheckCircle2 className="w-3.5 h-3.5" /> $0 · No Card Needed
-          </div>
-          <h2 className="text-lg font-black text-[var(--whisk-navy)]">Free Sample &amp; Guides</h2>
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Explore the full Day 1 Sydney sample route, all Blog &amp; Field Guides, and generate your first custom trip Day 1 preview for free.
-          </p>
+        <div className="whisk-card p-6 space-y-2">
+          <SectionHeader
+            eyebrow="$0 · No card needed"
+            title="Free sample and guides"
+            description="Explore the full Day 1 Sydney sample route, all Blog and Field Guides, and generate your first custom trip Day 1 preview for free."
+            tone="navy"
+          />
         </div>
-        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-md space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-[var(--whisk-terracotta)]">
-            <CreditCard className="w-3.5 h-3.5" /> $4.99 Once · No Subscription
-          </div>
-          <h2 className="text-lg font-black text-[var(--whisk-navy)]">Single Trip Unlock</h2>
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            One-time payment that unlocks all days, map pins, local picks, Commuter Hub links, and PDF export for one itinerary. Never auto-renews.
-          </p>
+        <div className="whisk-card p-6 space-y-2">
+          <SectionHeader
+            eyebrow="$4.99 once · No subscription"
+            title="Single trip unlock"
+            description="One-time payment that unlocks all days, map pins, local picks, Commuter Hub links, and PDF export for one itinerary. Never auto-renews."
+            tone="navy"
+          />
         </div>
-        <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-md space-y-2">
-          <div className="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-sky-700">
-            <ShieldCheck className="w-3.5 h-3.5" /> $9.99/mo or $79.99/yr
-          </div>
-          <h2 className="text-lg font-black text-[var(--whisk-navy)]">Whisk Passport</h2>
-          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            Unlimited multi-day itineraries. Renews automatically via Stripe until canceled; one-click cancellation stops future renewals immediately.
-          </p>
+        <div className="whisk-card p-6 space-y-2">
+          <SectionHeader
+            eyebrow="$9.99/mo or $79.99/yr"
+            title="Whisk Passport"
+            description="Unlimited multi-day itineraries. Renews automatically via Stripe until canceled; one-click cancellation stops future renewals immediately."
+            tone="navy"
+          />
         </div>
       </section>
 
       {/* Accordion FAQ List */}
-      <section aria-labelledby="faq-accordion-heading" className="bg-white rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-9 lg:p-10 shadow-xl border border-slate-200/80 space-y-4">
-        <h2 id="faq-accordion-heading" className="text-xl sm:text-2xl font-black text-[var(--whisk-navy)] tracking-tight">
-          Frequently Asked Questions
-        </h2>
+      <section aria-labelledby="faq-accordion-heading" className="whisk-card p-6 sm:p-9 lg:p-10 space-y-4">
+        <SectionHeader
+          titleId="faq-accordion-heading"
+          eyebrow="FAQ"
+          title="Frequently asked questions"
+          description="Answers about the free sample, Day 1 previews, one-time unlocks, and Passport renewals."
+          tone="navy"
+        />
         <div className="divide-y divide-slate-100 border-y border-slate-100">
           {visibleItems.map((item, idx) => {
             const isOpen = openIndex === idx;
@@ -262,17 +258,14 @@ export const WhiskFaqPage: React.FC<WhiskFaqPageProps> = ({
       </section>
 
       {/* Public Capability Matrix */}
-      <section aria-labelledby="capability-matrix-heading" className="bg-white rounded-3xl sm:rounded-[2.5rem] p-6 sm:p-9 lg:p-10 shadow-xl border border-slate-200/80 space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-2">
-          <div>
-            <h2 id="capability-matrix-heading" className="text-xl sm:text-2xl font-black text-[var(--whisk-navy)] tracking-tight">
-              Public Capability Matrix — What Whisk Supports Today
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-1">
-              Transparent status of Supported, Partner Link Only, Unsupported, and Not Yet Verified features (checked December 6, 2026).
-            </p>
-          </div>
-        </div>
+      <section aria-labelledby="capability-matrix-heading" className="whisk-card p-6 sm:p-9 lg:p-10 space-y-4">
+        <SectionHeader
+          titleId="capability-matrix-heading"
+          eyebrow="What Whisk supports today"
+          title="Public capability matrix"
+          description="Transparent status of Supported, Partner Link Only, Unsupported, and Not Yet Verified features (checked December 6, 2026)."
+          tone="navy"
+        />
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs sm:text-sm">

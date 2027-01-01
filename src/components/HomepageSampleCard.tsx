@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { ArrowRight, Clock, MapPin } from 'lucide-react';
 import { SAMPLE_ITINERARIES, SAMPLE_PREVIEW_SLUGS, SYDNEY_SAMPLE_ITINERARY } from '../data/sampleItineraries';
-import { SectionTitle } from './SectionTitle';
+import { SectionHeader } from './SectionHeader';
 
 interface HomepageSampleCardProps {
   onOpenSample: (slug?: string) => void;
@@ -11,9 +11,14 @@ export const HomepageSampleCard: React.FC<HomepageSampleCardProps> = ({ onOpenSa
   const sample = SYDNEY_SAMPLE_ITINERARY;
   return (
     <section aria-labelledby="homepage-sample-heading" className="space-y-4">
-      <SectionTitle id="homepage-sample-heading" tone="teal" className="whisk-section-title--on-bright text-2xl sm:text-3xl">
-        free one-day sample
-      </SectionTitle>
+      <SectionHeader
+        titleId="homepage-sample-heading"
+        eyebrow="Sample itinerary"
+        title="Free one-day sample"
+        description="A timed day with photos, walking notes, and official links. No account needed."
+        tone="teal"
+        surface="bright"
+      />
       <a
         href="/preview/sydney"
         onClick={(event) => {
@@ -22,7 +27,7 @@ export const HomepageSampleCard: React.FC<HomepageSampleCardProps> = ({ onOpenSa
             onOpenSample('sydney');
           }
         }}
-        className="group grid grid-cols-1 md:grid-cols-12 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-lg no-underline"
+        className="whisk-card group grid grid-cols-1 md:grid-cols-12 no-underline"
       >
         <div className="relative md:col-span-5 min-h-[220px] bg-slate-900">
           <img
@@ -64,7 +69,7 @@ export const HomepageSampleCard: React.FC<HomepageSampleCardProps> = ({ onOpenSa
               </span>
             ))}
           </div>
-          <span className="inline-flex items-center gap-2 text-sm font-black text-[var(--whisk-navy)]">
+          <span className="whisk-read-link">
             Open the full sample
             <ArrowRight className="w-4 h-4" />
           </span>

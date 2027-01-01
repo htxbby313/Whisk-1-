@@ -215,6 +215,9 @@ test('sitemap XML URL validation checks exact origin and /legal/privacy pathname
     assert.match(previewHtml, /\/destinations/);
     assert.match(previewHtml, /property="og:image"[^>]+content="https:\/\/whisk\.travel\/img\/destinations\/sydney\.webp"/i);
     assert.match(previewHtml, /Planned with whisk\.travel/i);
+    assert.match(previewHtml, /id="related-guides"/);
+    assert.match(previewHtml, /three-days-in-sydney-without-a-car/);
+    assert.equal((previewHtml.match(/href="\/guides\//g) || []).length >= 3, true);
 
     const romePreviewRes = await fetch(new URL('/preview/rome', liveBaseUrl));
     assert.equal(romePreviewRes.status, 200);

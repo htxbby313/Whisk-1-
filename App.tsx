@@ -102,6 +102,7 @@ import { HomepageTripIntake } from './src/components/HomepageTripIntake';
 import { HeroRotatingHeadline } from './src/components/HeroRotatingHeadline';
 import { HomepageSampleCard } from './src/components/HomepageSampleCard';
 import { SectionTitle } from './src/components/SectionTitle';
+import { SectionHeader } from './src/components/SectionHeader';
 import { ScrollReveal } from './src/components/ScrollReveal';
 import { polaroidCaptionStyle } from './src/lib/polaroidCaption';
 import { useOptionalBookingExperience } from './src/context/BookingExperienceContext';
@@ -1669,7 +1670,7 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
   return (
     <a
       href={guideHref}
-      className="bg-white rounded-3xl sm:rounded-[2.25rem] overflow-hidden shadow-xl transition-all group cursor-pointer border border-white flex flex-col animate-in fade-in duration-500 hover:-translate-y-1 hover:shadow-2xl text-left no-underline"
+      className="whisk-card whisk-card-link group cursor-pointer text-left"
       onClick={(e) => {
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
           e.preventDefault();
@@ -1677,13 +1678,12 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
         }
       }}
     >
-      <div className="relative h-56 sm:h-64 lg:h-68 overflow-hidden bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] shrink-0">
+      <div className="whisk-card-media bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E]">
         {imgSrc ? (
           <img
             src={imgSrc}
             referrerPolicy="no-referrer"
             onError={handleImageError}
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
             alt={`Photograph of ${post.destination}`}
           />
         ) : (
@@ -1693,42 +1693,21 @@ const BlogFeedCard: React.FC<{ post: BlogPost; onView: (post: BlogPost) => void 
             }`}
           />
         )}
-        {/* High-contrast gradient overlay for floating destination title */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-        <div className="absolute bottom-5 left-5 right-5 sm:bottom-6 sm:left-6 sm:right-6 text-white">
-          <div className="text-xs sm:text-sm font-semibold italic tracking-wide text-white/85 drop-shadow-sm mb-1">
-            Whisk to...
-          </div>
-          <div className="flex items-center gap-2 text-white drop-shadow-md">
-            <MapPin className="w-4 h-4 sm:w-5 sm:h-5 text-[var(--whisk-orange)] shrink-0" />
-            <span className="text-xl sm:text-2xl font-black tracking-tight leading-tight truncate">
-              {post.destination}
-            </span>
-          </div>
-        </div>
+        <span className="whisk-card-pin">
+          <MapPin className="w-3 h-3" />
+          {post.destination}
+        </span>
       </div>
-      <div className="p-5 sm:p-6 lg:p-7 flex flex-col justify-between flex-1 bg-white">
-        <div>
-          <h3 className="text-base sm:text-lg font-extrabold text-[var(--whisk-navy)] tracking-tight leading-snug line-clamp-2 mb-2.5 group-hover:text-[var(--whisk-terracotta)] transition-colors">
-            {post.title}
-          </h3>
-          <p className="text-slate-600 font-normal text-xs sm:text-sm line-clamp-2 mb-5 leading-relaxed">
-            {cleanSummary}
-          </p>
-        </div>
-        <div className="flex items-center justify-between pt-4 border-t border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-lg vibrant-gradient flex items-center justify-center text-white text-[10px] font-black shadow-sm">
-              {(post.author || 'W').slice(0, 1).toUpperCase()}
-            </div>
-            <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-              {post.author && post.author.trim() ? post.author : 'Whisk Team'}
-            </span>
-          </div>
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tabular-nums">
-            {new Date(post.createdAt).toLocaleDateString()}
-          </span>
-        </div>
+      <div className="whisk-card-body">
+        <h3 className="whisk-card-title line-clamp-2 group-hover:text-[var(--whisk-terracotta)] transition-colors">
+          {post.title}
+        </h3>
+        <p className="whisk-card-desc line-clamp-2">
+          {cleanSummary}
+        </p>
+        <span className="whisk-read-link">
+          Read guide <ArrowRight className="w-3 h-3" />
+        </span>
       </div>
     </a>
   );
@@ -1783,30 +1762,29 @@ const BlogFeed = ({
   return (
     <section className="relative z-10 py-10 sm:py-14 md:py-16 transition-all duration-700">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-        <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 lg:p-9 shadow-lg border border-slate-200/80 flex flex-col mb-7 sm:mb-10 gap-3 sm:gap-4">
-          <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em] whitespace-nowrap">
-              <BookOpen className="w-4 h-4 shrink-0" /> {title}
-            </div>
-            <a
-              href="/blog"
-              onClick={(e) => {
-                if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
-                  e.preventDefault();
-                  onOpenBlogPage();
-                }
-              }}
-              className="inline-flex items-center gap-2 vibrant-gradient hover:opacity-95 text-white px-4 sm:px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider transition-all shadow-md cursor-pointer whitespace-nowrap shrink-0 no-underline"
-              id="btn-toggle-articles"
-            >
-              <span>See All ({totalCount})</span>
-              <ChevronRight className="w-4 h-4" />
-            </a>
-          </div>
-          <SectionTitle tone="magenta" className="text-2xl sm:text-3xl">Stories &amp; Local Guides</SectionTitle>
-          <p className="text-slate-600 text-sm sm:text-base font-medium max-w-2xl">
-            Field notes and favorite corners written by Whisk and fellow travelers.
-          </p>
+        <div className="whisk-card p-5 sm:p-8 mb-7 sm:mb-10">
+          <SectionHeader
+            eyebrow={title}
+            title="Stories & Local Guides"
+            description="Field notes and favorite corners written by Whisk and fellow travelers."
+            tone="magenta"
+            action={
+              <a
+                href="/blog"
+                onClick={(e) => {
+                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+                    e.preventDefault();
+                    onOpenBlogPage();
+                  }
+                }}
+                className="whisk-btn whisk-btn-primary"
+                id="btn-toggle-articles"
+              >
+                <span>See all ({totalCount})</span>
+                <ChevronRight className="w-4 h-4" />
+              </a>
+            }
+          />
         </div>
         <div
           className="whisk-article-carousel"
@@ -1908,7 +1886,7 @@ const WhiskBlogPage = ({
   }, [posts, searchQuery, categoryFilter, isResearchGuide]);
 
   return (
-    <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-14 space-y-8 sm:space-y-10 animate-in fade-in duration-500">
+    <main className="whisk-page animate-in fade-in duration-500">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
@@ -1924,25 +1902,21 @@ const WhiskBlogPage = ({
       </div>
 
       {/* Blog Page Header Card */}
-      <header className="bg-white rounded-3xl sm:rounded-[2.75rem] p-6 sm:p-10 lg:p-12 shadow-xl border border-slate-200/80 space-y-6">
+      <header className="whisk-card p-6 sm:p-10 lg:p-12 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="space-y-3 max-w-3xl">
-            <div className="inline-flex items-center gap-2 text-[var(--whisk-terracotta)] text-xs font-bold uppercase tracking-[0.2em]">
-              <BookOpen className="w-4 h-4" /> The Whisk Journal · Blog &amp; Field Guides
-            </div>
-            <h1 className="text-3xl sm:text-5xl font-black tracking-tight text-[var(--whisk-navy)] leading-tight text-balance">
-              Stories, Local Field Guides &amp; Travel Research
-            </h1>
-            <p className="text-slate-600 text-sm sm:text-base font-medium leading-relaxed">
-              Travel better, not busier. Browse our complete library of neighborhood-first destination guides, public transit routes, and transparent AI travel-planning research.
-            </p>
-          </div>
+          <SectionHeader
+            as="h1"
+            eyebrow="The Whisk Journal · Blog & Field Guides"
+            title="Stories, Local Field Guides & Travel Research"
+            description="Travel better, not busier. Browse our complete library of neighborhood-first destination guides, public transit routes, and transparent AI travel-planning research."
+            tone="navy"
+          />
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <a
               href="/destinations"
-              className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[var(--whisk-navy)] text-xs font-bold transition-colors no-underline cursor-pointer"
+              className="whisk-btn whisk-btn-secondary"
             >
-              Destination Guides
+              Destination guides
             </a>
             <a
               href="/preview/sydney"
@@ -1952,17 +1926,17 @@ const WhiskBlogPage = ({
                   onOpenSamplePreview();
                 }
               }}
-              className="px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-[var(--whisk-navy)] text-xs font-bold transition-colors no-underline cursor-pointer"
+              className="whisk-btn whisk-btn-secondary"
             >
-              Free Sydney Sample
+              Free Sydney sample
             </a>
             <button
               type="button"
               onClick={onStartPlanning}
-              className="vibrant-gradient text-white px-5 py-2.5 rounded-2xl text-xs font-bold uppercase tracking-wider shadow-md hover:opacity-95 transition-opacity cursor-pointer inline-flex items-center gap-2"
+              className="whisk-btn whisk-btn-primary"
             >
               <Plane className="w-3.5 h-3.5" />
-              <span>Plan a Trip</span>
+              <span>Plan a trip</span>
             </button>
           </div>
         </div>
@@ -2806,9 +2780,11 @@ const BlogPostDisplay = ({
 
             {post.photoCredits && post.photoCredits.length > 0 && (
               <section aria-labelledby="guide-photo-credits" className="space-y-3">
-                <SectionTitle id="guide-photo-credits" tone="purple">
-                  Photos of {destinationCity}
-                </SectionTitle>
+                <SectionHeader
+                  titleId="guide-photo-credits"
+                  title={`Photos of ${destinationCity}`}
+                  tone="purple"
+                />
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
                   {post.photoCredits.map((photo, index) => (
                     <figure key={photo.url} className="overflow-hidden rounded-2xl bg-slate-100">
@@ -3020,12 +2996,11 @@ const BlogPostDisplay = ({
             {/* Alternate Traveler Style Options (Contrasting the Guide's Core Mood) */}
             {post.alternateTravelerOptions && post.alternateTravelerOptions.length > 0 && (
               <section className="pt-2 space-y-3.5">
-                <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--whisk-terracotta)] mb-1">
-                    Travel Differently
-                  </div>
-                  <SectionTitle tone="coral">Another Way to Experience {destinationCity}</SectionTitle>
-                </div>
+                <SectionHeader
+                  eyebrow="Travel differently"
+                  title={`Another way to experience ${destinationCity}`}
+                  tone="coral"
+                />
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {post.alternateTravelerOptions.slice(0, 2).map((opt, idx) => (
                     <div
@@ -3086,9 +3061,9 @@ const BlogPostDisplay = ({
               <button
                 type="button"
                 onClick={() => onPlanDestination(post.destination)}
-                className="vibrant-gradient text-white py-3 px-5 rounded-2xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer whitespace-nowrap shrink-0"
+                className="whisk-btn whisk-btn-primary whitespace-nowrap shrink-0"
               >
-                Plan {destinationCity} Trip →
+                Plan {destinationCity} trip
               </button>
             </div>
 
@@ -3170,9 +3145,7 @@ const BlogPostDisplay = ({
             {/* Collapsible Q&A Accordion */}
             {post.faqs && post.faqs.length > 0 && (
               <section className="pt-6 border-t border-slate-100">
-                <SectionTitle tone="orange" className="mb-4">
-                  Good to Know
-                </SectionTitle>
+                <SectionHeader title="Good to know" tone="orange" className="mb-4" />
                 <div className="divide-y divide-slate-100 border-y border-slate-100">
                   {post.faqs.map((faq, idx) => {
                     const isOpen = openFaqIndex === idx;
@@ -3363,9 +3336,9 @@ const BlogPostDisplay = ({
               <button
                 type="button"
                 onClick={() => onPlanDestination(post.destination)}
-                className="w-full vibrant-gradient text-white py-4 px-5 rounded-2xl font-bold text-xs tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-opacity shadow-[var(--shadow-orange)] cursor-pointer"
+                className="whisk-btn whisk-btn-primary w-full"
               >
-                Plan {destinationCity} Trip →
+                Plan {destinationCity} trip
               </button>
               <p className="text-[11px] text-slate-500 font-medium leading-relaxed">
                 Bookings, permits, and travel activities are subject to the local laws and regulations of the destination country or jurisdiction. Verify official local requirements before booking.
@@ -3379,7 +3352,7 @@ const BlogPostDisplay = ({
                       onOpenSamplePreview(post.destination);
                     }
                   }}
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 px-5 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[var(--whisk-navy)] font-bold text-xs tracking-wide cursor-pointer no-underline"
+                  className="whisk-btn whisk-btn-secondary w-full"
                 >
                   See a live sample itinerary
                 </a>
@@ -3991,7 +3964,7 @@ const ItineraryDisplay = ({
   const tripDateRange = formatTripDateRange(itinerary.startDate, itinerary.endDate);
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6 animate-in slide-in-from-bottom-6 duration-500">
+    <div className="whisk-page max-w-6xl animate-in slide-in-from-bottom-6 duration-500">
       {/* Cinematic Destination Hero Photo Banner */}
       <section className="relative rounded-3xl overflow-hidden min-h-[300px] sm:min-h-[380px] flex flex-col justify-between bg-gradient-to-br from-[#0F2439] via-[#1C3B57] to-[#2B1F2E] border border-slate-200/80 shadow-lg">
         {heroImageUrl && (
@@ -4444,7 +4417,7 @@ const TripPlannerForm = ({
                 <input
                   id="planner-destination"
                   type="text"
-                  placeholder="Tokyo, Amalfi Coast, Lisbon..."
+                  placeholder="Where to?"
                   className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl sm:rounded-3xl py-4 sm:py-5 pl-12 sm:pl-16 pr-4 sm:pr-6 outline-none focus:border-[var(--whisk-orange)] focus:bg-white transition-all text-base sm:text-lg font-bold text-[var(--whisk-navy)]"
                   value={params.destination}
                   onChange={e => setParams({...params, destination: e.target.value})}
@@ -4837,17 +4810,6 @@ export default function App() {
   const previewSlug = (previewMatch?.[1] || 'sydney').toLowerCase();
   const shareMatch = currentPath.match(/^\/share\/([a-zA-Z0-9_-]{8,64})\/?$/i);
   const isShareRoute = Boolean(shareMatch);
-
-  React.useEffect(() => {
-    const enabled = Boolean(
-      itinerary?.destination &&
-        !isPreviewRoute &&
-        !isShareRoute &&
-        !viewingData
-    );
-    setBookingEnabled?.(enabled);
-    return () => setBookingEnabled?.(false);
-  }, [setBookingEnabled, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData]);
   const shareId = shareMatch?.[1] || '';
   const isBlogRoute = /^\/(?:blog|guides|journal)\/?$/i.test(currentPath);
   const isDestinationsRoute = /^\/destinations\/?$/i.test(currentPath);
@@ -4857,6 +4819,18 @@ export default function App() {
     typeof window !== 'undefined'
       ? parseGuideSlugFromLocation(currentPath, window.location.search)
       : parseGuideSlugFromLocation(currentPath);
+
+  React.useEffect(() => {
+    const enabled = Boolean(
+      itinerary?.destination &&
+        !isPreviewRoute &&
+        !isShareRoute &&
+        !viewingData &&
+        !guideSlugFromRoute
+    );
+    setBookingEnabled?.(enabled);
+    return () => setBookingEnabled?.(false);
+  }, [setBookingEnabled, itinerary?.destination, isPreviewRoute, isShareRoute, viewingData, guideSlugFromRoute]);
 
   React.useEffect(() => {
     if (user && !needsLegalConsent && pendingPlannerAfterAuth) {
@@ -4922,9 +4896,10 @@ export default function App() {
   );
 
   const handleStartPlanning = (prefillDestination?: string) => {
-    if (typeof prefillDestination === 'string' && prefillDestination.trim()) {
-      setPlannerPrefillDestination(prefillDestination.trim());
-      writePlannerDraft({ destination: prefillDestination.trim() });
+    if (typeof prefillDestination === 'string') {
+      const nextDestination = prefillDestination.trim();
+      setPlannerPrefillDestination(nextDestination);
+      if (nextDestination) writePlannerDraft({ destination: nextDestination });
     }
     trackFunnelEvent('trip_start');
     setActiveTab('home');
@@ -6676,9 +6651,15 @@ export default function App() {
           <section id="whisk-passport" aria-label="Whisk Passport subscriptions and payments" className="relative z-10 py-10 sm:py-14">
             <div id="passport-billing" className="scroll-mt-24" />
             <div className="max-w-3xl mx-auto px-4 text-center space-y-3">
-              <SectionTitle tone="orange" className="whisk-section-title--on-bright text-2xl sm:text-3xl">Passport and trip unlocks</SectionTitle>
-              <p className="text-sm text-slate-600 font-medium">Compare free Day 1, $4.99 Single Trip Unlock, Monthly Passport Explorer, and Annual Passport Cartographer.</p>
-              <a href="/pricing" className="inline-flex items-center justify-center min-h-11 px-5 rounded-2xl vibrant-gradient text-white text-xs font-bold no-underline">
+              <SectionHeader
+                eyebrow="Pricing"
+                title="Passport and trip unlocks"
+                description="Compare free Day 1, $4.99 Single Trip Unlock, Monthly Passport Explorer, and Annual Passport Cartographer."
+                tone="orange"
+                surface="bright"
+                className="justify-center"
+              />
+              <a href="/pricing" className="whisk-btn whisk-btn-primary">
                 See pricing
               </a>
             </div>

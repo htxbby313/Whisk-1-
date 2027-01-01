@@ -273,7 +273,7 @@ test('booking stays gated until a generated itinerary is on screen', () => {
   assert.match(host, /if \(!bookingEnabled\)/);
   assert.match(host, /whisk-booking-drawer/);
   assert.match(app, /setBookingEnabled\?\.\(enabled\)/);
-  assert.match(app, /\[setBookingEnabled, itinerary\?\.destination, isPreviewRoute, isShareRoute, viewingData\]/);
+  assert.match(app, /\[setBookingEnabled, itinerary\?\.destination, isPreviewRoute, isShareRoute, viewingData, guideSlugFromRoute\]/);
   assert.doesNotMatch(app, /\[bookingExperience, itinerary\?\.destination/);
   assert.match(host, /NativeDialog/);
   assert.match(host, /className="whisk-booking-sheet"/);

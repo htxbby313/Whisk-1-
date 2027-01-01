@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { MembershipTier } from '../../types';
 import { LegalDocId } from '../legal/catalog';
+import { SectionHeader } from './SectionHeader';
 import {
   BillingStatusResponse,
   createStripeBillingPortalSession,
@@ -380,22 +381,16 @@ export const SubscriptionPaymentSection: React.FC<SubscriptionPaymentSectionProp
         }
       >
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 sm:mb-10">
-          <div className={compact ? 'text-center max-w-2xl mx-auto' : 'max-w-2xl'}>
-            <div
-              className={`inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[var(--whisk-terracotta)] mb-2.5 ${
-                compact ? 'justify-center' : ''
-              }`}
-            >
-              <Crown className="w-4 h-4" /> Whisk Passport &amp; Billing
-            </div>
-            <h2 className="text-2xl sm:text-4xl lg:text-5xl font-black text-[var(--whisk-navy)] tracking-tight text-balance mb-2.5">
-              Unlock Every Day &amp; Local Booking
-            </h2>
-            <p className="text-slate-600 text-sm sm:text-base font-medium leading-relaxed">
-              {promptReason ||
-                'Day 1 is free. Unlock this trip for $4.99 once, or save $40/yr with Annual Passport at $79.99/year.'}
-            </p>
-          </div>
+          <SectionHeader
+            eyebrow="Whisk Passport & Billing"
+            title="Unlock every day and local booking"
+            description={
+              promptReason ||
+              'Day 1 is free. Unlock this trip for $4.99 once, or save $40/yr with Annual Passport at $79.99/year.'
+            }
+            tone="navy"
+            className={compact ? 'justify-center text-center' : ''}
+          />
 
           {!compact && (
             <div className="flex flex-wrap items-center gap-3 shrink-0">

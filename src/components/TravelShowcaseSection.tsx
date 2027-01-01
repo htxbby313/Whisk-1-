@@ -2,7 +2,7 @@ import * as React from 'react';
 import { ChevronLeft, ChevronRight, MapPin } from 'lucide-react';
 import { LANDMARK_POLAROIDS, getDestinationSrcSet } from '../data/destinationMedia';
 import { getHomepageDestinationLink } from '../data/homepageDestinations';
-import { SectionTitle } from './SectionTitle';
+import { SectionHeader } from './SectionHeader';
 
 const LOCAL_NOTES = [
   {
@@ -159,15 +159,12 @@ export const WhiskEditorialNotes: React.FC = () => (
         {/* How Whisk works Card with Social Media Links */}
         <article className="lg:col-span-5 bg-white rounded-3xl border border-slate-200/90 p-6 md:p-7 flex flex-col justify-between shadow-lg">
           <div>
-            <p className="text-xs font-bold text-[var(--whisk-terracotta)] mb-1.5">
-              How Whisk works
-            </p>
-            <SectionTitle tone="terracotta" className="mb-2.5">
-              Thoughtful travel, without the hours of research.
-            </SectionTitle>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Skip the sponsored roundups and endless browser tabs. Share where you’re going and how you like to spend your days, and Whisk shapes a calm, well-paced itinerary around places worth your time.
-            </p>
+            <SectionHeader
+              eyebrow="How Whisk works"
+              title="Thoughtful travel, without the hours of research."
+              description="Skip the sponsored roundups and endless browser tabs. Share where you’re going and how you like to spend your days, and Whisk shapes a calm, well-paced itinerary around places worth your time."
+              tone="terracotta"
+            />
           </div>
           <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
             <span className="text-xs font-bold text-[var(--whisk-navy)]">
@@ -229,9 +226,7 @@ export const WhiskEditorialNotes: React.FC = () => (
         {/* As a local... Note Card */}
         <article className="lg:col-span-7 bg-white rounded-3xl border border-slate-200/90 p-6 md:p-7 flex flex-col justify-center shadow-lg">
           <div className="flex items-baseline justify-between gap-4 mb-3">
-            <SectionTitle as="h3" tone="teal">
-              As a local...
-            </SectionTitle>
+            <SectionHeader as="h3" title="As a local..." tone="teal" />
             <span className="text-xs text-slate-400 whitespace-nowrap shrink-0">
               Notes from the road
             </span>
