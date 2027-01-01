@@ -1,5 +1,5 @@
-import { isResearchGuideSlug, type DestinationGuideEntry } from '../data/destinationCatalog';
-import type { SampleItineraryData } from '../data/sampleItineraries';
+import { isResearchGuideSlug, type DestinationGuideEntry } from '../data/destinationCatalog.ts';
+import type { SampleItineraryData } from '../data/sampleItineraries.ts';
 
 export interface GuideRelevanceContext {
   destination: string;
