@@ -1,5 +1,6 @@
 import { BlogPost } from '../../types';
 import { LANDMARK_POLAROIDS } from './destinationMedia';
+import { researchArticleMedia } from './researchArticleMedia';
 
 const findPolaroidUrl = (match: string, fallbackIdx = 0): string => {
   const found = LANDMARK_POLAROIDS.find((p) =>
@@ -222,7 +223,7 @@ export const PRIORITY_GEO_GUIDES: BlogPost[] = [
     verificationStatus: 'editor_reviewed',
     verifiedAt: '2026-12-16',
     reviewedBy: 'Whisk Editorial & Product Review',
-    imageUrl: findPolaroidUrl('Paris', 0),
+    ...researchArticleMedia('how-to-build-a-realistic-ai-travel-itinerary'),
     destination: 'Paris, France',
     isPublished: true,
     createdAt: '2026-12-06T09:00:00.000Z',
@@ -310,7 +311,7 @@ At Whisk, we build every trip around one rule: **travel better, not busier**. Yo
     verificationStatus: 'editor_reviewed',
     verifiedAt: '2026-12-16',
     reviewedBy: 'Whisk Editorial & Product Review',
-    imageUrl: findPolaroidUrl('Tokyo', 1),
+    ...researchArticleMedia('best-ai-travel-planner-for-a-personalized-vacation'),
     destination: 'Tokyo, Japan',
     isPublished: true,
     createdAt: '2026-12-06T08:45:00.000Z',
@@ -406,7 +407,7 @@ Most travel apps claim to do everything. In reality, each tool excels at one job
     verificationStatus: 'editor_reviewed',
     verifiedAt: '2026-12-16',
     reviewedBy: 'Whisk Editorial & Product Review',
-    imageUrl: findPolaroidUrl('Rome', 6),
+    ...researchArticleMedia('chatgpt-vs-dedicated-ai-travel-planner'),
     destination: 'Rome, Italy',
     isPublished: true,
     createdAt: '2026-12-06T08:30:00.000Z',
@@ -497,7 +498,7 @@ You open Google Maps to check distances and find two morning stops sit 45 minute
     verificationStatus: 'editor_reviewed',
     verifiedAt: '2026-12-16',
     reviewedBy: 'Whisk Product & Legal Compliance Review',
-    imageUrl: findPolaroidUrl('Barcelona', 13),
+    ...researchArticleMedia('which-travel-planning-apps-are-really-free'),
     destination: 'Barcelona, Spain',
     isPublished: true,
     createdAt: '2026-12-06T08:15:00.000Z',
@@ -586,7 +587,7 @@ Many travel apps advertise a free quiz, then demand an $89 annual plan to unlock
     verificationStatus: 'editor_reviewed',
     verifiedAt: '2026-12-16',
     reviewedBy: 'Whisk Editorial & Product Review',
-    imageUrl: findPolaroidUrl('Amalfi', 2),
+    ...researchArticleMedia('best-ai-travel-planner-apps-2026'),
     destination: 'Amalfi Coast, Italy',
     isPublished: true,
     createdAt: '2026-12-16T08:00:00.000Z',
@@ -680,7 +681,7 @@ Travelers searching for the best AI travel planner in 2026 face five clear optio
     verificationStatus: 'editor_reviewed',
     verifiedAt: '2026-12-16',
     reviewedBy: 'Whisk Editorial & Product Review',
-    imageUrl: findPolaroidUrl('Santorini', 3),
+    ...researchArticleMedia('best-apps-to-plan-a-trip-2026'),
     destination: 'Santorini, Greece',
     isPublished: true,
     createdAt: '2026-12-16T08:15:00.000Z',

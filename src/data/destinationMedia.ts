@@ -602,7 +602,7 @@ export function resolveVerifiedPostImage(post: {
       return exactLocal;
     }
 
-    if (raw.startsWith('/api/photo-proxy?') || raw.startsWith('data:image/')) {
+    if (raw.startsWith('/img/') || raw.startsWith('/api/photo-proxy?') || raw.startsWith('data:image/')) {
       return raw;
     }
 
