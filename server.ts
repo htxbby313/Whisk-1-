@@ -5553,6 +5553,103 @@ app.post('/api/gemini/suggest-packing', requireAuth, async (req: AuthRequest, re
   }
 });
 
+// One-click AI swap for a single itinerary stop via Interactions API (gemini-helium)
+app.post('/api/gemini/swap-stop', requireAuth, async (req: AuthRequest, res) => {
+  try {
+    if (!(await enforceGeminiAccess(req, res, 'generate'))) return;
+    const {
+      destination,
+      dayTheme,
+      activity,
+      otherStops = [],
+      preference = '',
+      budget = '',
+      pace = '',
+    } = req.body || {};
+
+    const cleanDestination = typeof destination === 'string' ? destination.trim().slice(0, 120) : '';
+    const cleanLocation = typeof activity?.location === 'string' ? activity.location.trim().slice(0, 140) : '';
+    const cleanTime = typeof activity?.time === 'string' ? activity.time.trim().slice(0, 48) : 'Flexible';
+    if (!cleanDestination || !cleanLocation) {
+      return res.status(400).json({ error: 'Destination and current stop location are required.' });
+    }
+
+    const avoidList = [
+      cleanLocation,
+      ...(Array.isArray(otherStops)
+        ? otherStops
+            .map((s) => (typeof s === 'string' ? s.trim().slice(0, 120) : ''))
+            .filter(Boolean)
+            .slice(0, 12)
+        : []),
+    ];
+
+    const cleanTheme = typeof dayTheme === 'string' ? dayTheme.trim().slice(0, 140) : '';
+    const cleanNeighborhood = typeof activity?.neighborhood === 'string' ? activity.neighborhood.trim().slice(0, 100) : '';
+    const cleanPreference = typeof preference === 'string' ? preference.trim().slice(0, 120) : '';
+    const cleanBudget = typeof budget === 'string' ? budget.trim().slice(0, 40) : '';
+    const cleanPace = typeof pace === 'string' ? pace.trim().slice(0, 40) : '';
+
+    const promptLines = [
+      `Destination: ${cleanDestination}`,
+      cleanTheme ? `Day theme: ${cleanTheme}` : '',
+      `Time slot: ${cleanTime}`,
+      cleanNeighborhood ? `Keep close to neighborhood: ${cleanNeighborhood}` : '',
+      cleanBudget ? `Budget tier: ${cleanBudget}` : '',
+      cleanPace ? `Pace: ${cleanPace}` : '',
+      cleanPreference ? `Traveler request for replacement: ${cleanPreference}` : '',
+      `Replace this stop: ${cleanLocation}${activity?.description ? ` (${String(activity.description).slice(0, 220)})` : ''}`,
+      `Do NOT repeat any of these stops: ${avoidList.join('; ')}`,
+      `Suggest ONE real, currently well-known alternative venue or experience that fits the same time slot and neighborhood flow.`,
+    ].filter(Boolean);
+
+    const interaction: any = await getAi().interactions.create({
+      model: 'gemini-helium',
+      system_instruction:
+        'You are a careful local travel editor. Return exactly one realistic replacement stop as concise JSON. Never invent fictional venue names. Keep description under 24 words and insiderTip under 20 words.',
+      input: promptLines.join('\n'),
+      generation_config: { thinking_level: 'low' },
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: {
+          type: 'object',
+          properties: {
+            location: { type: 'string', description: 'Exact venue or landmark name' },
+            description: { type: 'string', description: 'Concise 1-sentence reason to visit' },
+            insiderTip: { type: 'string', description: 'Short practical tip for timing or ordering' },
+            neighborhood: { type: 'string', description: 'Neighborhood or district name' },
+            walkTime: { type: 'string', description: 'Estimated transfer hint, e.g. 10 min walk' },
+          },
+          required: ['location', 'description', 'insiderTip', 'neighborhood'],
+        },
+      },
+    });
+
+    const rawText = typeof interaction?.output_text === 'string' ? interaction.output_text.trim() : '';
+    const parsed = parseModelJson(rawText, null as any);
+    if (!parsed || typeof parsed.location !== 'string' || !parsed.location.trim()) {
+      return res.status(502).json({ error: 'Could not generate a replacement stop. Please try again.' });
+    }
+
+    res.json({
+      activity: {
+        time: cleanTime,
+        location: parsed.location.trim().slice(0, 140),
+        description: String(parsed.description || '').trim().slice(0, 320) || `Recommended alternative in ${cleanDestination}.`,
+        insiderTip: String(parsed.insiderTip || '').trim().slice(0, 240) || undefined,
+        neighborhood: String(parsed.neighborhood || cleanNeighborhood || '').trim().slice(0, 100) || undefined,
+        walkTime: String(parsed.walkTime || '').trim().slice(0, 60) || undefined,
+      },
+    });
+  } catch (error: any) {
+    const parsedErr = parseGeminiApiError(error);
+    console.error('Error swapping itinerary stop:', parsedErr.message);
+    res.status(parsedErr.status).json({ error: parsedErr.message, code: parsedErr.status });
+  }
+});
+
 // General Gemini Generate Content proxy endpoint
 app.post(['/api/gemini/generate', '/api/generate'], requireAuth, async (req: AuthRequest, res) => {
   try {
@@ -7542,10 +7639,7 @@ Most rushed Sydney itineraries fail for one reason: travelers treat a sprawling 
 ### Day 3: Barangaroo Headland, Balmain Ferry & Newtown Evening
 * **9:00 AM – 12:00 PM · Barangaroo Reserve & Walsh Bay (T1/T2 to Wynyard Walk: 8 mins):** Stroll the native sandstone headland of Barangaroo Reserve, Walsh Bay timber piers, and the Museum of Contemporary Art (MCA) rooftop café.
 * **12:30 PM – 4:00 PM · F4 Ferry to Balmain East & Darling Street (Ferry: 12 mins):** Hop the short F4 Ferry from Barangaroo Wharf to Darling Street Wharf in Balmain East for Harbour Bridge views and heritage pubs.
-* **6:00 PM – 9:30 PM · King Street in Newtown (T2 Train to Newtown Station: 10 mins from Central):** Cap your trip along King Street in the Inner West with independent theaters, vintage shops, and Thai street-food counters ($35–$65 AUD).
-
-### Editorial Verification, Affiliate Disclosure & Correction Path
-Reviewed by **Whisk Destination Research** (last checked **December 6, 2026**). AI and editorial routes are planning suggestions; always verify live opening hours, timetables, and fares directly with official operators. Accommodation maps and partner links include affiliate links (such as Stay22, GetYourGuide, Viator, and SafetyWing) that may earn Whisk a commission at no extra cost to you; compensation never affects which neighborhoods or public transit routes we recommend. Report any outdated detail to privacy@whisk.travel.`;
+* **6:00 PM – 9:30 PM · King Street in Newtown (T2 Train to Newtown Station: 10 mins from Central):** Cap your trip along King Street in the Inner West with independent theaters, vintage shops, and Thai street-food counters ($35–$65 AUD).`;
 
 const KNOWN_GUIDE_META: Record<string, GuideMetaEntry> = {
   'how-to-build-a-realistic-ai-travel-itinerary': {

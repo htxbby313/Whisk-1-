@@ -439,3 +439,44 @@ export const deleteTripJournalNote = async (idToken: string, noteId: number) => 
   }
   return response.json();
 };
+
+export const swapItineraryStop = async (payload: {
+  destination: string;
+  dayTheme: string;
+  activity: {
+    time: string;
+    location: string;
+    description?: string;
+    neighborhood?: string;
+  };
+  otherStops: string[];
+  preference?: string;
+  budget?: string;
+  pace?: string;
+}): Promise<{
+  time: string;
+  location: string;
+  description: string;
+  insiderTip?: string;
+  neighborhood?: string;
+  walkTime?: string;
+}> => {
+  const response = await fetch('/api/gemini/swap-stop', {
+    method: 'POST',
+    headers: await getClientAuthHeaders(),
+    body: JSON.stringify(payload),
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const message =
+      response.status === 401
+        ? 'Sign in to swap stops with AI.'
+        : errorData.error || 'Could not swap this stop right now.';
+    throw new Error(message);
+  }
+  const data = await response.json();
+  if (!data?.activity?.location) {
+    throw new Error('Could not generate a replacement stop. Please try again.');
+  }
+  return data.activity;
+};

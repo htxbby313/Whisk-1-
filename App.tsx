@@ -67,14 +67,24 @@ import {
   CloudRain,
   Armchair,
   Anchor,
+  CalendarPlus,
 } from 'lucide-react';
 import { DuffelFlightSearchModal } from './src/components/DuffelFlightSearchModal';
 import { 
   generateItinerary, 
   generateBlogPost,
   findNearestAirport,
+  swapItineraryStop,
 } from './geminiService';
-import { SearchParams, TripItinerary, BlogPost, Recommendation, MembershipTier, SavedPlace, GroundingSource, DayPlan, DiscoveredSpot } from './types';
+import { Activity, SearchParams, TripItinerary, BlogPost, Recommendation, MembershipTier, SavedPlace, GroundingSource, DayPlan, DiscoveredSpot } from './types';
+import { downloadItineraryIcs } from './src/lib/icsExport';
+import {
+  addActivityToDay,
+  moveActivityInDay,
+  removeActivityFromDay,
+  replaceActivityInDay,
+  updateActivityInDay,
+} from './src/lib/itineraryEdits';
 import { useAuth } from './src/context/AuthContext';
 import {
   adminRepairPublishedGuideImage,
@@ -3177,76 +3187,6 @@ const BlogPostDisplay = ({
               </section>
             )}
 
-            {/* Editorial Standards, Affiliate Disclosure & Documented Correction Path */}
-            <section
-              aria-label="Editorial standards, disclosures, and correction path"
-              className="rounded-2xl bg-slate-50 border border-slate-200/90 p-5 sm:p-6 space-y-3 text-xs text-slate-600 leading-relaxed"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
-                <span className="font-black uppercase tracking-widest text-[11px] text-[var(--whisk-navy)]">
-                  Editorial Standards, Disclosures &amp; Correction Path
-                </span>
-                <span className="font-semibold text-slate-500">
-                  Last checked: {post.verifiedAt && post.verifiedAt.trim() ? post.verifiedAt : '2026-12-06'} · Reviewed by{' '}
-                  {post.reviewedBy && post.reviewedBy.trim() ? post.reviewedBy : 'Whisk Editorial Review'}
-                </span>
-              </div>
-              <p>
-                <strong className="text-slate-800">First-Party Ownership &amp; Verification Scope:</strong> Published by{' '}
-                <strong className="text-slate-800">Coleman &amp; Co. Holdings LLC</strong> (operator of Whisk at{' '}
-                <span className="font-semibold">whisk.travel</span>). Whisk is an AI-assisted itinerary planning and local-guide service, not a licensed travel agent or booking merchant of record. AI-generated route ideas are separated from editor-checked facts; always confirm live opening hours, ticket availability, transit disruptions, and accessibility directly with official operators before departure.
-              </p>
-              <p>
-                <strong className="text-slate-800">Affiliate &amp; Commercial Independence Disclosure:</strong> Outbound accommodation, tour, insurance, eSIM, and lounge links (such as Stay22, GetYourGuide, Viator, SafetyWing, Airalo, and Priority Pass) may earn an affiliate commission at no extra cost to you. Commercial relationships never determine which neighborhoods, walking loops, or public transit routes our editorial guides recommend.
-              </p>
-              <p>
-                <strong className="text-slate-800">Local laws and booking rules:</strong> Bookings, permits, and travel activities are subject to the local laws and regulations of {post.destination}. Verify official local requirements before booking.
-              </p>
-              <p>
-                <strong className="text-slate-800">Correction Path:</strong> Spot an outdated transit fare, venue schedule change, or broken official source link? Email{' '}
-                <a
-                  href="mailto:privacy@whisk.travel?subject=Whisk%20Guide%20Correction"
-                  className="font-bold text-[var(--whisk-navy)] underline underline-offset-2 hover:text-[var(--whisk-terracotta)]"
-                >
-                  privacy@whisk.travel
-                </a>{' '}
-                with the guide title and official source so our editorial reviewers can verify and update the article.
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] font-bold">
-                <a
-                  href="/legal/privacy"
-                  onClick={(e) => handleInlineLinkClick('/legal/privacy', e)}
-                  className="text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-2"
-                >
-                  Privacy Policy
-                </a>
-                <span className="text-slate-300">·</span>
-                <a
-                  href="/legal/refunds"
-                  onClick={(e) => handleInlineLinkClick('/legal/refunds', e)}
-                  className="text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-2"
-                >
-                  Refund &amp; Cancellation Policy
-                </a>
-                <span className="text-slate-300">·</span>
-                <a
-                  href="/legal/terms"
-                  onClick={(e) => handleInlineLinkClick('/legal/terms', e)}
-                  className="text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-2"
-                >
-                  Terms of Service
-                </a>
-                <span className="text-slate-300">·</span>
-                <a
-                  href="/legal/disclaimer"
-                  onClick={(e) => handleInlineLinkClick('/legal/disclaimer', e)}
-                  className="text-[var(--whisk-navy)] hover:text-[var(--whisk-terracotta)] underline underline-offset-2"
-                >
-                  Travel &amp; Affiliate Disclaimer
-                </a>
-              </div>
-            </section>
-
             {post.keywords && post.keywords.length > 0 && (
               <footer className="pt-2 text-xs font-medium text-slate-400">
                 {post.keywords.join(' · ')}
@@ -3805,6 +3745,7 @@ const ItineraryDisplay = ({
   savedPlaceNames,
   onSavePlace,
   onCoordinatesHydrated,
+  onUpdateDays,
   allGuides = [],
   onViewGuide,
 }: { 
@@ -3816,11 +3757,13 @@ const ItineraryDisplay = ({
   savedPlaceNames: Set<string>;
   onSavePlace: any;
   onCoordinatesHydrated?: (itineraryId: string, updatedDays: DayPlan[]) => void;
+  onUpdateDays?: (itineraryId: string, updatedDays: DayPlan[]) => void;
   allGuides?: BlogPost[];
   onViewGuide?: (post: BlogPost) => void;
 }) => {
   const [selectedMapDay, setSelectedMapDay] = React.useState<number | 'all'>('all');
   const [itineraryCopied, setItineraryCopied] = React.useState(false);
+  const [icsExported, setIcsExported] = React.useState(false);
   const [swappedRainyDays, setSwappedRainyDays] = React.useState<Set<number>>(new Set());
   const [isDuffelModalOpen, setIsDuffelModalOpen] = React.useState<boolean>(false);
   const [flightOriginContext, setFlightOriginContext] = React.useState<string>(itinerary.departureAirport || 'DFW');
@@ -3939,7 +3882,8 @@ const ItineraryDisplay = ({
     [mapsSources, itinerary.destination]
   );
 
-  const handleCopyRoute = () => {
+  const handleCopyRoute = async () => {
+    const visibleDays = isUnlocked ? itinerary.days : itinerary.days.slice(0, freeVisibleCount);
     const cleanSummary = [
       `✈️ ${itinerary.title}`,
       `📍 Destination: ${itinerary.destination}`,
@@ -3947,7 +3891,7 @@ const ItineraryDisplay = ({
         ? `📅 Dates: ${formatTripDateRange(itinerary.startDate, itinerary.endDate)}`
         : '',
       itinerary.summary ? `\n"${itinerary.summary}"\n` : '',
-      ...itinerary.days.map(
+      ...visibleDays.map(
         (d) =>
           `Day ${d.dayNumber}: ${d.theme}\n` +
           d.activities.map((a) => `• [${a.time}] ${a.location}: ${a.description}`).join('\n')
@@ -3956,10 +3900,109 @@ const ItineraryDisplay = ({
     ]
       .filter(Boolean)
       .join('\n');
-    navigator.clipboard.writeText(cleanSummary);
-    setItineraryCopied(true);
-    setTimeout(() => setItineraryCopied(false), 2500);
+    try {
+      await navigator.clipboard.writeText(cleanSummary);
+      setItineraryCopied(true);
+      setTimeout(() => setItineraryCopied(false), 2500);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = cleanSummary;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      setItineraryCopied(true);
+      setTimeout(() => setItineraryCopied(false), 2500);
+    }
   };
+
+  const handleExportCalendar = () => {
+    downloadItineraryIcs(itinerary, {
+      visibleDayCount: isUnlocked ? undefined : freeVisibleCount,
+    });
+    setIcsExported(true);
+    setTimeout(() => setIcsExported(false), 2500);
+  };
+
+  const handleMoveStop = React.useCallback(
+    (dayNumber: number, fromIndex: number, toIndex: number) => {
+      if (!onUpdateDays) return;
+      const nextDays = moveActivityInDay(itinerary.days, dayNumber, fromIndex, toIndex);
+      if (nextDays !== itinerary.days) {
+        onUpdateDays(itinerary.id, nextDays);
+      }
+    },
+    [itinerary.days, itinerary.id, onUpdateDays]
+  );
+
+  const handleRemoveStop = React.useCallback(
+    (dayNumber: number, index: number) => {
+      if (!onUpdateDays) return;
+      onUpdateDays(itinerary.id, removeActivityFromDay(itinerary.days, dayNumber, index));
+    },
+    [itinerary.days, itinerary.id, onUpdateDays]
+  );
+
+  const handleAddStop = React.useCallback(
+    (dayNumber: number, activity: Activity) => {
+      if (!onUpdateDays) return;
+      onUpdateDays(itinerary.id, addActivityToDay(itinerary.days, dayNumber, activity));
+    },
+    [itinerary.days, itinerary.id, onUpdateDays]
+  );
+
+  const handleUpdateStop = React.useCallback(
+    (dayNumber: number, index: number, patch: Partial<Activity>) => {
+      if (!onUpdateDays) return;
+      onUpdateDays(itinerary.id, updateActivityInDay(itinerary.days, dayNumber, index, patch));
+    },
+    [itinerary.days, itinerary.id, onUpdateDays]
+  );
+
+  const handleRestoreDayActivities = React.useCallback(
+    (dayNumber: number, activities: Activity[]) => {
+      if (!onUpdateDays) return;
+      const nextDays = itinerary.days.map((d) =>
+        d.dayNumber === dayNumber ? { ...d, activities } : d
+      );
+      onUpdateDays(itinerary.id, nextDays);
+    },
+    [itinerary.days, itinerary.id, onUpdateDays]
+  );
+
+  const handleSwapStopWithAi = React.useCallback(
+    async (dayNumber: number, index: number, activity: Activity): Promise<Activity> => {
+      const targetDay = itinerary.days.find((d) => d.dayNumber === dayNumber);
+      const otherStops = (targetDay?.activities || [])
+        .filter((_, idx) => idx !== index)
+        .map((a) => a.location);
+
+      const replacement = await swapItineraryStop({
+        destination: itinerary.destination,
+        dayTheme: targetDay?.theme || `Day ${dayNumber}`,
+        activity: {
+          time: activity.time,
+          location: activity.location,
+          description: activity.description,
+          neighborhood: activity.neighborhood,
+        },
+        otherStops,
+        budget: itinerary.budget,
+        pace: itinerary.pace,
+      });
+
+      if (onUpdateDays) {
+        onUpdateDays(
+          itinerary.id,
+          replaceActivityInDay(itinerary.days, dayNumber, index, replacement)
+        );
+      }
+      return replacement;
+    },
+    [itinerary.budget, itinerary.days, itinerary.destination, itinerary.id, itinerary.pace, onUpdateDays]
+  );
 
   const tripDateRange = formatTripDateRange(itinerary.startDate, itinerary.endDate);
 
@@ -4074,6 +4117,16 @@ const ItineraryDisplay = ({
             >
               <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
             </a>
+
+            <button
+              type="button"
+              onClick={handleExportCalendar}
+              title="Download .ics calendar file for Apple Calendar, Google Calendar, or Outlook"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {icsExported ? <Check className="w-3.5 h-3.5 text-emerald-300" /> : <CalendarPlus className="w-3.5 h-3.5" />}
+              {icsExported ? 'Saved .ics' : 'Calendar'}
+            </button>
 
             <button
               type="button"
@@ -4194,6 +4247,12 @@ const ItineraryDisplay = ({
                     if (origin) setFlightOriginContext(origin);
                     setIsDuffelModalOpen(true);
                   }}
+                  onMoveStop={onUpdateDays ? handleMoveStop : undefined}
+                  onRemoveStop={onUpdateDays ? handleRemoveStop : undefined}
+                  onAddStop={onUpdateDays ? handleAddStop : undefined}
+                  onUpdateStop={onUpdateDays ? handleUpdateStop : undefined}
+                  onSwapStopWithAi={onUpdateDays ? handleSwapStopWithAi : undefined}
+                  onRestoreDayActivities={onUpdateDays ? handleRestoreDayActivities : undefined}
                 />
                 </ScrollReveal>
               );
@@ -6761,6 +6820,7 @@ export default function App() {
               savedPlaceNames={savedPlaceNames}
               onSavePlace={handleSaveOrTogglePlace}
               onCoordinatesHydrated={handleCoordinatesHydrated}
+              onUpdateDays={handleCoordinatesHydrated}
               allGuides={baseArticles}
               onViewGuide={handleViewPost}
             />
